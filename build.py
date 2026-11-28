@@ -20,7 +20,7 @@ CONFIG = {
     "founder": "founder@rentilla.in",
     "radius_km": 300,
     # First 3 digits of pincodes we deliver to (all sorting districts whose main towns are within ~270 km of central Delhi).
-    # Pincodes outside this list are told "may be outside our zone, we'll confirm" (never refused outright).
+    # Pincodes outside this list are told it's outside the usual area but larger orders can often still be delivered.
     "pin_prefixes": ["110", "121", "122", "123", "124", "125", "126", "127", "131", "132", "133", "134", "135", "136",
                      "140", "147", "148", "160", "173", "201", "202", "203", "204", "205", "207", "243", "244", "245",
                      "246", "247", "248", "249", "250", "251", "263", "281", "282", "283", "301", "302", "303", "321",
@@ -237,7 +237,7 @@ FAQ = [
  ("Do you have 1 BHK, 2 BHK and 3 BHK packages?", f"Yes. Packages start from just Rs. {CONFIG['package_from']:,} a month. Students, professionals and families are welcome; our team builds your package within hours."),
  ("Are there hidden charges?", "None. Billing is transparent: you pay the monthly rent and a refundable deposit, nothing else."),
  ("How do I raise a complaint?", f"Email {CONFIG['complaints']} with your name, phone number and order details, or use the complaints page. Every complaint is logged and followed up by our team."),
- ("Which areas do you deliver to?", "Every pincode within about 300 km of Delhi: Delhi NCR, Haryana, western Uttar Pradesh, Uttarakhand, Chandigarh tricity, Punjab and eastern Rajasthan."),
+ ("Which areas do you deliver to?", "Delhi NCR and cities across Haryana, western Uttar Pradesh, Uttarakhand, the Chandigarh tricity, Punjab and eastern Rajasthan, plus the towns around them. Further away? For larger orders we can often still deliver, so just ask us."),
 ]
 def faq_for(city):
     if not city: return FAQ
@@ -439,7 +439,7 @@ def page(city=None):
                 "One simple monthly payment. No ownership hassle.")
     else:
         title = "Furniture & Appliances on Rent in Delhi NCR | Rentilla"
-        desc = (f"Furniture & appliances on rent in Delhi NCR & 300 km around from ₹{MIN_PRICE}/month: beds, sofas, fridges, "
+        desc = (f"Furniture & appliances on rent in Delhi NCR and nearby cities from ₹{MIN_PRICE}/month: beds, sofas, fridges, "
                 f"washing machines. Free delivery. Pay after installation.")
         url = f"{D}/"
         h1 = 'Premium furniture &amp; appliances <em>on</em> rent.'
@@ -497,7 +497,7 @@ a bed from {rs(300)} a month, a fridge from {rs(500)} and a complete 1 BHK, 2 BH
 and you pay only after it is installed and working in your home. No hidden charges, ever.</p>
 <p>There is one simple monthly plan (6-month lock-in) with a refundable deposit of two months’ rent. No term plans, no confusing tiers.
 All repairs and maintenance are free throughout your rental.</p>
-<p>We also deliver in {E(", ".join(same)) if same else "nearby towns"} and every pincode within 300 km of Delhi. Call or WhatsApp
+<p>{"We also deliver in " + E(", ".join(same)) + " and the towns around them." if same else "We also deliver to the towns around " + E(city["name"]) + "."} For larger orders we can often go further too. Call or WhatsApp
 {ph1} or {ph2} and our team will build your package for {E(city["name"])} within hours, not days.</p></div></section>'''
         crumb = f'<div class="crumb"><a href="{pre}index.html">Home</a> / Rent in {E(city["name"])}</div>'
     else:
@@ -569,7 +569,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <a class="btn line" href="tel:+91{ph1}">Call&nbsp;{ph1}</a>
 <p class="fine">No prepayment. Due after installation = first month’s rent + deposit. Final prices confirmed by our team.</p></aside></div></div></section>
 {seo}
-<section class="band light" id="cities"><div class="wrap"><h2>{cities_head}</h2><p class="mut">Every pincode within about 300 km of Delhi.</p>
+<section class="band light" id="cities"><div class="wrap"><h2>{cities_head}</h2><p class="mut">We also deliver to the towns around these cities. Further away? For larger orders we can often still deliver, just ask.</p>
 <div class="cities">{city_list}</div></div></section>
 <section class="band light" id="faq"><div class="wrap" style="max-width:860px"><h2>Questions, <em>answered</em></h2>{faq_html}</div></section>
 
@@ -633,7 +633,7 @@ const OK={orders.pin_regex(C["pin_prefixes"])};
 $("pinf").addEventListener("submit",e=>{{e.preventDefault();const v=$("pin").value.trim(),m=$("pinmsg");m.textContent="";
  if(!/^[1-9][0-9]{{5}}$/.test(v)){{m.textContent="Please enter a valid 6-digit pincode.";return}}
  const a=document.createElement("a");a.href=wa(HELLO+" My pincode is "+v+".");
- if(OK.test(v)){{m.append("Good news: "+v+" looks inside our delivery zone. ");a.textContent="Confirm on WhatsApp"}}else{{m.append(v+" may be outside our 300 km zone. ");a.textContent="Ask us on WhatsApp"}}m.append(a)}});
+ if(OK.test(v)){{m.append("Good news: "+v+" looks inside our delivery zone. ");a.textContent="Confirm on WhatsApp"}}else{{m.append(v+" is outside our usual delivery area, but for larger orders we can often still deliver. ");a.textContent="Ask us on WhatsApp"}}m.append(a)}});
 render();
 {LIVE_JS.replace("__SRCW__", json.dumps(SRCW)).replace("__SIZES__", SIZES).replace("__PRE__", json.dumps(pre)).replace("__WHERE__", json.dumps(city["name"] if city else "")).replace("__TITLES__", json.dumps(CAT_TITLES, ensure_ascii=False))}
 }}</script></body></html>'''
@@ -680,9 +680,9 @@ def back_pages():
 <div><small>Founder: feedback, partnerships &amp; escalations</small>{m(C["founder"])}</div></div>"""
     pages = {}
     pages["about"] = ("About Rentilla | Furniture & Appliance Rental, Delhi NCR",
-      "Rentilla rents quality furniture and appliances across Delhi NCR and 300 km around, with free delivery, installation and maintenance.",
+      "Rentilla rents quality furniture and appliances across Delhi NCR and nearby cities, with free delivery, installation and maintenance.",
       'About <em>Rentilla</em>',
-      f"""<p>Rentilla rents beds, sofas, wardrobes, dining sets, fridges, washing machines, coolers and more to homes across Delhi NCR and every pincode within about 300 km of Delhi.</p>
+      f"""<p>Rentilla rents beds, sofas, wardrobes, dining sets, fridges, washing machines, coolers and more to homes across Delhi NCR and the cities around it, from Agra and Jaipur to Dehradun and Chandigarh.</p>
 <p>We started Rentilla so that students, working professionals and families could set up a comfortable home without buying everything outright. Pick what you need, we deliver and assemble it free, and you pay only after it is installed and working.</p>
 <h2>What we stand for</h2><ul><li>No hidden charges: you pay the monthly rent and a refundable deposit, nothing else.</li>
 <li>No prepayment: payment only after delivery, inspection and installation.</li><li>Free maintenance: we fix it whenever needed, always free.</li>
@@ -693,7 +693,7 @@ def back_pages():
       'Get in <em>touch</em>',
       f"""<p>Our team will build the perfect package for you within hours, not days.</p>
 <div class="mail"><div><small>Call / WhatsApp</small><a href="tel:+91{ph1}">{ph1}</a><br><a href="tel:+91{ph2}">{ph2}</a></div><div><small>Instagram</small><a href="{C["instagram"]}">{C["insta_handle"]}</a></div></div>
-{mails}<p class="mut">We deliver to every pincode within about 300 km of Delhi.</p>""")
+{mails}<p class="mut">We deliver across Delhi NCR and the cities around it, and for larger orders we can often go further.</p>""")
     pages["complaints"] = ("Raise a Complaint | Rentilla",
       f"Raise a complaint about a Rentilla delivery, product, repair or billing issue. Email {C['complaints']}.",
       'Raise a <em>complaint</em>',
@@ -719,7 +719,7 @@ document.getElementById("fmsg").textContent="Your email app should open with the
 <h2>Payment</h2><ul><li>No prepayment is required. You pay after the items are delivered, inspected and installed.</li><li>Payment status and due dates are shared with you; reminders are sent before each due date.</li>
 <li>To secure rented items, Rentilla may ask for a UPI mandate authorising deduction of an agreed amount if items are not returned.</li></ul>
 <h2>KYC</h2><p>A valid photo ID and address proof are required before delivery.</p>
-<h2>Delivery, maintenance and returns</h2><ul><li>Delivery, assembly and installation are free within our service area (about 300 km from Delhi).</li>
+<h2>Delivery, maintenance and returns</h2><ul><li>Delivery, assembly and installation are free within our service area (Delhi NCR, the cities listed on our website and the towns around them). For larger orders we may also deliver outside this area; we confirm this with you before accepting the order.</li>
 <li>Repairs and maintenance are free during the tenure. Report issues to {m(C["complaints"])} or call {ph1}.</li>
 <li>Items remain Rentilla’s property. Please don’t sell, sub-let or move them to another address without telling us.</li><li>At the end of the tenure we pick up the items from your address.</li></ul>
 <h2>Contact</h2>{mails}<p class="note">These terms summarise Rentilla’s rental policy. Your order confirmation and rental agreement may include further details.</p>""")

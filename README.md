@@ -1,6 +1,6 @@
 # Rentilla website (rentilla.in)
 
-Furniture & appliance rental website for Delhi NCR and 300 km around.
+Furniture & appliance rental website for Delhi NCR and nearby cities (larger orders can go further).
 
 ## What's where
 - `docs/` – the live website (GitHub Pages serves this folder at rentilla.in)

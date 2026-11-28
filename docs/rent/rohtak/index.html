@@ -181,9 +181,9 @@ a bed from ₹300 a month, a fridge from ₹500 and a complete 1 BHK, 2 BHK or 3
 and you pay only after it is installed and working in your home. No hidden charges, ever.</p>
 <p>There is one simple monthly plan (6-month lock-in) with a refundable deposit of two months’ rent. No term plans, no confusing tiers.
 All repairs and maintenance are free throughout your rental.</p>
-<p>We also deliver in Gurugram, Faridabad, Sonipat, Bahadurgarh, Panipat and every pincode within 300 km of Delhi. Call or WhatsApp
+<p>We also deliver in Gurugram, Faridabad, Sonipat, Bahadurgarh, Panipat and the towns around them. For larger orders we can often go further too. Call or WhatsApp
 8510006470 or 8510006430 and our team will build your package for Rohtak within hours, not days.</p></div></section>
-<section class="band light" id="cities"><div class="wrap"><h2>Also delivering near <em>Rohtak</em></h2><p class="mut">Every pincode within about 300 km of Delhi.</p>
+<section class="band light" id="cities"><div class="wrap"><h2>Also delivering near <em>Rohtak</em></h2><p class="mut">We also deliver to the towns around these cities. Further away? For larger orders we can often still deliver, just ask.</p>
 <div class="cities"><a href="../../rent/bahadurgarh/">Bahadurgarh</a><a href="../../rent/sonipat/">Sonipat</a><a href="../../rent/bhiwani/">Bhiwani</a><a href="../../rent/jind/">Jind</a><a href="../../rent/gurugram/">Gurugram</a><a href="../../rent/panipat/">Panipat</a><a href="../../rent/delhi/">Delhi</a><a href="../../rent/rewari/">Rewari</a></div></div></section>
 <section class="band light" id="faq"><div class="wrap" style="max-width:860px"><h2>Questions, <em>answered</em></h2><details><summary>Do you rent furniture and appliances in Rohtak?</summary><p>Yes. Rentilla delivers and assembles beds, sofas, wardrobes, fridges, washing machines, coolers and more across Rohtak, Haryana.</p></details><details><summary>What does renting cost in Rohtak?</summary><p>Items start at Rs. 50 a month, and complete home packages start from Rs. 2,500 a month in Rohtak. Delivery is free.</p></details><details><summary>Is there a minimum rental period?</summary><p>There is one simple monthly plan: you pay rent every month, with a 6-month lock-in period. After six months you can continue month to month or return the items.</p></details><details><summary>How much is the security deposit?</summary><p>Two months of your total monthly rent. It is refundable when the items come back in good condition.</p></details><details><summary>Do I have to pay online before delivery?</summary><p>No. There is no prepayment. You pay only after the items are delivered, inspected and installed at your home.</p></details><details><summary>Are delivery and maintenance free?</summary><p>Yes. Every item is delivered and assembled free, and all repairs and maintenance are covered at no extra cost.</p></details><details><summary>Do you have 1 BHK, 2 BHK and 3 BHK packages?</summary><p>Yes. Packages start from just Rs. 2,500 a month. Students, professionals and families are welcome; our team builds your package within hours.</p></details></div></section>
 
@@ -247,7 +247,7 @@ const OK=/^(110|121|122|123|124|125|126|127|131|132|133|134|135|136|140|147|148|
 $("pinf").addEventListener("submit",e=>{e.preventDefault();const v=$("pin").value.trim(),m=$("pinmsg");m.textContent="";
  if(!/^[1-9][0-9]{5}$/.test(v)){m.textContent="Please enter a valid 6-digit pincode.";return}
  const a=document.createElement("a");a.href=wa(HELLO+" My pincode is "+v+".");
- if(OK.test(v)){m.append("Good news: "+v+" looks inside our delivery zone. ");a.textContent="Confirm on WhatsApp"}else{m.append(v+" may be outside our 300 km zone. ");a.textContent="Ask us on WhatsApp"}m.append(a)});
+ if(OK.test(v)){m.append("Good news: "+v+" looks inside our delivery zone. ");a.textContent="Confirm on WhatsApp"}else{m.append(v+" is outside our usual delivery area, but for larger orders we can often still deliver. ");a.textContent="Ask us on WhatsApp"}m.append(a)});
 render();
 
 /* Live catalogue: when Supabase is connected (config.js), load products, prices and photos edited in /admin/products/ */

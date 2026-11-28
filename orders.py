@@ -103,7 +103,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button[data-d]")
 $("next").addEventListener("click",()=>show("s2"));$("back").addEventListener("click",()=>show("s1"));
 const d=new Date();d.setDate(d.getDate()+1);$("f_date").min=d.toISOString().slice(0,10);
 const OK=__OK__;
-$("f_pin").addEventListener("input",e=>{const v=e.target.value.trim();$("pinNote").textContent=/^[1-9][0-9]{5}$/.test(v)?(OK.test(v)?"✓ Looks inside our delivery zone":"This pincode may be outside our 300 km zone. We'll confirm."):""});
+$("f_pin").addEventListener("input",e=>{const v=e.target.value.trim();$("pinNote").textContent=/^[1-9][0-9]{5}$/.test(v)?(OK.test(v)?"✓ Looks inside our delivery zone":"Outside our usual delivery area, but for larger orders we can often still deliver. We'll confirm."):""});
 function code(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="RNT-";const r=crypto.getRandomValues(new Uint8Array(6));for(const x of r)s+=a[x%a.length];return s}
 async function up(file,path){if(!file)return null;if(file.size>8*1024*1024)throw new Error("Each document must be under 8 MB.");
  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5);const p=path+"."+ext;
