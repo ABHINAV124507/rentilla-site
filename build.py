@@ -1,0 +1,739 @@
+#!/usr/bin/env python3
+"""Rentilla.in static site generator (catalogue edition).
+Outputs ./site2/ : index.html, rent/<city>/index.html for every city within 300 km
+of Delhi, sitemap.xml, robots.txt. Product photos live in ./site2/img/.
+Edit CONFIG / CATS / CITIES and re-run:  python3 build.py
+"""
+import json, math, os, html, datetime, shutil
+import orders
+import admin_products
+
+CONFIG = {
+    "domain": "https://rentilla.in",
+    "brand": "Rentilla",
+    "phones": ["8510006470", "8510006430"],
+    "whatsapp": "918510006470",
+    "instagram": "https://instagram.com/rentilla.india",
+    "insta_handle": "@rentilla.india",
+    "email": "sales@rentilla.in",
+    "complaints": "complaints@rentilla.in",
+    "founder": "founder@rentilla.in",
+    "radius_km": 300,
+    "package_from": 2500,
+    # Supabase project (Settings > API). Leave empty for demo mode.
+    "supabase_url": "",
+    "supabase_anon_key": "",
+}
+OUT = os.environ.get("RENTILLA_OUT", "docs")          # the website folder GitHub Pages serves
+SQL_DIR = os.environ.get("RENTILLA_SQL_DIR", "supabase")  # database setup (not served on the website)
+PAGE_404 = """<!DOCTYPE html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page not found | Rentilla</title><meta name="robots" content="noindex"><link rel="icon" href="/img/favicon.png">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d2518;color:#eef2ec;font:17px/1.6 system-ui,sans-serif;text-align:center;padding:24px}
+img{width:96px;height:96px;border-radius:50%}h1{font:700 34px Georgia,serif;margin:16px 0 6px}a{display:inline-block;margin:8px;padding:12px 22px;border-radius:999px;background:#e9a324;color:#1b1407;text-decoration:none;font-weight:700}a.l{background:none;color:#fff;border:1px solid #ffffff55}</style></head>
+<body><main><img src="/img/logo.png" alt="Rentilla"><h1>Page not found</h1><p>The page you were looking for has moved.</p>
+<a href="/">Go to Rentilla home</a><a class="l" href="/order/">Book online</a><a class="l" href="https://wa.me/918510006470">WhatsApp us</a></main></body></html>"""
+CONFIG_JS = """// Rentilla settings: paste your Supabase details here (Supabase > Project Settings > API).
+// Use ONLY the public key ("Publishable key" sb_publishable_... or legacy "anon public").
+// NEVER put the secret / service_role key or your database password here.
+window.RENTILLA_CONFIG = {
+  supabaseUrl: "",      // e.g. "https://abcdxyzcompany.supabase.co"
+  supabaseAnonKey: ""   // publishable key (sb_publishable_...) or legacy anon public key
+};
+"""
+HUB = (28.6139, 77.2090)
+
+# (key, image no., tag, name, monthly price, bullets) ; one monthly plan, 6-month lock-in
+CATS = [
+ ("beds", "Beds &", "Mattresses", "Bedroom", [
+  ("sb63",3,"Single bed","Single Bed without Storage — 6×3",300,["Premium seasoned solid wood","Strong hardware & joinery","Mattress size: 6×3 ft"]),
+  ("sb64",4,"Single bed","Single Bed without Storage — 6×4",400,["Durable wood construction","Clean minimalist design","Mattress size: 6×4 ft"]),
+  ("sbs63",5,"Single bed + storage","Single Bed with Storage — 6×3",350,["Space-saving storage design","Ideal for compact bedrooms","Mattress size: 6×3 ft"]),
+  ("sbs64",6,"Single bed + storage","Single Bed with Storage — 6×4",500,["Built-in storage compartment","Strong frame, long-term use","Mattress size: 6×4 ft"]),
+  ("db66",8,"Double bed","Double Bed without Storage — 6×6",700,["Spacious sleeping area","Mattress: 6×6 ft"]),
+  ("db665",9,"Double bed","Double Bed without Storage — 6×6.5",700,["Practical modern design","Mattress: 6×6.5 ft"]),
+  ("db67",10,"Double bed","Double Bed without Storage — 6×7",800,["Extra sleeping space","Mattress: 6×7 ft"]),
+  ("dbs66",11,"With storage","Double Bed with Storage — 6×6",800,["Under-bed storage","Mattress: 6×6 ft"]),
+  ("dbs665",12,"With storage","Double Bed with Storage — 6×6.5",900,["Smart storage design","Mattress: 6×6.5 ft"]),
+  ("dbs67",13,"With storage","Double Bed with Storage — 6×7",1000,["King-size with storage","Mattress: 6×7 ft"]),
+  ("m63",14,"Mattress","Mattress — Single 6×3",200,["Comfortable daily support","For 6×3 ft beds"]),
+  ("m64",15,"Mattress","Mattress — Single 6×4",300,["Extra-width comfort","For 6×4 ft beds"]),
+ ]),
+ ("sofas", "Sofa", "Collection", "Living room", [
+  ("s1",29,"Sofa","Single Seater Sofa",200,["Comfortable single seating","Durable upholstery"]),
+  ("s2",30,"Sofa","Twin Seater Sofa",400,["Comfortable for 2","For apartments & studios"]),
+  ("s3",31,"Sofa","3 Seater Sofa",600,["Premium quality fabric","High-density foam cushioning"]),
+  ("s4",32,"Sofa","4 Seater Sofa",800,["Spacious seating for 4","For homes & shared flats"]),
+  ("s5",33,"Sofa","5 Seater Sofa",1000,["Family-friendly design","For larger living rooms"]),
+  ("s7",34,"Sofa","7 Seater Sofa",1400,["Large seating capacity","Table Rs. 200 (separate)"]),
+ ]),
+ ("dining", "Coffee &", "Dining Tables", "Dining & living", [
+  ("ct",24,"Living","Coffee Table",200,["Compact and functional","Suitable for living rooms"]),
+  ("dt2",25,"Dining","Dining Table — For 2",400,["Space-saving dining solution","For compact homes"]),
+  ("dt4",26,"Dining","Dining Table — For 4",1000,["Comfortable for 4","Durable & stable build"]),
+  ("dt6",27,"Dining","Dining Table — For 6",1500,["Seating for 6","Ideal for family dining"]),
+ ]),
+ ("study", "Study Tables &", "Chairs", "Workspace & seating", [
+  ("st1",17,"Study","Basic Study Table",100,["Compact functional design","Ideal for study corners"]),
+  ("st2",18,"Study","Study Table with Drawers",200,["Spacious work surface","Storage drawer for essentials"]),
+  ("ch1",19,"Chair","Economic Office Chair",150,["Comfortable seat design","Study & office use"]),
+  ("ch2",20,"Chair","Economic Revolving Chair",300,["Revolving base for mobility","Ideal for home office"]),
+  ("ch3",21,"Chair","Wooden Chair",50,["Strong wooden build","Multipurpose use"]),
+  ("ch4",22,"Chair","Plastic Chairs (Set of 4)",100,["Lightweight & durable","Indoor & outdoor use"]),
+ ]),
+ ("storage", "Wardrobes &", "Dressing Tables", "Storage & bedroom", [
+  ("w1",36,"Wardrobe","Wardrobe Small — 6×2×5",400,["Compact storage","Strong engineered wood"]),
+  ("w2",37,"Wardrobe","Wardrobe Medium — 4.5×2×6",600,["Balanced storage layout","Durable & easy to maintain"]),
+  ("w3",38,"Wardrobe","Wardrobe Large — 8×2×8",1000,["Large storage capacity","Hanging & shelf utility"]),
+  ("a1",39,"Almirah","Almirah Small",500,["Compact storage","Multipurpose usability"]),
+  ("a2",40,"Almirah","Almirah Medium",600,["Organized storage","Durable functional design"]),
+  ("d1",41,"Dressing table","Dressing Table with Door",200,["Mirror with enclosed storage","Practical organized design"]),
+  ("d2",42,"Dressing table","Dressing Table — Full Size Mirror",150,["Full-length mirror","Compact & functional"]),
+  ("d3",43,"Dressing table","Dressing Table — Mirror & Shelves",100,["Mirror with open shelves","Space-saving design"]),
+ ]),
+ ("laundry", "Refrigeration &", "Laundry", "Appliances & kitchen", [
+  ("f1",44,"Refrigerator","Refrigerator — Single Door",500,["Approx. 190 L capacity","Toughened glass shelves","Energy-efficient cooling"]),
+  ("f2",45,"Refrigerator","Refrigerator — Double Door",800,["Separate freezer section","Spacious storage layout","For larger households"]),
+  ("wm1",46,"Washing machine","Washing Machine — Semi Auto",500,["6 kg capacity","Portable wheels","Multiple wash programs"]),
+  ("wm2",47,"Washing machine","Washing Machine — Fully Auto",600,["Fully automatic convenience","Efficient wash performance"]),
+  ("ro",48,"Water purifier","R/O Water Purifier",500,["Multi-stage RO purification","Storage tank included"]),
+  ("gy",49,"Geyser","Geyser — Wall Mount",500,["Fast water heating","Compact wall-mount design"]),
+ ]),
+ ("kitchen", "Cooking &", "Kitchen", "Appliances & kitchen", [
+  ("ind",50,"Cooktop","Induction Cooktop",250,["Fast heating","Energy-efficient cooking","Compact and portable"]),
+  ("g2",51,"Gas stove","Gas Stove — 2 Burner",200,["Two-burner convenience","Durable steel body"]),
+  ("g3",52,"Gas stove","Gas Stove — 3 Burner",300,["Three-burner setup","For family cooking"]),
+  ("mw",53,"Microwave","Microwave Oven",500,["Quick heating & reheating","Compact kitchen utility"]),
+  ("ex",54,"Exhaust","Kitchen Exhaust Fan",100,["Better kitchen ventilation","Easy maintenance"]),
+ ]),
+ ("cooling", "Cooling &", "Heating", "Climate & comfort", [
+  ("co",58,"Cooler","Air Cooler — Portable",400,["Efficient room cooling","Portable and practical"]),
+  ("ht",59,"Heater","Room Heater",200,["Fast heating","Bedrooms & small spaces"]),
+ ]),
+ ("screens", "Screens &", "Lighting", "Electronics & lighting", [
+  ("tv32",60,"Television","TV — 32 Inch",500,["Clear picture quality","For compact rooms"]),
+  ("tv42",61,"Television","TV — 42 Inch",800,["Larger display size","For living rooms"]),
+  ("fan",62,"Ceiling fans","Ceiling Fans (Set of 2)",200,["Reliable air circulation","Daily-use comfort"]),
+  ("tl",63,"Lighting","Tube Light",50,["Essential room illumination","Easy installation"]),
+  ("bl",64,"Lighting","Light Bulbs (Set of 4)",100,["Set of 4 bulbs","Economical lighting"]),
+ ]),
+]
+ITEMS = [dict(key=i[0], img=i[1], tag=i[2], name=i[3], price=i[4], bullets=i[5],
+              unit=(i[6] if len(i) > 6 else "mo"), cat=c[0]) for c in CATS for i in c[4]]
+MIN_PRICE = min(i["price"] for i in ITEMS)
+CAT_TITLES = {c[0]: ((c[1].rstrip(" &") + " & " + c[2]) if "&" in c[1] else c[1] + " " + c[2]) for c in CATS}
+
+# Actual photos of Rentilla stock (edited), files in img/real/ (1200 px) and img/real/t/ (thumbnails)
+PHOTOS = {
+ "double-bed-with-storage-velvet-1": "Double bed with storage, velvet upholstery",
+ "double-bed-with-storage-velvet-2": "Double bed with two single mattresses",
+ "double-bed-with-storage-velvet-3": "Double bed with storage, front view",
+ "double-bed-with-storage-wood": "Double bed with storage, wood finish",
+ "red-velvet-sofa-3-seater": "3 seater sofa, red velvet",
+ "red-velvet-sofa-single-seater": "Single seater sofa, red velvet",
+ "red-velvet-sofa-detail": "Red velvet sofa set",
+ "lg-double-door-fridge": "LG double door refrigerator",
+ "double-door-fridge-graphite": "Double door refrigerator, graphite",
+ "lg-single-door-fridge-wine": "LG single door refrigerator",
+ "whirlpool-single-door-fridge": "Whirlpool single door refrigerator",
+ "samsung-single-door-fridge": "Samsung single door refrigerator",
+ "lg-single-door-fridge-grey": "LG single door refrigerator, grey",
+ "lg-single-door-fridge-inside-2": "Single door refrigerator, inside",
+ "lg-single-door-fridge-inside-1": "Single door refrigerator, shelves",
+ "ro-uv-water-purifier": "RO + UV water purifier, sealed",
+ "ro-water-purifier-box": "RO water purifier in its box",
+ "revolving-office-chair-red": "Revolving office chair",
+ "single-bed-study-table-room": "Single bed, study table and office chair",
+ "double-bed-room-setup": "Furnished bedroom with double bed",
+}
+REAL = {
+ "dbs66": ["double-bed-with-storage-velvet-1", "double-bed-with-storage-velvet-2", "double-bed-with-storage-velvet-3", "double-bed-with-storage-wood"],
+ "s3": ["red-velvet-sofa-3-seater", "red-velvet-sofa-detail"],
+ "s1": ["red-velvet-sofa-single-seater", "red-velvet-sofa-detail"],
+ "ch2": ["revolving-office-chair-red", "single-bed-study-table-room"],
+ "f1": ["lg-single-door-fridge-wine", "whirlpool-single-door-fridge", "samsung-single-door-fridge", "lg-single-door-fridge-grey", "lg-single-door-fridge-inside-2", "lg-single-door-fridge-inside-1"],
+ "f2": ["lg-double-door-fridge", "double-door-fridge-graphite"],
+ "ro": ["ro-uv-water-purifier", "ro-water-purifier-box"],
+}
+# order of the "Actual photos" gallery (first 8 shown as tiles, all in the viewer)
+GALLERY = ["double-bed-with-storage-velvet-1", "red-velvet-sofa-3-seater", "lg-double-door-fridge", "lg-single-door-fridge-wine",
+           "ro-uv-water-purifier", "revolving-office-chair-red", "single-bed-study-table-room", "double-bed-room-setup",
+           "double-bed-with-storage-wood", "red-velvet-sofa-single-seater", "whirlpool-single-door-fridge", "samsung-single-door-fridge",
+           "double-door-fridge-graphite", "lg-single-door-fridge-grey", "lg-single-door-fridge-inside-2", "double-bed-with-storage-velvet-2",
+           "double-bed-with-storage-velvet-3", "red-velvet-sofa-detail", "ro-water-purifier-box", "lg-single-door-fridge-inside-1"]
+def thumb(u):
+    """Small version of a photo path: img/real/x.jpg -> img/real/t/x.jpg (uploaded photos use <name>-t.jpg)."""
+    if u.startswith("img/real/") and not u.startswith("img/real/t/"): return u.replace("img/real/", "img/real/t/", 1)
+    return u
+CAPTION = {f"img/real/{k}.jpg": v for k, v in PHOTOS.items()}
+for _i in ITEMS:
+    _i["real"] = REAL.get(_i["key"], [])
+    _i["images"] = [f"img/real/{r}.jpg" for r in _i["real"]] or [f"img/p{_i['img']}.jpg"]
+    _i["thumb"] = thumb(_i["images"][0])
+
+CITIES = [
+    ("Delhi","Delhi",28.6139,77.2090),("Noida","Uttar Pradesh",28.5355,77.3910),
+    ("Greater Noida","Uttar Pradesh",28.4744,77.5040),("Ghaziabad","Uttar Pradesh",28.6692,77.4538),
+    ("Gurugram","Haryana",28.4595,77.0266),("Faridabad","Haryana",28.4089,77.3178),
+    ("Sonipat","Haryana",28.9931,77.0151),("Bahadurgarh","Haryana",28.6920,76.9240),
+    ("Panipat","Haryana",29.3909,76.9635),("Karnal","Haryana",29.6857,76.9905),
+    ("Kurukshetra","Haryana",29.9695,76.8783),("Ambala","Haryana",30.3782,76.7767),
+    ("Yamunanagar","Haryana",30.1290,77.2674),("Panchkula","Haryana",30.6942,76.8606),
+    ("Rohtak","Haryana",28.8955,76.6066),("Jind","Haryana",29.3159,76.3159),
+    ("Hisar","Haryana",29.1492,75.7217),("Bhiwani","Haryana",28.7975,76.1322),
+    ("Rewari","Haryana",28.1990,76.6194),("Palwal","Haryana",28.1487,77.3320),
+    ("Kaithal","Haryana",29.8015,76.3998),("Chandigarh","Chandigarh",30.7333,76.7794),
+    ("Mohali","Punjab",30.7046,76.7179),("Patiala","Punjab",30.3398,76.3869),
+    ("Meerut","Uttar Pradesh",28.9845,77.7064),("Hapur","Uttar Pradesh",28.7306,77.7759),
+    ("Bulandshahr","Uttar Pradesh",28.4070,77.8498),("Muzaffarnagar","Uttar Pradesh",29.4727,77.7085),
+    ("Saharanpur","Uttar Pradesh",29.9680,77.5510),("Aligarh","Uttar Pradesh",27.8974,78.0880),
+    ("Mathura","Uttar Pradesh",27.4924,77.6737),("Agra","Uttar Pradesh",27.1767,78.0081),
+    ("Moradabad","Uttar Pradesh",28.8386,78.7733),("Rampur","Uttar Pradesh",28.8030,79.0250),
+    ("Bareilly","Uttar Pradesh",28.3670,79.4304),("Haridwar","Uttarakhand",29.9457,78.1642),
+    ("Roorkee","Uttarakhand",29.8543,77.8880),("Dehradun","Uttarakhand",30.3165,78.0322),
+    ("Rishikesh","Uttarakhand",30.0869,78.2676),("Haldwani","Uttarakhand",29.2183,79.5130),
+    ("Alwar","Rajasthan",27.5530,76.6346),("Bhiwadi","Rajasthan",28.2090,76.8606),
+    ("Neemrana","Rajasthan",27.9881,76.3880),("Bharatpur","Rajasthan",27.2152,77.4890),
+    ("Jaipur","Rajasthan",26.9124,75.7873),
+]
+def km(a, b):
+    r = 6371; p1, p2 = math.radians(a[0]), math.radians(b[0])
+    dp, dl = p2 - p1, math.radians(b[1] - a[1])
+    h = math.sin(dp/2)**2 + math.cos(p1)*math.cos(p2)*math.sin(dl/2)**2
+    return 2*r*math.asin(math.sqrt(h))
+slug = lambda n: n.lower().replace(" ", "-")
+E = html.escape
+rs = lambda n: f"₹{n:,}"
+CITY = [dict(name=n, state=s, lat=la, lon=lo, slug=slug(n), km=round(km(HUB,(la,lo)))) for n,s,la,lo in CITIES]
+CITY = [c for c in CITY if c["km"] <= CONFIG["radius_km"]]
+
+FAQ = [
+ ("Is there a minimum rental period?", "There is one simple monthly plan: you pay rent every month, with a 6-month lock-in period. After six months you can continue month to month or return the items."),
+ ("How much is the security deposit?", "Two months of your total monthly rent. It is refundable when the items come back in good condition."),
+ ("Do I have to pay online before delivery?", "No. There is no prepayment. You pay only after the items are delivered, inspected and installed at your home."),
+ ("Are delivery and maintenance free?", "Yes. Every item is delivered and assembled free, and all repairs and maintenance are covered at no extra cost."),
+ ("Do you have 1 BHK, 2 BHK and 3 BHK packages?", f"Yes. Packages start from just Rs. {CONFIG['package_from']:,} a month. Students, professionals and families are welcome; our team builds your package within hours."),
+ ("Are there hidden charges?", "None. Billing is transparent: you pay the monthly rent and a refundable deposit, nothing else."),
+ ("How do I raise a complaint?", f"Email {CONFIG['complaints']} with your name, phone number and order details, or use the complaints page. Every complaint is logged and followed up by our team."),
+ ("Which areas do you deliver to?", "Every pincode within about 300 km of Delhi: Delhi NCR, Haryana, western Uttar Pradesh, Uttarakhand, Chandigarh tricity, Punjab and eastern Rajasthan."),
+]
+def faq_for(city):
+    if not city: return FAQ
+    c = city["name"]
+    return [
+      (f"Do you rent furniture and appliances in {c}?", f"Yes. Rentilla delivers and assembles beds, sofas, wardrobes, fridges, washing machines, ACs and more across {c}, {city['state']}, about {city['km']} km from Delhi."),
+      (f"What does renting cost in {c}?", f"Items start at Rs. {MIN_PRICE} a month, and complete home packages start from Rs. {CONFIG['package_from']:,} a month in {c}. Delivery is free."),
+    ] + FAQ[:5]
+
+def css():
+    return """/*
+VOICE: Rentilla's own catalogue brand: premium, warm, confident.
+IDEA: the printed Rentilla catalogue brought online: dark forest cover, white product sheets.
+PICTURE: real product photos floating on the forest-green cover, mascot logo, product cards.
+COLOUR and TYPE: forest green ground, brand green, amber italic accent; Playfair Display + Krona One wordmark + Inter.
+LAYOUT: contact bar, nav, cover hero, category rail, product sheets, perks, packages, plan, cities, FAQ, contact footer.
+*/
+:root{color-scheme:light;--bg:#f7f8f5;--ink:#14201a;--mut:#5f6b63;--forest:#0d2518;--forest2:#0a1c12;--green:#1d7a45;--mint:#e3f1e7;
+--amber:#e9a324;--card:#fff;--line:#e2e8e2}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:130px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;line-height:1.06;margin:0 0 .35em;text-wrap:balance;font-weight:700}
+h1{font-size:clamp(38px,6vw,68px)}h2{font-size:clamp(28px,3.6vw,42px)}em{font-style:italic;color:var(--amber)}
+.light em{color:var(--green)}a{color:inherit}p{margin:0 0 1em;max-width:66ch}.wrap{max-width:1240px;margin:auto}
+.band{padding:clamp(40px,6vw,84px) max(5vw,16px)}.mut{color:var(--mut)}
+.top{background:var(--green);color:#fff;font-size:14px;padding:7px max(5vw,16px);display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.top a{text-decoration:none;font-weight:600;white-space:nowrap}.top .c{display:flex;gap:6px 18px;flex-wrap:wrap}
+.top select{font:inherit;font-size:14px;background:#ffffff1f;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:5px 8px;min-height:36px}.top option{color:#14201a}
+nav.main{position:sticky;top:0;z-index:20;background:#fffffff2;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.main .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}.logo img{width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 18px #3bd16f55}
+.logo b{font:400 21px "Krona One",Inter,sans-serif;letter-spacing:.02em;display:block;line-height:1}.logo small{display:block;font-size:9.5px;letter-spacing:.22em;color:var(--green);margin-top:4px;white-space:nowrap}
+.links{display:flex;gap:16px;flex-wrap:wrap;margin-left:auto}.links a{text-decoration:none;font-weight:500;padding:8px 0}.links a:hover{color:var(--green)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 22px;border-radius:999px;border:0;font:600 16px Inter,sans-serif;text-decoration:none;cursor:pointer;background:var(--green);color:#fff;white-space:nowrap}
+.btn.amber{background:var(--amber);color:#1b1407}.btn.white{background:#fff;color:var(--forest)}.btn.line{background:transparent;border:1.5px solid currentColor;color:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.hero{background:radial-gradient(120% 90% at 85% 10%,#1c4a2e 0,var(--forest) 55%,var(--forest2) 100%);color:#f4f1ea;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,60px);align-items:center}
+.pill{display:inline-flex;gap:8px;align-items:center;border:1px solid #e9a32488;color:var(--amber);border-radius:999px;padding:4px 14px;font-size:13px;font-weight:600;margin-bottom:18px}
+.hero p{color:#c4d1c8;font-size:18px}.crumb{font-size:14px;color:#a9bbad;margin-bottom:14px}.crumb a{color:#fff}
+.pin{display:flex;gap:8px;flex-wrap:wrap;background:#ffffff10;border:1px solid #ffffff2a;padding:7px;border-radius:999px;max-width:460px;margin:24px 0 12px}
+.pin input{flex:1 1 140px;font:16px Inter;border:0;background:transparent;color:#fff;padding:0 14px;min-height:46px}.pin input::placeholder{color:#a9bbad}
+#pinmsg{font-size:15px;min-height:1.5em;color:#d6e2d9}#pinmsg a{color:var(--amber);font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.chips a{border:1px solid #ffffff30;border-radius:999px;padding:6px 14px;font-size:14px;text-decoration:none;color:#d6e2d9}.chips a:hover{border-color:var(--amber);color:#fff}
+.collage{position:relative;aspect-ratio:1/0.92;max-width:600px;justify-self:end;width:100%}
+.collage figure{position:absolute;margin:0;background:#fff;border-radius:22px;padding:10px;box-shadow:0 24px 50px #0007}
+.collage figure img{display:block;width:100%;height:100%;object-fit:cover;border-radius:14px}
+.collage .a{left:0;top:6%;width:58%;height:52%}.collage .b{right:0;top:0;width:38%;height:44%}.collage .c{right:4%;bottom:0;width:44%;height:48%}.collage .d{left:8%;bottom:2%;width:40%;height:36%}
+.collage figure{background:#f4f3ef}
+.p .ph.real{background:#f4f3ef}.phbtn{position:absolute;inset:0;border:0;padding:0;margin:0;background:none;cursor:zoom-in;display:block;width:100%;height:100%}
+.p .ph.real img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0}
+.rp{position:absolute;right:8px;bottom:8px;background:#0d2518d9;color:#fff;font:600 11.5px Inter,sans-serif;border-radius:999px;padding:4px 10px;pointer-events:none}
+.gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:210px;gap:12px;margin-top:22px}
+.gal button{position:relative;border:0;padding:0;border-radius:16px;overflow:hidden;cursor:zoom-in;background:#f4f3ef;min-height:0}
+.gal button:first-child{grid-column:span 2;grid-row:span 2}
+.gal img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}.gal button:hover img{transform:scale(1.03)}
+.gal span{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;background:linear-gradient(transparent,#0a1c12cc);color:#fff;font:600 13.5px/1.3 Inter,sans-serif;text-align:left}
+.galmore{margin-top:16px}
+.pk img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block;background:#f4f3ef}.pk .pt{padding:16px 20px 20px;display:block}
+.lb{position:fixed;inset:0;z-index:80;background:rgba(7,20,13,.97);display:flex;flex-direction:column}.lb[hidden]{display:none}
+.lbt{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}.lbt::-webkit-scrollbar{display:none}
+.lbt figure{flex:0 0 100%;scroll-snap-align:center;margin:0;display:flex;align-items:center;justify-content:center;padding:64px 12px 8px;min-width:0}
+.lbt img{max-width:min(100%,1100px);max-height:100%;object-fit:contain;border-radius:12px;background:#f4f3ef}
+.lbc{color:#dfe6da;text-align:center;padding:10px 16px 22px;font-size:15px;min-height:56px}.lbc b{color:#fff}
+.lbx{position:absolute;top:12px;right:12px;width:48px;height:48px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font-size:28px;cursor:pointer;z-index:2}
+.lbn{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:0;background:#ffffff26;color:#fff;font-size:30px;line-height:1;cursor:pointer;z-index:2}
+.lbn.p{left:12px}.lbn.n{right:12px}.lbn[disabled]{opacity:.25;cursor:default}
+.badge{position:absolute;left:44%;top:46%;transform:translate(-50%,-50%);width:92px;height:92px;border-radius:50%;box-shadow:0 0 0 5px #fff,0 0 40px #3bd16f88;z-index:2}
+.rail{position:sticky;top:67px;z-index:15;background:var(--bg);border-bottom:1px solid var(--line)}
+.rail .wrap{display:flex;gap:8px;overflow-x:auto;padding:10px max(5vw,16px);scrollbar-width:none}.rail a{flex:none;text-decoration:none;font-size:14px;font-weight:500;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px}
+.rail a:hover{border-color:var(--green);color:var(--green)}
+.sec{padding-top:44px}.shead{display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.eyebrow{display:inline-block;background:var(--mint);color:var(--green);font-size:12px;font-weight:700;border-radius:999px;padding:3px 12px;margin-bottom:8px}
+.count{font-size:13px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px}
+.p{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--green);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.p .ph{position:relative;aspect-ratio:4/3;background:#fff}.p .ph img{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);object-fit:contain}.tag{z-index:1}
+.tag{position:absolute;left:10px;top:10px;background:var(--green);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 10px}
+.p .bd{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1;border-top:1px solid var(--line);background:#fbfdfb}
+.p h3{font:600 15px/1.35 Inter,sans-serif;margin:0}.price{font:700 22px/1.25 "Playfair Display",Georgia,serif;color:var(--green)}.price span{white-space:nowrap}.price small{font:400 13px Inter;color:var(--mut)}
+.p ul{margin:0;padding:0;list-style:none;font-size:13px;color:var(--mut)}.p li::before{content:"• ";color:var(--green)}
+.ctl{margin-top:auto;padding-top:6px}.ctl .btn{width:100%;min-height:42px;font-size:15px}
+.step{display:flex;align-items:center;justify-content:space-between;border:1.5px solid var(--green);border-radius:999px;min-height:42px;padding:0 4px}
+.step button{width:36px;height:36px;border-radius:50%;border:0;background:var(--mint);color:var(--green);font-size:20px;font-weight:700;cursor:pointer}.step output{font-weight:700;color:var(--green)}
+.promo{border-radius:16px;background:var(--mint);padding:22px;display:flex;flex-direction:column;justify-content:center}.promo.dark{background:var(--forest);color:#fff}
+.promo small{font-size:12px;font-weight:700;color:var(--green)}.promo.dark small{color:#4fd07f}.promo h3{font-size:26px;margin:8px 0}.promo p{font-size:14px;color:var(--mut);margin:0}.promo.dark p{color:#b9c9bd}
+.perks{background:var(--forest);color:#eef2ec}.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin-top:26px}
+.pgrid div{background:#ffffff0c;border:1px solid #ffffff1c;border-radius:16px;padding:18px 18px 18px 58px;position:relative}.pgrid div::before{content:"✓";position:absolute;left:16px;top:16px;width:28px;height:28px;border-radius:50%;background:#1d7a4555;color:#5fe08f;display:grid;place-items:center;font-weight:700}
+.pgrid b{display:block;font-size:17px}.pgrid span{font-size:14px;color:#a9bbad}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin-top:22px}
+.pk a{display:flex;flex-direction:column;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:18px;padding:0;overflow:hidden}.pk a:hover{border-color:var(--green)}
+.pk b{font:700 28px "Playfair Display",serif;display:block}.pk span{color:var(--mut);font-size:15px}
+.banner{background:var(--green);color:#fff;border-radius:20px;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
+.banner b{font:700 24px "Playfair Display",serif}.banner b em{color:#ffd27a}.banner p{margin:4px 0 0;font-size:14px;color:#d8efe0}
+.plan{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
+.rows{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 16px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row img{width:52px;height:52px;object-fit:contain;flex:none}
+.row div{flex:1}.row small{display:block;color:var(--mut)}.row .step{min-height:40px;width:118px;flex:none}
+.empty{padding:28px 6px;color:var(--mut)}
+.sum{background:var(--forest);color:#eef2ec;border-radius:22px;padding:26px;position:sticky;top:140px}
+.sum .big{font:700 clamp(40px,6vw,54px)/1 "Playfair Display",serif;color:#fff;margin:6px 0}.sum dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:18px 0}.sum dd{margin:0;text-align:right;font-weight:600;white-space:nowrap}
+.sum .btn{width:100%;margin-top:8px}.sum .fine{font-size:13px;color:#a9bbad;margin:12px 0 0}
+.bar{position:fixed;left:12px;right:84px;bottom:14px;z-index:30;background:var(--forest);color:#fff;border-radius:999px;padding:8px 8px 8px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 10px 30px #0005;max-width:560px;margin:auto}
+.bar[hidden]{display:none}.bar .btn{min-height:40px;font-size:14px;padding:0 16px}
+.cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin-top:22px}
+.cities a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.cities a:hover{border-color:var(--green)}.cities small{color:var(--mut);white-space:nowrap}
+details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font:600 19px "Playfair Display",serif;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::after{content:"+";font:400 26px/1 Inter;color:var(--green)}details[open] summary::after{content:"–"}details p{margin:10px 0 0;color:var(--mut)}
+.seo{columns:2 320px;column-gap:40px}.seo p{break-inside:avoid}
+.cta{background:radial-gradient(100% 120% at 0 0,#173d27,var(--forest2));color:#eef2ec}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin:28px 0}
+.cgrid>div{background:#ffffff0c;border:1px solid #ffffff1c;border-top:3px solid var(--green);border-radius:14px;padding:16px 18px}.cgrid>div:nth-child(2){border-top-color:var(--amber)}.cgrid>div:nth-child(3){border-top-color:#c2553a}.cgrid>div:nth-child(4){border-top-color:#3b82c4}
+.cgrid small{display:block;font-size:12px;letter-spacing:.08em;color:#8fa596;margin-bottom:6px}.cgrid a{display:block;color:#fff;font-weight:600;text-decoration:none;font-size:17px;padding:3px 0}
+footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6e2d9;text-decoration:none}footer a:hover{color:#fff}
+.fcity{display:flex;flex-wrap:wrap;gap:4px 14px;margin:18px 0;padding:18px 0;border-block:1px solid #ffffff18}
+.frow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wa{position:fixed;right:16px;bottom:14px;z-index:31;width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 10px 24px #0004}
+@media(max-width:900px){.hero .wrap,.plan{grid-template-columns:minmax(0,1fr)}.collage{justify-self:center}.sum{position:static}}
+@media(max-width:760px){.links{display:none}.rail{top:67px}}
+@media(max-width:700px){.gal{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:150px;gap:8px}.lbn{display:none}}
+@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
+@media(prefers-reduced-motion:no-preference){.collage figure{animation:up .8s ease-out both}.collage .b{animation-delay:.1s}.collage .c{animation-delay:.2s}.collage .d{animation-delay:.3s}@keyframes up{from{opacity:0;transform:translateY(20px)}}}
+"""
+
+WA_SVG = '<svg viewBox="0 0 32 32" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M16 3a13 13 0 00-11.2 19.6L3 29l6.6-1.7A13 13 0 1016 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1116 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 01-4.3-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 00-.9.4 3.7 3.7 0 00-1.1 2.7 6.4 6.4 0 001.3 3.4 14.6 14.6 0 005.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 002.2-1.6 2.8 2.8 0 00.2-1.6c-.1-.2-.3-.3-.6-.4z"/></svg>'
+
+PROMOS = {  # promo tiles from the catalogue, placed at the end of a category grid
+ "beds": ("FREE DELIVERY", "All items delivered & assembled.", "No extra charge.", False),
+ "storage": ("FREE MAINTENANCE", "We fix it. Always. Free.", "All repairs & maintenance covered at no extra cost.", True),
+ "cooling": ("ONE SIMPLE PLAN", "Monthly rent. 6-month lock-in.", "No term plans, no confusing tiers.", False),
+}
+
+LIVE_JS = r"""
+/* Live catalogue: when Supabase is connected (config.js), load products, prices and photos edited in /admin/products/ */
+(async()=>{const RC=window.RENTILLA_CONFIG||{};if(!RC.supabaseUrl||!RC.supabaseAnonKey)return;
+ const PRE=__PRE__,WHERE=__WHERE__,TITLES=__TITLES__;
+ const okUrl=u=>typeof u==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(u)||/^img\/[\w\/.-]+$/.test(u));
+ const src=u=>/^https:/.test(u)?u:PRE+u;
+ const thumb=u=>/^img\/real\/(?!t\/)/.test(u)?u.replace("img/real/","img/real/t/"):(/\/storage\/v1\/object\/public\/products\/.+\.jpg$/.test(u)&&!/-t\.jpg$/.test(u)?u.replace(/\.jpg$/,"-t.jpg"):u);
+ const slug=t=>String(t).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"more";
+ let rows;try{const r=await fetch(RC.supabaseUrl.replace(/\/$/,"")+"/rest/v1/products?select=key,name,category,tag,price,features,images,sort&active=eq.true&order=sort.asc",
+  {headers:{apikey:RC.supabaseAnonKey}});if(!r.ok)return;rows=await r.json()}catch(e){return}
+ if(!Array.isArray(rows)||!rows.length)return;
+ rows=rows.filter(x=>x&&x.key&&x.name&&Number.isFinite(+x.price)).map(x=>Object.assign({},x,{price:+x.price,images:(x.images||[]).filter(okUrl),features:(x.features||[]).map(String)}));
+ const card=it=>{const im=it.images,n=im.length,first=im[0]||"",cover=!!first&&!/^img\/p\d+\.jpg$/.test(first);
+  const badge=cover?'<span class="rp">Actual photo'+(n>1?"s · "+n:"")+"</span>":(n>1?'<span class="rp">'+n+" photos</span>":"");
+  const alt=it.name+" on rent"+(WHERE?" in "+WHERE:"");
+  return '<article class="p" id="item-'+esc(it.key)+'"><div class="ph'+(cover?" real":"")+'">'+(it.tag?'<span class="tag">'+esc(it.tag)+"</span>":"")+
+   (first?'<button class="phbtn" type="button" data-g="'+esc(it.key)+'" data-i="0" aria-label="View photos of '+esc(it.name)+'"><img src="'+esc(src(thumb(first)))+'" alt="'+esc(alt)+'" loading="lazy" width="640" height="480">'+badge+"</button>":"")+
+   '</div><div class="bd"><h3>'+esc(it.name)+'</h3><div class="price"><span>'+fmt(it.price)+'</span> <small>/month (6-month lock-in)</small></div><ul>'+
+   it.features.slice(0,8).map(f=>"<li>"+esc(f)+"</li>").join("")+'</ul><div class="ctl" data-k="'+esc(it.key)+'"></div></div></article>'};
+ const groups={};rows.forEach(r=>{(groups[r.category]=groups[r.category]||[]).push(r)});
+ const wrap=document.querySelector("#catalogue .wrap"),rail=document.querySelector(".rail .wrap");if(!wrap)return;
+ document.querySelectorAll("#catalogue section.sec").forEach(sec=>{const list=groups[sec.id]||[];delete groups[sec.id];
+  const grid=sec.querySelector(".grid"),promo=grid.querySelector(".promo");grid.innerHTML=list.map(card).join("");if(promo)grid.appendChild(promo);
+  sec.hidden=!list.length;const rl=rail&&rail.querySelector('a[href="#'+sec.id+'"]');if(rl)rl.hidden=!list.length;
+  const c=sec.querySelector(".count");if(c&&list.length)c.textContent=list.length+" items · from "+fmt(Math.min(...list.map(x=>x.price)))});
+ Object.keys(groups).forEach(name=>{const id="c-"+slug(name),list=groups[name],sec=document.createElement("section");sec.className="sec light";sec.id=id;
+  sec.innerHTML='<div class="shead"><div><h2>'+esc(TITLES[name]||name)+'</h2></div><span class="count">'+list.length+" items · from "+fmt(Math.min(...list.map(x=>x.price)))+'</span></div><div class="grid">'+list.map(card).join("")+"</div>";
+  wrap.appendChild(sec);if(rail){const a=document.createElement("a");a.href="#"+id;a.textContent=TITLES[name]||name;rail.appendChild(a)}});
+ for(const k in P)delete P[k];
+ rows.forEach(r=>{P[r.key]={n:r.name,p:r.price,u:"mo",i:r.images[0]?src(thumb(r.images[0])):""};G[r.key]=r.images.map(u=>[src(u),r.name])});
+ for(const k in q)if(!P[k])delete q[k];render();
+})();
+"""
+
+def card(i, pre, where=""):
+    unit = "/month"
+    bl = "".join(f"<li>{E(b)}</li>" for b in i["bullets"])
+    alt = f'{i["name"]} on rent{" in " + where if where else ""}'
+    imgs = i["images"]; n = len(imgs); first = imgs[0]
+    cover = not first.startswith("img/p")
+    badge = (f'<span class="rp">Actual photo{"s · " + str(n) if n > 1 else ""}</span>' if cover
+             else (f'<span class="rp">{n} photos</span>' if n > 1 else ""))
+    ph = (f'<div class="ph{" real" if cover else ""}"><span class="tag">{E(i["tag"])}</span>'
+          f'<button class="phbtn" type="button" data-g="{i["key"]}" data-i="0" aria-label="View photos of {E(i["name"])}">'
+          f'<img src="{pre}{thumb(first)}" alt="{E(alt)}{", actual photo" if cover else ""}" loading="lazy" width="640" height="480">{badge}</button></div>')
+    return (f'<article class="p" id="item-{i["key"]}">{ph}'
+            f'<div class="bd"><h3>{E(i["name"])}</h3><div class="price"><span>{rs(i["price"])}</span> <small>{unit} (6-month lock-in)</small></div><ul>{bl}</ul>'
+            f'<div class="ctl" data-k="{i["key"]}"><button class="btn" type="button" data-add="{i["key"]}">Add to plan</button></div></div></article>')
+
+def page(city=None):
+    C = CONFIG; D = C["domain"]; b = C["brand"]; pre = "../../" if city else ""
+    ph1, ph2 = C["phones"]
+    if city:
+        c = city["name"]
+        title = f"Furniture & Appliances on Rent in {c} | From ₹{MIN_PRICE}/mo | Rentilla"
+        desc = (f"Rent beds, sofas, wardrobes, fridges, washing machines, ACs & TVs in {c}. Free delivery, installation & "
+                f"maintenance. Pay after installation. Packages from ₹{C['package_from']:,}/month. Call {ph1}.")
+        url = f"{D}/rent/{city['slug']}/"
+        h1 = f'Furniture & appliances <em>on</em> rent in {E(c)}.'
+        lede = (f"Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep in {c}. "
+                "One simple monthly payment. No ownership hassle.")
+    else:
+        title = f"Rentilla | Furniture & Appliances on Rent in Delhi NCR | From ₹{MIN_PRICE}/mo"
+        desc = (f"Premium furniture & appliances on rent across Delhi NCR & 300 km around. Beds, sofas, fridges, washing machines, "
+                f"ACs & more. Free delivery & maintenance. Packages from ₹{C['package_from']:,}/month.")
+        url = f"{D}/"
+        h1 = 'Premium furniture &amp; appliances <em>on</em> rent.'
+        lede = ("Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep. "
+                "One simple monthly payment. No ownership hassle.")
+    faqs = faq_for(city)
+
+    offers = [{"@type":"Offer","priceCurrency":"INR","price":i["price"],
+               "itemOffered":{"@type":"Product","name":i["name"],"image":(f"{D}/img/real/{i['real'][0]}.jpg" if i["real"] else f"{D}/img/p{i['img']}.jpg")},
+               "priceSpecification":{"@type":"UnitPriceSpecification","price":i["price"],"priceCurrency":"INR",
+                                     "unitText":"month"}} for i in ITEMS]
+    org = {"@context":"https://schema.org","@type":"LocalBusiness","@id":D+"/#business","name":b,"url":D,
+           "logo":D+"/img/logo.png","image":D+"/img/og.jpg","email":C["email"],"telephone":"+91"+ph1,
+           "slogan":"Just Move In, We've Got You Covered.","sameAs":[C["instagram"]],"priceRange":f"₹{MIN_PRICE}–₹{max(i['price'] for i in ITEMS):,} per month",
+           "description":desc,"address":{"@type":"PostalAddress","addressLocality":"Delhi","addressRegion":"Delhi","addressCountry":"IN"},
+           "areaServed":[{"@type":"City","name":x["name"]} for x in CITY],
+           "contactPoint":[{"@type":"ContactPoint","telephone":"+91"+p,"email":C["email"],"contactType":"sales","availableLanguage":["en","hi"]} for p in C["phones"]]+[{"@type":"ContactPoint","email":C["complaints"],"contactType":"customer support","availableLanguage":["en","hi"]}],
+           "hasOfferCatalog":{"@type":"OfferCatalog","name":"Rentilla rental catalogue","itemListElement":offers}}
+    ld = [org, {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+        {"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faqs]}]
+    if city:
+        ld.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
+            {"@type":"ListItem","position":1,"name":"Home","item":D+"/"},
+            {"@type":"ListItem","position":2,"name":f"Rent in {city['name']}","item":url}]})
+        ld.append({"@context":"https://schema.org","@type":"Service","serviceType":"Furniture and appliance rental",
+            "provider":{"@id":D+"/#business"},"areaServed":{"@type":"City","name":city["name"],"containedInPlace":{"@type":"State","name":city["state"]}}})
+    ldj = "\n".join(f'<script type="application/ld+json">{json.dumps(x,ensure_ascii=False)}</script>' for x in ld)
+
+    city_opts = "".join(f'<option value="{pre}rent/{x["slug"]}/"{" selected" if city and x["slug"]==city["slug"] else ""}>{E(x["name"])}</option>' for x in CITY)
+    rail = "".join(f'<a href="#{c[0]}">{E(c[1].rstrip(" &"))}{" & " if "&" in c[1] else " "}{E(c[2])}</a>' for c in CATS)
+    secs = ""
+    for key, t1, t2, eb, its in CATS:
+        items = [i for i in ITEMS if i["cat"] == key]
+        promo = ""
+        if key in PROMOS:
+            s, h, p, dark = PROMOS[key]
+            extra = f'<a class="btn" href="tel:+91{ph1}" style="margin-top:12px;align-self:start">{ph1}</a>' if dark else ""
+            promo = f'<div class="promo{" dark" if dark else ""}"><small>{s}</small><h3>{E(h)}</h3><p>{E(p)}</p>{extra}</div>'
+        frm = min(i["price"] for i in items)
+        secs += (f'<section class="sec light" id="{key}"><div class="shead"><div><span class="eyebrow">{E(eb)}</span>'
+                 f'<h2>{E(t1)} <em>{E(t2)}</em></h2></div><span class="count">{len(items)} items · from {rs(frm)}</span></div>'
+                 f'<div class="grid">{"".join(card(i, pre, city["name"] if city else "") for i in items)}{promo}</div></section>')
+    faq_html = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q,a in faqs)
+
+    if city:
+        near = sorted((x for x in CITY if x["slug"]!=city["slug"]), key=lambda x: km((city["lat"],city["lon"]),(x["lat"],x["lon"])))[:8]
+        city_list = "".join(f'<a href="{pre}rent/{x["slug"]}/">{E(x["name"])}<small>{x["km"]} km</small></a>' for x in near)
+        cities_head = f'Also delivering near <em>{E(city["name"])}</em>'
+        same = [x["name"] for x in CITY if x["state"]==city["state"] and x["slug"]!=city["slug"]][:5]
+        seo = f'''<section class="band light"><div class="wrap seo"><h2>Renting in {E(city["name"])}, <em>made simple</em></h2>
+<p>Moving to {E(city["name"])} for a job or college, or setting up a new flat? Furnishing it outright can cost lakhs. With {b} you rent
+a bed from {rs(300)} a month, a fridge from {rs(500)} and a complete 1 BHK, 2 BHK or 3 BHK package from {rs(C["package_from"])} a month.</p>
+<p>{E(city["name"])} is about {city["km"]} km from Delhi, well inside our 300 km delivery zone. We deliver and assemble every item free,
+and you pay only after it is installed and working in your home. No hidden charges, ever.</p>
+<p>There is one simple monthly plan (6-month lock-in) with a refundable deposit of two months’ rent. No term plans, no confusing tiers.
+All repairs and maintenance are free throughout your rental.</p>
+<p>We also deliver in {E(", ".join(same)) if same else "nearby towns"} and every pincode within 300 km of Delhi. Call or WhatsApp
+{ph1} or {ph2} and our team will build your package for {E(city["name"])} within hours, not days.</p></div></section>'''
+        crumb = f'<div class="crumb"><a href="{pre}index.html">Home</a> / Rent in {E(city["name"])}</div>'
+    else:
+        city_list = "".join(f'<a href="rent/{x["slug"]}/">{E(x["name"])}<small>{x["km"]} km</small></a>' for x in sorted(CITY,key=lambda x:x["km"]))
+        cities_head = 'Cities we <em>deliver to</em>'; seo = ""; crumb = ""
+    fcities = "".join(f'<a href="{pre}rent/{x["slug"]}/">Rent in {E(x["name"])}</a>' for x in CITY)
+    hello = f"Hi Rentilla, I want to rent furniture/appliances{' in '+city['name'] if city else ''}."
+    pdata = {i["key"]:{"n":i["name"],"p":i["price"],"u":i["unit"],"i":f'{pre}{i["thumb"]}'} for i in ITEMS}
+    gal_all = [[f"{pre}img/real/{g}.jpg", PHOTOS[g]] for g in GALLERY]
+    gdata = {"all": gal_all}
+    for i in ITEMS:
+        gdata[i["key"]] = [[f"{pre}{u}", CAPTION.get(u, i["name"])] for u in i["images"]]
+    gal_tiles = "".join(f'<button type="button" data-g="all" data-i="{k}" aria-label="View photo: {E(PHOTOS[g])}"><img src="{pre}img/real/{"" if k == 0 else "t/"}{g}.jpg" alt="{E(PHOTOS[g])}{" in " + E(city["name"]) if city else ""}, actual photo" loading="lazy"><span>{E(PHOTOS[g])}</span></button>' for k, g in enumerate(GALLERY[:9]))
+    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo.png" alt="Rentilla logo" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+
+    return f'''<!DOCTYPE html>
+<html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{E(title)}</title><meta name="description" content="{E(desc)}"><link rel="canonical" href="{url}">
+<meta name="robots" content="index,follow,max-image-preview:large"><meta name="theme-color" content="#0d2518">
+<link rel="icon" type="image/png" href="{pre}img/favicon.png"><link rel="apple-touch-icon" href="{pre}img/logo.png">
+<meta name="geo.region" content="IN"><meta name="geo.placename" content="{E(city['name'] if city else 'Delhi')}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="{b}"><meta property="og:title" content="{E(title)}">
+<meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{D}/img/og.jpg"><meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{D}/img/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Krona+One&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
+{ldj}
+<script src="{pre}config.js"></script>
+<style>{css()}</style></head><body>
+<div class="top"><div class="c"><a href="tel:+91{ph1}">Call {ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
+<span>Free delivery · Free maintenance · No hidden charges</span>
+<label>City <select id="city" aria-label="Choose your city"><option value="{pre}index.html">All cities</option>{city_opts}</select></label></div>
+<nav class="main" aria-label="Main"><div class="wrap">{logo}
+<div class="links"><a href="#catalogue">Furniture</a><a href="#laundry">Appliances</a><a href="#packages">Packages</a><a href="#plan">My plan</a><a href="#cities">Cities</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+<a class="btn" href="{pre}order/">Book now</a></div></nav>
+<main>
+<section class="hero band"><div class="wrap"><div>{crumb}<span class="pill">● Furniture &amp; appliance catalogue {datetime.date.today().year}</span>
+<h1>{h1}</h1><p>{E(lede)}</p>
+<form class="pin" id="pinf"><input id="pin" inputmode="numeric" maxlength="6" placeholder="Your pincode" aria-label="Pincode" autocomplete="postal-code"><button class="btn amber" type="submit">Check delivery</button></form>
+<div id="pinmsg" role="status"></div>
+<div class="chips"><a href="#beds">Beds &amp; Mattresses</a><a href="#study">Study &amp; Chairs</a><a href="#dining">Dining Tables</a><a href="#sofas">Sofas</a><a href="#storage">Wardrobes &amp; Storage</a><a href="#laundry">Appliances</a></div></div>
+<div class="collage" aria-hidden="true"><figure class="a"><img src="{pre}img/real/double-bed-with-storage-velvet-1.jpg" alt=""></figure><figure class="b"><img src="{pre}img/real/t/lg-single-door-fridge-wine.jpg" alt=""></figure>
+<figure class="c"><img src="{pre}img/real/t/red-velvet-sofa-3-seater.jpg" alt=""></figure><figure class="d"><img src="{pre}img/real/t/ro-uv-water-purifier.jpg" alt=""></figure><img class="badge" src="{pre}img/logo.png" alt=""></div></div></section>
+<nav class="rail" aria-label="Categories"><div class="wrap">{rail}</div></nav>
+<div class="band" id="catalogue" style="padding-top:0"><div class="wrap">{secs}</div></div>
+
+<section class="band light" id="photos"><div class="wrap"><span class="eyebrow">Actual photos</span><h2>Real products from <em>our own stock</em></h2>
+<p class="mut">Photos of items from Rentilla’s own stock, cleaned up and well lit. Every item is checked and cleaned before delivery.</p>
+<div class="gal">{gal_tiles}</div><button class="btn line galmore" type="button" data-g="all" data-i="0">See all {len(GALLERY)} photos</button></div></section>
+
+<section class="band perks"><div class="wrap"><h2>Just move in. <em>We’ve got you covered.</em></h2><div class="pgrid">
+<div><b>Free delivery &amp; installation</b><span>We bring it and build it, at no charge.</span></div>
+<div><b>Free maintenance &amp; repairs</b><span>We fix it whenever needed, always free.</span></div>
+<div><b>No hidden charges</b><span>Transparent billing, no surprises.</span></div>
+<div><b>Easy monthly payments</b><span>Flexible, budget-friendly plans. Pay after installation.</span></div></div></div></section>
+
+<section class="band light" id="packages"><div class="wrap"><span class="eyebrow">Home packages</span><h2>Furnish a whole flat <em>in one go</em></h2>
+<p class="mut">Tell us your home size and budget. Our team builds the perfect package for you within hours, not days.</p>
+<div class="pk"><a data-pk="1 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/single-bed-study-table-room.jpg" alt="Single bed, study table and office chair set up in a room" loading="lazy" width="640" height="480"><span class="pt"><b>1 BHK</b><span>Students and working professionals</span></span></a>
+<a data-pk="2 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/double-bed-with-storage-velvet-2.jpg" alt="Double bed with mattresses in a bedroom" loading="lazy" width="640" height="480"><span class="pt"><b>2 BHK</b><span>Couples and flatmates</span></span></a>
+<a data-pk="3 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/red-velvet-sofa-3-seater.jpg" alt="Red velvet sofa set in a living room" loading="lazy" width="640" height="480"><span class="pt"><b>3 BHK</b><span>Families who want it all set up</span></span></a></div>
+<div class="banner"><div><b>Start from just <em>Rs. {C["package_from"]:,}/month.</em></b><p>1 BHK, 2 BHK &amp; 3 BHK packages. Students, professionals &amp; families welcome.</p></div><a class="btn white" data-wa href="https://wa.me/{C["whatsapp"]}">Book now</a></div></div></section>
+
+<section class="band" id="plan" style="background:#eef3ee"><div class="wrap light"><h2>Your <em>rental plan</em></h2><p class="mut">Add items from the catalogue. One monthly plan (6-month lock-in). Refundable deposit of two months’ rent.</p>
+<div class="plan"><div class="rows" id="rows"></div>
+<aside class="sum" aria-live="polite"><div>Monthly rent</div><div class="big" id="mo">₹0</div>
+<dl><dt>Refundable deposit (2 months)</dt><dd id="dep">₹0</dd><dt>Due after installation</dt><dd id="due">₹0</dd>
+<dt>Items</dt><dd id="cnt">0</dd></dl>
+<a class="btn amber" id="orderPlan" href="{pre}order/">Place order online</a>
+<a class="btn white" id="waPlan" href="https://wa.me/{C["whatsapp"]}" style="background:#ffffff1a;color:#fff">Book on WhatsApp</a>
+<a class="btn line" href="tel:+91{ph1}">Call {ph1}</a>
+<p class="fine">No prepayment. Due after installation = first month’s rent + deposit. Final prices confirmed by our team.</p></aside></div></div></section>
+{seo}
+<section class="band light" id="cities"><div class="wrap"><h2>{cities_head}</h2><p class="mut">Every pincode within about 300 km of Delhi. Distances are approximate, from central Delhi.</p>
+<div class="cities">{city_list}</div></div></section>
+<section class="band light" id="faq"><div class="wrap" style="max-width:860px"><h2>Questions, <em>answered</em></h2>{faq_html}</div></section>
+
+<section class="band cta" id="contact"><div class="wrap"><h2>Ready to make your flat <em>feel like home?</em></h2>
+<p style="color:#b9c9bd">Reach out today. Our team will build the perfect package for you within hours, not days.</p>
+<div class="cgrid"><div><small>CALL / WHATSAPP</small><a href="tel:+91{ph1}">{ph1}</a><a href="tel:+91{ph2}">{ph2}</a></div>
+<div><small>SALES &amp; BOOKINGS</small><a href="mailto:{C["email"]}">{C["email"]}</a></div>
+<div><small>COMPLAINTS</small><a href="mailto:{C["complaints"]}">{C["complaints"]}</a><a href="{pre}complaints/" style="font-size:14px;color:#8fa596">Raise a complaint →</a></div>
+<div><small>INSTAGRAM</small><a href="{C["instagram"]}">{C["insta_handle"]}</a></div></div>
+<a class="btn amber" data-wa href="https://wa.me/{C["whatsapp"]}">Book now on WhatsApp</a></div></section>
+</main>
+<footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
+<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
+<nav class="fcity" aria-label="Cities we deliver to">{fcities}</nav>
+<div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="tel:+91{ph1}">{ph1}</a> · <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="{C["instagram"]}">{C["insta_handle"]}</a></span></div></div></footer>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Actual photos"><button class="lbx" id="lbx" type="button" aria-label="Close photos">×</button>
+<button class="lbn p" id="lbp" type="button" aria-label="Previous photo">‹</button><button class="lbn n" id="lbn" type="button" aria-label="Next photo">›</button>
+<div class="lbt" id="lbt"></div><div class="lbc" id="lbc" aria-live="polite"></div></div>
+<div class="bar" id="bar" hidden><span id="barT"></span><a class="btn amber" href="#plan">View plan</a></div>
+<a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a>
+<script>{{
+const WA="{C["whatsapp"]}",HELLO={json.dumps(hello)},P={json.dumps(pdata,ensure_ascii=False)},G={json.dumps(gdata,ensure_ascii=False)};
+const q={{}};try{{Object.assign(q,JSON.parse(localStorage.getItem("rentilla-plan")||"{{}}"))}}catch(e){{}}
+for(const k in q)if(!P[k])delete q[k];
+const fmt=n=>"₹"+Math.round(n).toLocaleString("en-IN"),$=id=>document.getElementById(id);
+const wa=t=>"https://wa.me/"+WA+"?text="+encodeURIComponent(t),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+document.querySelectorAll("[data-wa]").forEach(a=>a.href=wa(HELLO));
+document.querySelectorAll("[data-pk]").forEach(a=>a.href=wa(HELLO+" I'm interested in a "+a.dataset.pk+" package."));
+$("city").addEventListener("change",e=>{{location.href=e.target.value}});
+const stepper=k=>'<div class="step"><button type="button" data-k="'+k+'" data-d="-1" aria-label="Remove one">−</button><output>'+q[k]+'</output><button type="button" data-k="'+k+'" data-d="1" aria-label="Add one">+</button></div>';
+function render(){{
+ document.querySelectorAll(".ctl").forEach(c=>{{const k=c.dataset.k;c.innerHTML=q[k]?stepper(k):'<button class="btn" type="button" data-k="'+k+'" data-d="1">Add to plan</button>'}});
+ let mo=0,n=0;const lines=[],rows=[];
+ for(const k in q){{if(!q[k])continue;const it=P[k],t=it.p*q[k];n+=q[k];
+  mo+=t;lines.push(q[k]+" x "+it.n+" ("+fmt(it.p)+"/mo)");
+  rows.push('<div class="row"><img src="'+it.i+'" alt=""><div>'+esc(it.n)+'<small>'+fmt(it.p)+" / month"+'</small></div>'+stepper(k)+'</div>')}}
+ $("rows").innerHTML=rows.join("")||'<p class="empty">Your plan is empty. Tap “Add to plan” on any item above.</p>';
+ $("mo").textContent=fmt(mo);$("dep").textContent=fmt(mo*2);$("due").textContent=fmt(mo*3);$("cnt").textContent=n;
+ $("waPlan").href=wa(HELLO+"\\nMy plan:\\n"+(lines.join("\\n")||"(not chosen yet)")+"\\nMonthly rent: "+fmt(mo)+"\\nDeposit: "+fmt(mo*2)+"\\nPlan: monthly (6-month lock-in)");
+ $("orderPlan").href="{pre}order/"+(n?"?items="+Object.keys(q).flatMap(k=>Array(q[k]).fill(k)).join(","):"");
+ $("bar").hidden=!n;$("barT").textContent=n+" item"+(n>1?"s":"")+" · "+fmt(mo)+"/mo";
+ try{{localStorage.setItem("rentilla-plan",JSON.stringify(q))}}catch(e){{}}
+}}
+let lbG=[],lbBack=null;
+function lbIdx(){{const t=$("lbt");return Math.round(t.scrollLeft/Math.max(1,t.clientWidth))}}
+function lbCap(){{const i=lbIdx(),it=lbG[i];if(!it)return;$("lbc").innerHTML="<b>"+esc(it[1])+"</b> · "+(i+1)+" of "+lbG.length;$("lbp").disabled=i<=0;$("lbn").disabled=i>=lbG.length-1}}
+function lbOpen(g,i,from){{lbG=G[g]||[];if(!lbG.length)return;lbBack=from;
+ $("lbt").innerHTML=lbG.map(x=>'<figure><img src="'+esc(x[0])+'" alt="'+esc(x[1])+'"></figure>').join("");
+ $("lb").hidden=false;document.documentElement.style.overflow="hidden";
+ requestAnimationFrame(()=>{{const t=$("lbt");t.scrollTo({{left:i*t.clientWidth,behavior:"instant"}});lbCap();$("lbx").focus()}})}}
+function lbClose(){{$("lb").hidden=true;document.documentElement.style.overflow="";if(lbBack)lbBack.focus()}}
+function lbGo(d){{const t=$("lbt");t.scrollTo({{left:(lbIdx()+d)*t.clientWidth,behavior:"smooth"}})}}
+$("lbt").addEventListener("scroll",()=>{{clearTimeout(window.__lbT);window.__lbT=setTimeout(lbCap,60)}});
+$("lbx").addEventListener("click",lbClose);$("lbp").addEventListener("click",()=>lbGo(-1));$("lbn").addEventListener("click",()=>lbGo(1));
+$("lb").addEventListener("click",e=>{{if(e.target.tagName==="FIGURE")lbClose()}});
+document.addEventListener("keydown",e=>{{if($("lb").hidden)return;if(e.key==="Escape")lbClose();else if(e.key==="ArrowRight")lbGo(1);else if(e.key==="ArrowLeft")lbGo(-1)}});
+document.addEventListener("click",e=>{{const g=e.target.closest("button[data-g]");if(g)lbOpen(g.dataset.g,+g.dataset.i||0,g)}});
+document.addEventListener("click",e=>{{const b=e.target.closest("button[data-d]");if(!b)return;const k=b.dataset.k;q[k]=Math.max(0,(q[k]||0)+ +b.dataset.d);if(!q[k])delete q[k];render()}});
+const OK=/^(11|12|13|14|16|20|24|25|26|30|32)/;
+$("pinf").addEventListener("submit",e=>{{e.preventDefault();const v=$("pin").value.trim(),m=$("pinmsg");m.textContent="";
+ if(!/^[1-9][0-9]{{5}}$/.test(v)){{m.textContent="Please enter a valid 6-digit pincode.";return}}
+ const a=document.createElement("a");a.href=wa(HELLO+" My pincode is "+v+".");
+ if(OK.test(v)){{m.append("Good news: "+v+" looks inside our delivery zone. ");a.textContent="Confirm on WhatsApp"}}else{{m.append(v+" may be outside our 300 km zone. ");a.textContent="Ask us on WhatsApp"}}m.append(a)}});
+render();
+{LIVE_JS.replace("__PRE__", json.dumps(pre)).replace("__WHERE__", json.dumps(city["name"] if city else "")).replace("__TITLES__", json.dumps(CAT_TITLES, ensure_ascii=False))}
+}}</script></body></html>'''
+
+def back(slug_, title, desc, h1, body, script=""):
+    C = CONFIG; D = C["domain"]; pre = "../"; ph1, ph2 = C["phones"]
+    url = f"{D}/{slug_}/"
+    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo.png" alt="Rentilla logo" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+    hello = "Hi Rentilla, I have a question."
+    crumbs = {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
+        {"@type":"ListItem","position":1,"name":"Home","item":D+"/"},{"@type":"ListItem","position":2,"name":title.split(" | ")[0],"item":url}]}
+    return f"""<!DOCTYPE html>
+<html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{E(title)}</title><meta name="description" content="{E(desc)}"><link rel="canonical" href="{url}">
+<meta name="robots" content="index,follow"><meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="{pre}img/favicon.png">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Rentilla"><meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{D}/img/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Krona+One&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
+<script type="application/ld+json">{json.dumps(crumbs)}</script>
+<style>{css()}
+.doc{{max-width:820px}}.doc h2{{font-size:26px;margin-top:1.6em}}.doc li{{margin:.35em 0}}.doc a{{color:var(--green);font-weight:600}}
+.mail{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:24px 0}}
+.mail div{{background:#fff;border:1px solid var(--line);border-top:3px solid var(--green);border-radius:14px;padding:16px 18px}}.mail small{{display:block;color:var(--mut);font-size:13px}}.mail a{{font-size:17px}}
+.form{{display:grid;gap:14px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;margin:22px 0}}
+.form label{{display:grid;gap:6px;font-weight:600;font-size:15px}}.form input,.form select,.form textarea{{font:16px Inter,sans-serif;padding:12px 14px;border:1px solid #cdd6cf;border-radius:12px;background:#fff;color:var(--ink);min-height:48px}}
+.form textarea{{min-height:130px;resize:vertical}}.two{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}}#fmsg{{font-weight:600;color:var(--green)}}
+</style></head><body>
+<div class="top"><div class="c"><a href="tel:+91{ph1}">Call {ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div><span>Free delivery · Free maintenance · No hidden charges</span></div>
+<nav class="main" aria-label="Main"><div class="wrap">{logo}
+<div class="links"><a href="{pre}index.html#catalogue">Catalogue</a><a href="{pre}index.html#packages">Packages</a><a href="{pre}about/">About</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a></div>
+<a class="btn" data-wa href="https://wa.me/{C["whatsapp"]}">Book now</a></div></nav>
+<main><section class="hero band" style="padding-block:clamp(36px,5vw,64px)"><div class="wrap"><div><div class="crumb"><a href="{pre}index.html">Home</a> / {E(title.split(" | ")[0])}</div><h1 style="font-size:clamp(34px,5vw,54px)">{h1}</h1></div></div></section>
+<section class="band light"><div class="wrap doc">{body}</div></section></main>
+<footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
+<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
+<div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="mailto:{C["founder"]}">{C["founder"]}</a></span></div></div></footer>
+<a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a>
+<script>{{const WA="{C["whatsapp"]}";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent({json.dumps(hello)}));{script}}}</script></body></html>"""
+
+def back_pages():
+    C = CONFIG; ph1, ph2 = C["phones"]
+    m = lambda e: f'<a href="mailto:{e}">{e}</a>'
+    mails = f"""<div class="mail"><div><small>Sales, bookings &amp; packages</small>{m(C["email"])}</div>
+<div><small>Complaints &amp; service issues</small>{m(C["complaints"])}</div>
+<div><small>Founder: feedback, partnerships &amp; escalations</small>{m(C["founder"])}</div></div>"""
+    pages = {}
+    pages["about"] = ("About Rentilla | Furniture & Appliance Rental, Delhi NCR",
+      "Rentilla rents quality furniture and appliances across Delhi NCR and 300 km around, with free delivery, installation and maintenance.",
+      'About <em>Rentilla</em>',
+      f"""<p>Rentilla rents beds, sofas, wardrobes, dining sets, fridges, washing machines, ACs and more to homes across Delhi NCR and every pincode within about 300 km of Delhi.</p>
+<p>We started Rentilla so that students, working professionals and families could set up a comfortable home without buying everything outright. Pick what you need, we deliver and assemble it free, and you pay only after it is installed and working.</p>
+<h2>What we stand for</h2><ul><li>No hidden charges: you pay the monthly rent and a refundable deposit, nothing else.</li>
+<li>No prepayment: payment only after delivery, inspection and installation.</li><li>Free maintenance: we fix it whenever needed, always free.</li>
+<li>Packages from Rs. {C["package_from"]:,} a month for 1 BHK, 2 BHK and 3 BHK homes.</li></ul>
+<h2>Write to the founder</h2><p>Feedback, partnership ideas, bulk or corporate rentals, or an issue that hasn’t been resolved: write directly to {m(C["founder"])}.</p>{mails}""")
+    pages["contact"] = ("Contact Rentilla | Call, WhatsApp & Email",
+      f"Contact Rentilla: call or WhatsApp {ph1} / {ph2}, email {C['email']} for bookings or {C['complaints']} for complaints.",
+      'Get in <em>touch</em>',
+      f"""<p>Our team will build the perfect package for you within hours, not days.</p>
+<div class="mail"><div><small>Call / WhatsApp</small><a href="tel:+91{ph1}">{ph1}</a><br><a href="tel:+91{ph2}">{ph2}</a></div><div><small>Instagram</small><a href="{C["instagram"]}">{C["insta_handle"]}</a></div></div>
+{mails}<p class="mut">We deliver to every pincode within about 300 km of Delhi.</p>""")
+    pages["complaints"] = ("Raise a Complaint | Rentilla",
+      f"Raise a complaint about a Rentilla delivery, product, repair or billing issue. Email {C['complaints']}.",
+      'Raise a <em>complaint</em>',
+      f"""<p>Something not right with a delivery, a product, a repair or your bill? Tell us below and it goes straight to {m(C["complaints"])}. Please include your registered phone number so we can find your order quickly.</p>
+<form class="form" id="cf"><div class="two"><label>Your name<input id="cn" required autocomplete="name"></label><label>Phone number<input id="cp" required inputmode="tel" autocomplete="tel"></label></div>
+<div class="two"><label>City / pincode<input id="cc" autocomplete="postal-code"></label><label>Type of issue<select id="ct"><option>Delivery or installation</option><option>Product not working / repair</option><option>Billing or deposit</option><option>Pickup or return</option><option>Staff behaviour</option><option>Other</option></select></label></div>
+<label>Describe the problem<textarea id="cm" required></textarea></label><button class="btn" type="submit" style="justify-self:start">Send complaint</button><div id="fmsg" role="status"></div></form>
+<h2>If it isn’t resolved</h2><p>If your complaint is still open after our team’s reply, escalate it to the founder at {m(C["founder"])} with your complaint details.</p>
+<p class="mut">For urgent issues you can also call {ph1} or {ph2}.</p>""",
+      f"""const f=document.getElementById("cf");f.addEventListener("submit",e=>{{e.preventDefault();const v=id=>document.getElementById(id).value.trim();
+const sub="Complaint: "+v("ct")+" - "+v("cn");const body="Name: "+v("cn")+"\\nPhone: "+v("cp")+"\\nCity/pincode: "+v("cc")+"\\nIssue: "+v("ct")+"\\n\\n"+v("cm");
+location.href="mailto:{C["complaints"]}?subject="+encodeURIComponent(sub)+"&body="+encodeURIComponent(body);
+document.getElementById("fmsg").textContent="Your email app should open with the complaint filled in. Press send there. If it doesn’t open, email {C["complaints"]} directly.";}});""")
+    pages["terms"] = ("Terms & Conditions | Rentilla",
+      "Rentilla rental terms: tenure, monthly rent, refundable security deposit, delivery, maintenance and returns.",
+      'Terms &amp; <em>conditions</em>',
+      f"""<p>These terms apply to every rental from Rentilla. By placing an order you agree to them.</p>
+<h2>Plan and rent</h2><ul><li>Rentilla has one monthly plan. Rent is charged every month at the price confirmed with your order.</li><li>The plan has a 6-month lock-in period. After six months you may continue month to month or return the items.</li></ul>
+<h2>Security deposit</h2><ul><li>A refundable deposit equal to two months of your total monthly rent.</li>
+<li>Deposits are refunded when items are returned in good condition, after adjusting any unpaid rent or damage beyond normal wear.</li></ul>
+<h2>Payment</h2><ul><li>No prepayment is required. You pay after the items are delivered, inspected and installed.</li><li>Payment status and due dates are shared with you; reminders are sent before each due date.</li>
+<li>To secure rented items, Rentilla may ask for a UPI mandate authorising deduction of an agreed amount if items are not returned.</li></ul>
+<h2>KYC</h2><p>A valid photo ID and address proof are required before delivery.</p>
+<h2>Delivery, maintenance and returns</h2><ul><li>Delivery, assembly and installation are free within our service area (about 300 km from Delhi).</li>
+<li>Repairs and maintenance are free during the tenure. Report issues to {m(C["complaints"])} or call {ph1}.</li>
+<li>Items remain Rentilla’s property. Please don’t sell, sub-let or move them to another address without telling us.</li><li>At the end of the tenure we pick up the items from your address.</li></ul>
+<h2>Contact</h2>{mails}<p class="note">These terms summarise Rentilla’s rental policy. Your order confirmation and rental agreement may include further details.</p>""")
+    pages["privacy"] = ("Privacy Policy | Rentilla",
+      "How Rentilla collects, uses and protects your personal information and KYC documents.",
+      'Privacy <em>policy</em>',
+      f"""<p>Rentilla respects your privacy. This page explains what we collect and why.</p>
+<h2>What we collect</h2><ul><li>Name, phone number, email address and delivery address with pincode.</li><li>KYC documents (photo ID and address proof) for verification.</li><li>Order, payment status and rental history.</li></ul>
+<h2>How we use it</h2><ul><li>To verify your identity, deliver and install items, and manage your rental.</li><li>To send order updates and payment reminders by WhatsApp, SMS or email.</li><li>To handle complaints and service requests.</li></ul>
+<h2>What we don’t do</h2><p>We don’t sell your personal information. We share it only with staff and service partners who need it to deliver your order, or where the law requires.</p>
+<h2>Your choices</h2><p>To see, correct or delete your information, or to ask a privacy question, write to {m(C["founder"])}.</p>
+<h2>Contact</h2>{mails}""")
+    return pages
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    open(f"{OUT}/index.html","w").write(page())
+    for c in CITY:
+        d = f"{OUT}/rent/{c['slug']}"; os.makedirs(d, exist_ok=True)
+        open(f"{d}/index.html","w").write(page(c))
+    os.makedirs(f"{OUT}/order", exist_ok=True); os.makedirs(f"{OUT}/admin", exist_ok=True)
+    open(f"{OUT}/order/index.html","w").write(orders.order_page(CONFIG, ITEMS, CATS, css()))
+    open(f"{OUT}/admin/index.html","w").write(orders.admin_page(CONFIG, css()))
+    os.makedirs(f"{OUT}/admin/products", exist_ok=True)
+    open(f"{OUT}/admin/products/index.html","w").write(admin_products.page(CONFIG, ITEMS, CATS, css()))
+    os.makedirs(SQL_DIR, exist_ok=True)
+    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(ITEMS))
+    os.makedirs(f"{OUT}/js", exist_ok=True)
+    shutil.copy("vendor/supabase-2.119.2.js", f"{OUT}/js/supabase.js")  # self-hosted, pinned Supabase client
+    open(f"{OUT}/CNAME","w").write("rentilla.in\n")       # GitHub Pages custom domain
+    open(f"{OUT}/.nojekyll","w").write("")
+    open(f"{OUT}/404.html","w").write(PAGE_404)
+    if not os.path.exists(f"{OUT}/config.js"):  # never overwrite your saved keys
+        open(f"{OUT}/config.js","w").write(CONFIG_JS)
+    bp = back_pages()
+    for k,(t,d,h,b,*sc) in bp.items():
+        os.makedirs(f"{OUT}/{k}", exist_ok=True)
+        open(f"{OUT}/{k}/index.html","w").write(back(k,t,d,h,b,*(sc or [""])))
+    today = datetime.date.today().isoformat(); D = CONFIG["domain"]
+    urls = [(D+"/","1.0")] + [(f"{D}/{k}/","0.5") for k in bp] + [(D+"/order/","0.9")] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8") for c in CITY]
+    open(f"{OUT}/sitemap.xml","w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p in urls) + "</urlset>\n")
+    open(f"{OUT}/robots.txt","w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: {D}/sitemap.xml\n")
+    print(len(ITEMS), "items;", len(CITY), "city pages")
+
+if __name__ == "__main__": main()
