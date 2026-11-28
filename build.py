@@ -4,7 +4,7 @@ Outputs ./site2/ : index.html, rent/<city>/index.html for every city within 300 
 of Delhi, sitemap.xml, robots.txt. Product photos live in ./site2/img/.
 Edit CONFIG / CATS / CITIES and re-run:  python3 build.py
 """
-import json, math, os, html, datetime, shutil
+import json, math, os, html, datetime, shutil, re
 import orders
 import admin_products
 
@@ -18,13 +18,18 @@ CONFIG = {
     "email": "sales@rentilla.in",
     "complaints": "complaints@rentilla.in",
     "founder": "founder@rentilla.in",
-    "radius_km": 300,
-    # First 3 digits of pincodes we deliver to (all sorting districts whose main towns are within ~270 km of central Delhi).
-    # Pincodes outside this list are told it's outside the usual area but larger orders can often still be delivered.
+    "radius_km": 350,                 # city pages for places within about 350 km of Delhi
+    # Start of every pincode in the usual delivery area (about 350 km by road from Delhi).
+    # Pincodes outside it can still send a special order request; the team confirms case by case.
     "pin_prefixes": ["110", "121", "122", "123", "124", "125", "126", "127", "131", "132", "133", "134", "135", "136",
                      "140", "147", "148", "160", "173", "201", "202", "203", "204", "205", "207", "243", "244", "245",
                      "246", "247", "248", "249", "250", "251", "263", "281", "282", "283", "301", "302", "303", "321",
-                     "328", "331", "332", "333", "476"],
+                     "328", "331", "332", "333", "476",
+                     "141", "151", "171", "206", "242", "2620", "322", "474", "477"],
+    # Delhi NCR core (within about 50 km of central Delhi): no minimum order. Everywhere else: min_order per month.
+    "near_km": 50,
+    "min_order": 2000,
+    "near_pin_prefixes": ["110", "201", "122", "1210", "121101", "1310", "124501", "124507", "203207", "250609"],
     "package_from": 2500,
     # Supabase project (Settings > API). Leave empty for demo mode.
     "supabase_url": "",
@@ -180,8 +185,12 @@ SIZES = "(max-width:520px) 45vw, 300px"
 def srcset(u, pre):
     name = os.path.basename(u)
     if not u.startswith("img/real/") or name not in SRCW: return ""
-    sw, tw = SRCW[name]
-    return f' srcset="{pre}img/real/s/{name} {sw}w, {pre}img/real/t/{name} {tw}w" sizes="{SIZES}"'
+    sw, tw = SRCW[name]; w = name.rsplit(".", 1)[0] + ".webp"
+    return f' srcset="{pre}img/real/s/{w} {sw}w, {pre}img/real/t/{w} {tw}w" sizes="{SIZES}"'
+
+def wp(u):
+    """Our own photos are served as WebP (the .jpg originals stay for old links and the product database)."""
+    return re.sub(r"^((?:\.\./)*img/.+)\.(?:jpe?g|png)$", r"\1.webp", u)
 
 def thumb(u):
     """Small version of a photo path: img/real/x.jpg -> img/real/t/x.jpg (uploaded photos use <name>-t.jpg)."""
@@ -217,7 +226,23 @@ CITIES = [
     ("Alwar","Rajasthan",27.5530,76.6346),("Bhiwadi","Rajasthan",28.2090,76.8606),
     ("Neemrana","Rajasthan",27.9881,76.3880),("Bharatpur","Rajasthan",27.2152,77.4890),
     ("Jaipur","Rajasthan",26.9124,75.7873),
+    # hill stations, wildlife and heritage towns (Nov 2026)
+    ("Shimla","Himachal Pradesh",31.1048,77.1734),("Kasauli","Himachal Pradesh",30.8986,76.9653),
+    ("Chail","Himachal Pradesh",30.9670,77.1990),("Morni Hills","Haryana",30.6990,77.0870),
+    ("Chakrata","Uttarakhand",30.7024,77.8693),("Mussoorie","Uttarakhand",30.4598,78.0644),
+    ("Dhanaulti","Uttarakhand",30.4274,78.2424),("Lansdowne","Uttarakhand",29.8377,78.6871),
+    ("Nainital","Uttarakhand",29.3919,79.4542),("Jim Corbett","Uttarakhand",29.3947,79.1265),
+    ("Tijara","Rajasthan",27.9316,76.8539),("Mandawa","Rajasthan",28.0555,75.1494),
+    ("Sariska","Rajasthan",27.3214,76.4377),("Fatehpur Sikri","Uttar Pradesh",27.0945,77.6679),
+    ("Vrindavan","Uttar Pradesh",27.5650,77.6593),
 ]
+# What kind of place each town is, so its page speaks to the people who actually rent there
+KIND = {**{n: "hills" for n in ["Shimla", "Kasauli", "Chail", "Morni Hills", "Chakrata", "Mussoorie", "Dhanaulti", "Lansdowne", "Nainital"]},
+        **{n: "wild" for n in ["Jim Corbett", "Sariska"]},
+        **{n: "heritage" for n in ["Fatehpur Sikri", "Mandawa", "Tijara", "Neemrana"]},
+        **{n: "pilgrim" for n in ["Vrindavan", "Mathura", "Haridwar", "Rishikesh"]}}
+# Sights with no homes of their own, covered from the nearest city page
+AROUND = {"Gurugram": "Sohna, Manesar, Damdama Lake and Sultanpur", "Alwar": "Sariska, Bhangarh and Tijara", "Jaipur": "Dausa and Abhaneri"}
 def km(a, b):
     r = 6371; p1, p2 = math.radians(a[0]), math.radians(b[0])
     dp, dl = p2 - p1, math.radians(b[1] - a[1])
@@ -228,15 +253,21 @@ E = html.escape
 rs = lambda n: f"₹{n:,}"
 CITY = [dict(name=n, state=s, lat=la, lon=lo, slug=slug(n), km=round(km(HUB,(la,lo)))) for n,s,la,lo in CITIES]
 CITY = [c for c in CITY if c["km"] <= CONFIG["radius_km"]]
+def zone_of(city):
+    """near = Delhi NCR core (no minimum order); far = everywhere else (minimum order applies)."""
+    return "near" if city["km"] <= CONFIG["near_km"] else "far"
+NEAR_NAMES = [c["name"] for c in sorted(CITY, key=lambda c: c["km"]) if zone_of(c) == "near"]
 
 FAQ = [
  ("Is there a minimum rental period?", "There is one simple monthly plan: you pay rent every month, with a 6-month lock-in period. After six months you can continue month to month or return the items."),
  ("How much is the security deposit?", "Two months of your total monthly rent. It is refundable when the items come back in good condition."),
  ("Do I have to pay online before delivery?", "No. There is no prepayment. You pay only after the items are delivered, inspected and installed at your home."),
  ("Are delivery and maintenance free?", "Yes. Every item is delivered and assembled free, and all repairs and maintenance are covered at no extra cost."),
- ("Do you have 1 BHK, 2 BHK and 3 BHK packages?", f"Yes. Packages start from just Rs. {CONFIG['package_from']:,} a month. Students, professionals and families are welcome; our team builds your package within hours."),
+ ("Do you have 1 BHK, 2 BHK and 3 BHK packages?", f"Yes. Packages start from just ₹{CONFIG['package_from']:,} a month. Students, professionals and families are welcome; our team builds your package within hours."),
  ("Are there hidden charges?", "None. Billing is transparent: you pay the monthly rent and a refundable deposit, nothing else."),
  ("How do I raise a complaint?", f"Email {CONFIG['complaints']} with your name, phone number and order details, or use the complaints page. Every complaint is logged and followed up by our team."),
+ ("Is there a minimum order?", f"Not in Delhi NCR ({', '.join(NEAR_NAMES[:-1])} and {NEAR_NAMES[-1]}). For other cities the minimum order is "
+  f"₹{CONFIG['min_order']:,} a month in rent. Smaller orders can be sent as a special request and our team will confirm what’s possible."),
  ("Which areas do you deliver to?", "Delhi NCR and cities across Haryana, western Uttar Pradesh, Uttarakhand, the Chandigarh tricity, Punjab and eastern Rajasthan, plus the towns around them. Further away? For larger orders we can often still deliver, so just ask us."),
 ]
 def faq_for(city):
@@ -244,7 +275,9 @@ def faq_for(city):
     c = city["name"]
     return [
       (f"Do you rent furniture and appliances in {c}?", f"Yes. Rentilla delivers and assembles beds, sofas, wardrobes, fridges, washing machines, coolers and more across {c}, {city['state']}."),
-      (f"What does renting cost in {c}?", f"Items start at Rs. {MIN_PRICE} a month, and complete home packages start from Rs. {CONFIG['package_from']:,} a month in {c}. Delivery is free."),
+      (f"What does renting cost in {c}?", f"Items start at ₹{MIN_PRICE} a month, and complete home packages start from ₹{CONFIG['package_from']:,} a month in {c}. Delivery is free."),
+      (f"Is there a minimum order in {c}?", f"No. There is no minimum order in {c} or anywhere in Delhi NCR." if zone_of(city) == "near" else
+        f"Yes, ₹{CONFIG['min_order']:,} a month in rent, and a 1 BHK package already covers it. Smaller orders can be sent as a special request and our team will confirm what’s possible."),
     ] + FAQ[:5]
 
 def css():
@@ -345,6 +378,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin-top:22px}
 .cities a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .cities a:hover{border-color:var(--green)}
+.hero p.minline{font-size:14px;color:#d6e2d9;margin:10px 0 0}.sum p.minnote{font-size:14px;line-height:1.45;margin:14px 0 0;color:#eef2ec;background:#ffffff14;border-radius:12px;padding:10px 12px}
 details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font:600 19px "Playfair Display",serif;list-style:none;display:flex;justify-content:space-between;gap:12px}
 summary::after{content:"+";font:400 26px/1 Inter;color:var(--green)}details[open] summary::after{content:"–"}details p{margin:10px 0 0;color:var(--mut)}
 .seo{columns:2 320px;column-gap:40px}.seo p{break-inside:avoid}
@@ -380,9 +414,9 @@ LIVE_JS = r"""
 (async()=>{const RC=window.RENTILLA_CONFIG||{};if(!RC.supabaseUrl||!RC.supabaseAnonKey)return;
  const PRE=__PRE__,WHERE=__WHERE__,TITLES=__TITLES__;
  const okUrl=u=>typeof u==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(u)||/^img\/[\w\/.-]+$/.test(u));
- const src=u=>/^https:/.test(u)?u:PRE+u;
+ const src=u=>/^https:/.test(u)?u:PRE+u.replace(/\.(?:jpe?g|png)$/i,".webp");
  const thumb=u=>/^img\/real\/(?!t\/)/.test(u)?u.replace("img/real/","img/real/t/"):(/\/storage\/v1\/object\/public\/products\/.+\.jpg$/.test(u)&&!/-t\.jpg$/.test(u)?u.replace(/\.jpg$/,"-t.jpg"):u);
- const SRCW=__SRCW__,srcset=u=>{const m=/^img\/real\/(?:t\/)?([\w.-]+)$/.exec(u),w=m&&SRCW[m[1]];return w?' srcset="'+PRE+"img/real/s/"+m[1]+" "+w[0]+"w, "+PRE+"img/real/t/"+m[1]+" "+w[1]+'w" sizes="__SIZES__"':""};
+ const SRCW=__SRCW__,srcset=u=>{const m=/^img\/real\/(?:t\/)?([\w.-]+)$/.exec(u),w=m&&SRCW[m[1]];return w?' srcset="'+PRE+"img/real/s/"+m[1].replace(/\.jpe?g$/i,".webp")+" "+w[0]+"w, "+PRE+"img/real/t/"+m[1].replace(/\.jpe?g$/i,".webp")+" "+w[1]+'w" sizes="__SIZES__"':""};
  const slug=t=>String(t).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"more";
  let rows;try{const r=await fetch(RC.supabaseUrl.replace(/\/$/,"")+"/rest/v1/products?select=key,name,category,tag,price,features,images,sort&active=eq.true&order=sort.asc",
   {headers:{apikey:RC.supabaseAnonKey}});if(!r.ok)return;rows=await r.json()}catch(e){return}
@@ -420,25 +454,28 @@ def card(i, pre, where=""):
              else (f'<span class="rp">{n} photos</span>' if n > 1 else ""))
     ph = (f'<div class="ph{" real" if cover else ""}"><span class="tag">{E(i["tag"])}</span>'
           f'<button class="phbtn" type="button" data-g="{i["key"]}" data-i="0">'
-          f'<img src="{pre}{thumb(first)}"{srcset(first, pre)} alt="{E(alt)}{", actual photo" if cover else ""}" loading="lazy" width="640" height="480">{badge}</button></div>')
+          f'<img src="{pre}{wp(thumb(first))}"{srcset(first, pre)} alt="{E(alt)}{", actual photo" if cover else ""}" loading="lazy" width="640" height="480">{badge}</button></div>')
     return (f'<article class="p" id="item-{i["key"]}">{ph}'
             f'<div class="bd"><h3>{E(i["name"])}</h3><div class="price"><span>{rs(i["price"])}</span> <small>{unit} (6-month lock-in)</small></div><ul>{bl}</ul>'
             f'<div class="ctl" data-k="{i["key"]}"><button class="btn" type="button" data-add="{i["key"]}">Add to plan</button></div></div></article>')
 
 def page(city=None):
-    C = CONFIG; D = C["domain"]; b = C["brand"]; pre = "../../" if city else ""
+    C = CONFIG; D = C["domain"]; b = C["brand"]; pre = "../../" if city else ""; home = pre or "./"
     ph1, ph2 = C["phones"]
     if city:
         c = city["name"]
         title = f"Furniture & Appliances on Rent in {c} | Rentilla"
+        zc = zone_of(city)
         desc = (f"Furniture & appliances on rent in {c} from ₹{MIN_PRICE}/month: beds, sofas, fridges, washing machines. "
-                f"Free delivery. Pay after installation.")
+                f"Free delivery. Pay after installation.") if zc == "near" else (
+                f"Furniture & appliances on rent in {c}: beds, sofas, fridges, washing machines. "
+                f"Orders from ₹{C['min_order']:,}/month. Free delivery. Pay after installation.")
         url = f"{D}/rent/{city['slug']}/"
         h1 = f'Furniture &amp; appliances <em>on</em> rent in {E(c)}.'
         lede = (f"Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep in {c}. "
                 "One simple monthly payment. No ownership hassle.")
     else:
-        title = "Furniture & Appliances on Rent in Delhi NCR | Rentilla"
+        title = "Furniture & Appliances on Rent in Delhi NCR | Rentilla"; zc = ""
         desc = (f"Furniture & appliances on rent in Delhi NCR and nearby cities from ₹{MIN_PRICE}/month: beds, sofas, fridges, "
                 f"washing machines. Free delivery. Pay after installation.")
         url = f"{D}/"
@@ -489,29 +526,53 @@ def page(city=None):
         near = sorted((x for x in CITY if x["slug"]!=city["slug"]), key=lambda x: km((city["lat"],city["lon"]),(x["lat"],x["lon"])))[:8]
         city_list = "".join(f'<a href="{pre}rent/{x["slug"]}/">{E(x["name"])}</a>' for x in near)
         cities_head = f'Also delivering near <em>{E(city["name"])}</em>'
-        same = [x["name"] for x in CITY if x["state"]==city["state"] and x["slug"]!=city["slug"]][:5]
-        seo = f'''<section class="band light"><div class="wrap seo"><h2>Renting in {E(city["name"])}, <em>made simple</em></h2>
-<p>Moving to {E(city["name"])} for a job or college, or setting up a new flat? Furnishing it outright can cost lakhs. With {b} you rent
-a bed from {rs(300)} a month, a fridge from {rs(500)} and a complete 1 BHK, 2 BHK or 3 BHK package from {rs(C["package_from"])} a month.</p>
-<p>{E(city["name"])} is well inside our delivery zone. We deliver and assemble every item free,
-and you pay only after it is installed and working in your home. No hidden charges, ever.</p>
+        dist = lambda x: km((city["lat"], city["lon"]), (x["lat"], x["lon"]))
+        same = [x["name"] for x in sorted(CITY, key=dist) if x["state"]==city["state"] and x["slug"]!=city["slug"]][:5]
+        cn = E(city["name"]); pk = rs(C["package_from"])
+        bed_from = min(i["price"] for i in ITEMS if i["cat"] == "beds")
+        fridge_from = min((i["price"] for i in ITEMS if "fridge" in i["name"].lower() or "refrigerator" in i["name"].lower()), default=500)
+        intro_p = {
+          "hills": f"Setting up a homestay, a holiday home or staff quarters in {cn}? Buying furniture and appliances outright can cost lakhs. "
+                   f"With {b} you rent beds, sofas, wardrobes, fridges, washing machines and room heaters for one monthly rent, with complete packages from {pk} a month.",
+          "wild": f"Running a resort, homestay or farm stay near {cn}? Instead of buying everything, rent beds, sofas, fridges, washing machines "
+                  f"and coolers for one monthly rent, with complete packages from {pk} a month.",
+          "heritage": f"Opening a guest house or homestay in {cn}, or moving there for work? Rent beds, sofas, fridges and washing machines "
+                      f"for one monthly rent instead of buying them, with complete packages from {pk} a month.",
+          "pilgrim": f"Setting up a guest house, a long-stay home or a new flat in {cn}? Rent beds, sofas, fridges and washing machines "
+                     f"for one monthly rent instead of buying them, with complete packages from {pk} a month.",
+        }.get(KIND.get(city["name"], ""), f"Moving to {cn} for a job or college, or setting up a new flat? Furnishing it outright can cost lakhs. "
+              f"With {b} you rent a bed from {rs(bed_from)} a month, a fridge from {rs(fridge_from)} and a complete 1 BHK, 2 BHK or 3 BHK package from {pk} a month.")
+        zone_p = (f"There is no minimum order in {cn}. We deliver and assemble every item free, and you pay only after it is installed "
+                  f"and working in your home. No hidden charges, ever." if zc == "near" else
+                  f"In {cn} the minimum order is {rs(C['min_order'])} a month in rent, and a 1 BHK package from {pk} already covers it. "
+                  f"Delivery and assembly are free, and you pay only after everything is installed and working. "
+                  f"Need less? Send it as a special request and our team will see what’s possible.")
+        also_p = ((f"Around {cn} we also deliver to {E(AROUND[city['name']])}. " if city["name"] in AROUND else "")
+                  + (f"We also deliver in {E(', '.join(same))} and the towns around them." if same else f"We also deliver to the towns around {cn}."))
+        seo = f'''<section class="band light"><div class="wrap seo"><h2>Renting in {cn}, <em>made simple</em></h2>
+<p>{intro_p}</p>
+<p>{zone_p}</p>
 <p>There is one simple monthly plan (6-month lock-in) with a refundable deposit of two months’ rent. No term plans, no confusing tiers.
 All repairs and maintenance are free throughout your rental.</p>
-<p>{"We also deliver in " + E(", ".join(same)) + " and the towns around them." if same else "We also deliver to the towns around " + E(city["name"]) + "."} For larger orders we can often go further too. Call or WhatsApp
-{ph1} or {ph2} and our team will build your package for {E(city["name"])} within hours, not days.</p></div></section>'''
-        crumb = f'<div class="crumb"><a href="{pre}index.html">Home</a> / Rent in {E(city["name"])}</div>'
+<p>{also_p} For larger orders we can often go further too. Call or WhatsApp
+{ph1} or {ph2} and our team will build your package for {cn} within hours, not days.</p></div></section>'''
+        crumb = f'<div class="crumb"><a href="{home}">Home</a> / Rent in {E(city["name"])}</div>'
     else:
         city_list = "".join(f'<a href="rent/{x["slug"]}/">{E(x["name"])}</a>' for x in sorted(CITY,key=lambda x:x["name"]))
         cities_head = 'Cities we <em>deliver to</em>'; seo = ""; crumb = ""
     fcities = "".join(f'<a href="{pre}rent/{x["slug"]}/">Rent in {E(x["name"])}</a>' for x in CITY)
     hello = f"Hi Rentilla, I want to rent furniture/appliances{' in '+city['name'] if city else ''}."
-    pdata = {i["key"]:{"n":i["name"],"p":i["price"],"u":i["unit"],"i":f'{pre}{i["thumb"]}'} for i in ITEMS}
-    gal_all = [[f"{pre}img/real/{g}.jpg", PHOTOS[g]] for g in GALLERY]
+    pdata = {i["key"]:{"n":i["name"],"p":i["price"],"u":i["unit"],"i":f'{pre}{wp(i["thumb"])}'} for i in ITEMS}
+    gal_all = [[f"{pre}img/real/{g}.webp", PHOTOS[g]] for g in GALLERY]
     gdata = {"all": gal_all}
     for i in ITEMS:
-        gdata[i["key"]] = [[f"{pre}{u}", CAPTION.get(u, i["name"])] for u in i["images"]]
-    gal_tiles = "".join(f'<button type="button" data-g="all" data-i="{k}" ><img src="{pre}img/real/{"t/" if k == 0 else "s/"}{g}.jpg" alt="{E(PHOTOS[g])}{" in " + E(city["name"]) if city else ""}, actual photo" loading="lazy"><span>{E(PHOTOS[g])}</span></button>' for k, g in enumerate(GALLERY[:9]))
-    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+        gdata[i["key"]] = [[f"{pre}{wp(u)}", CAPTION.get(u, i["name"])] for u in i["images"]]
+    gal_tiles = "".join(f'<button type="button" data-g="all" data-i="{k}" ><img src="{pre}img/real/{"t/" if k == 0 else "s/"}{g}.webp" alt="{E(PHOTOS[g])}{" in " + E(city["name"]) if city else ""}, actual photo" loading="lazy"><span>{E(PHOTOS[g])}</span></button>' for k, g in enumerate(GALLERY[:9]))
+    logo = f'<a class="logo" href="{home}"><img src="{pre}img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+    mo_min = rs(C["min_order"])
+    minline = (f"No minimum order in Delhi NCR · {mo_min}/month minimum for other cities" if not city else
+               f"No minimum order in {E(city['name'])} · free delivery &amp; installation" if zc == "near" else
+               f"Minimum order in {E(city['name'])}: {mo_min}/month · free delivery &amp; installation")
 
     return f'''<!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -527,7 +588,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <style>{css()}</style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
 <span>Free delivery · Free maintenance · No hidden charges</span>
-<label>City <select id="city" aria-label="Choose your city"><option value="{pre}index.html">All cities</option>{city_opts}</select></label></header>
+<label>City <select id="city" aria-label="Choose your city"><option value="{home}">All cities</option>{city_opts}</select></label></header>
 <nav class="main" aria-label="Main"><div class="wrap">{logo}
 <div class="links"><a href="#catalogue">Furniture</a><a href="#laundry">Appliances</a><a href="#packages">Packages</a><a href="#plan">My plan</a><a href="#cities">Cities</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
 <a class="btn" href="{pre}order/">Book now</a></div></nav>
@@ -535,10 +596,10 @@ All repairs and maintenance are free throughout your rental.</p>
 <section class="hero band"><div class="wrap"><div>{crumb}<span class="pill">● Furniture &amp; appliance catalogue {datetime.date.today().year}</span>
 <h1>{h1}</h1><p>{E(lede)}</p>
 <form class="pin" id="pinf"><input id="pin" type="text" inputmode="numeric" maxlength="6" placeholder="Your pincode" aria-label="Pincode" autocomplete="postal-code"><button class="btn amber" type="submit">Check delivery</button></form>
-<div id="pinmsg" role="status"></div>
+<div id="pinmsg" role="status"></div><p class="minline">{minline}</p>
 <div class="chips"><a href="#beds">Beds &amp; Mattresses</a><a href="#study">Study &amp; Chairs</a><a href="#dining">Dining Tables</a><a href="#sofas">Sofas</a><a href="#storage">Wardrobes &amp; Storage</a><a href="#laundry">Appliances</a></div></div>
-<div class="collage" aria-hidden="true"><figure class="a"><img src="{pre}img/real/t/double-bed-with-storage-velvet-1.jpg" srcset="{pre}img/real/t/double-bed-with-storage-velvet-1.jpg 640w, {pre}img/real/double-bed-with-storage-velvet-1.jpg 1200w" sizes="(max-width:900px) 80vw, 420px" alt="" width="640" height="480"></figure><figure class="b"><img src="{pre}img/real/s/lg-single-door-fridge-wine.jpg" alt="" width="320" height="240"></figure>
-<figure class="c"><img src="{pre}img/real/s/red-velvet-sofa-3-seater.jpg" alt="" width="320" height="240"></figure><figure class="d"><img src="{pre}img/real/s/ro-uv-water-purifier.jpg" alt="" width="320" height="240"></figure><img class="badge" src="{pre}img/logo-96.png" alt="" width="92" height="92"></div></div></section>
+<div class="collage" aria-hidden="true"><figure class="a"><img src="{pre}img/real/t/double-bed-with-storage-velvet-1.webp" srcset="{pre}img/real/t/double-bed-with-storage-velvet-1.webp 640w, {pre}img/real/double-bed-with-storage-velvet-1.webp 1200w" sizes="(max-width:900px) 80vw, 420px" alt="" width="640" height="480"></figure><figure class="b"><img src="{pre}img/real/s/lg-single-door-fridge-wine.webp" alt="" width="320" height="240"></figure>
+<figure class="c"><img src="{pre}img/real/s/red-velvet-sofa-3-seater.webp" alt="" width="320" height="240"></figure><figure class="d"><img src="{pre}img/real/s/ro-uv-water-purifier.webp" alt="" width="320" height="240"></figure><img class="badge" src="{pre}img/logo-96.webp" alt="" width="92" height="92"></div></div></section>
 <nav class="rail" aria-label="Categories"><div class="wrap">{rail}</div></nav>
 <div class="band" id="catalogue" style="padding-top:0"><div class="wrap">{secs}</div></div>
 
@@ -554,16 +615,16 @@ All repairs and maintenance are free throughout your rental.</p>
 
 <section class="band light" id="packages"><div class="wrap"><span class="eyebrow">Home packages</span><h2>Furnish a whole flat <em>in one go</em></h2>
 <p class="mut">Tell us your home size and budget. Our team builds the perfect package for you within hours, not days.</p>
-<div class="pk"><a data-pk="1 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/single-bed-study-table-room.jpg" alt="Single bed, study table and office chair set up in a room" loading="lazy" width="640" height="480"><span class="pt"><b>1 BHK</b><span>Students and working professionals</span></span></a>
-<a data-pk="2 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/double-bed-with-storage-velvet-2.jpg" alt="Double bed with mattresses in a bedroom" loading="lazy" width="640" height="480"><span class="pt"><b>2 BHK</b><span>Couples and flatmates</span></span></a>
-<a data-pk="3 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/red-velvet-sofa-3-seater.jpg" alt="Red velvet sofa set in a living room" loading="lazy" width="640" height="480"><span class="pt"><b>3 BHK</b><span>Families who want it all set up</span></span></a></div>
+<div class="pk"><a data-pk="1 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/single-bed-study-table-room.webp" alt="Single bed, study table and office chair set up in a room" loading="lazy" width="640" height="480"><span class="pt"><b>1 BHK</b><span>Students and working professionals</span></span></a>
+<a data-pk="2 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/double-bed-with-storage-velvet-2.webp" alt="Double bed with mattresses in a bedroom" loading="lazy" width="640" height="480"><span class="pt"><b>2 BHK</b><span>Couples and flatmates</span></span></a>
+<a data-pk="3 BHK" href="https://wa.me/{C["whatsapp"]}"><img src="{pre}img/real/t/red-velvet-sofa-3-seater.webp" alt="Red velvet sofa set in a living room" loading="lazy" width="640" height="480"><span class="pt"><b>3 BHK</b><span>Families who want it all set up</span></span></a></div>
 <div class="banner"><div><b>Start from just <em>Rs. {C["package_from"]:,}/month.</em></b><p>1 BHK, 2 BHK &amp; 3 BHK packages. Students, professionals &amp; families welcome.</p></div><a class="btn white" data-wa href="https://wa.me/{C["whatsapp"]}">Book now</a></div></div></section>
 
 <section class="band" id="plan" style="background:#eef3ee"><div class="wrap light"><h2>Your <em>rental plan</em></h2><p class="mut">Add items from the catalogue. One monthly plan (6-month lock-in). Refundable deposit of two months’ rent.</p>
 <div class="plan"><div class="rows" id="rows"></div>
 <aside class="sum" aria-live="polite" aria-label="Your plan summary"><div>Monthly rent</div><div class="big" id="mo">₹0</div>
 <dl><dt>Refundable deposit (2 months)</dt><dd id="dep">₹0</dd><dt>Due after installation</dt><dd id="due">₹0</dd>
-<dt>Items</dt><dd id="cnt">0</dd></dl>
+<dt>Items</dt><dd id="cnt">0</dd></dl><p class="minnote" id="minNote"></p>
 <a class="btn amber" id="orderPlan" href="{pre}order/">Place order online</a>
 <a class="btn white" id="waPlan" href="https://wa.me/{C["whatsapp"]}" style="background:#ffffff1a;color:#fff">Book on WhatsApp</a>
 <a class="btn line" href="tel:+91{ph1}">Call&nbsp;{ph1}</a>
@@ -595,6 +656,11 @@ All repairs and maintenance are free throughout your rental.</p>
 const WA="{C["whatsapp"]}",HELLO={json.dumps(hello)},P={json.dumps(pdata,ensure_ascii=False)},G={json.dumps(gdata,ensure_ascii=False)};
 const q={{}};try{{Object.assign(q,JSON.parse(localStorage.getItem("rentilla-plan")||"{{}}"))}}catch(e){{}}
 for(const k in q)if(!P[k])delete q[k];
+const MIN={C["min_order"]},ZC={json.dumps(zc)},PLACE={json.dumps(city["name"] if city else "")},CSLUG={json.dumps(city["slug"] if city else "")};
+const OK={orders.pin_regex(C["pin_prefixes"])},NEAR={orders.pin_regex(C["near_pin_prefixes"])};
+const zone=p=>!/^[1-9][0-9]{{5}}$/.test(p)?"":NEAR.test(p)?"near":OK.test(p)?"far":"out";
+let PIN="",PINX=false;try{{PIN=localStorage.getItem("rentilla-pin")||""}}catch(e){{}}
+let Z=ZC||zone(PIN);
 const fmt=n=>"₹"+Math.round(n).toLocaleString("en-IN"),$=id=>document.getElementById(id);
 const wa=t=>"https://wa.me/"+WA+"?text="+encodeURIComponent(t),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 document.querySelectorAll("[data-wa]").forEach(a=>a.href=wa(HELLO));
@@ -609,9 +675,12 @@ function render(){{
   rows.push('<div class="row"><img src="'+it.i+'" alt=""><div>'+esc(it.n)+'<small>'+fmt(it.p)+" / month"+'</small></div>'+stepper(k)+'</div>')}}
  $("rows").innerHTML=rows.join("")||'<p class="empty">Your plan is empty. Tap “Add to plan” on any item above.</p>';
  $("mo").textContent=fmt(mo);$("dep").textContent=fmt(mo*2);$("due").textContent=fmt(mo*3);$("cnt").textContent=n;
- $("waPlan").href=wa(HELLO+"\\nMy plan:\\n"+(lines.join("\\n")||"(not chosen yet)")+"\\nMonthly rent: "+fmt(mo)+"\\nDeposit: "+fmt(mo*2)+"\\nPlan: monthly (6-month lock-in)");
- $("orderPlan").href="{pre}order/"+(n?"?items="+Object.keys(q).flatMap(k=>Array(q[k]).fill(k)).join(","):"");
- $("bar").hidden=!n;$("barT").textContent=n+" item"+(n>1?"s":"")+" · "+fmt(mo)+"/mo";
+ const need=Z==="far"&&mo<MIN,where=PLACE?" in "+PLACE:" for your area";
+ $("minNote").textContent=Z==="near"?"No minimum order"+(PLACE?" in "+PLACE:" in Delhi NCR")+".":Z==="far"?(mo>=MIN?"✓ Meets the "+fmt(MIN)+"/month minimum"+where+".":"Minimum order"+where+": "+fmt(MIN)+"/month. Add "+fmt(MIN-mo)+" more, or send it as a special request."):Z==="out"?"Outside our usual delivery area: we’ll confirm. Larger orders are easier for us to deliver.":"No minimum order in Delhi NCR. For other cities the minimum is "+fmt(MIN)+"/month.";
+ $("waPlan").href=wa(HELLO+"\\nMy plan:\\n"+(lines.join("\\n")||"(not chosen yet)")+"\\nMonthly rent: "+fmt(mo)+"\\nDeposit: "+fmt(mo*2)+"\\nPlan: monthly (6-month lock-in)"+(PIN&&(PINX||!CSLUG)?"\\nPincode: "+PIN:"")+(need&&n?"\\nSpecial request: below the "+fmt(MIN)+" minimum":""));
+ const ps=[];if(n)ps.push("items="+Object.keys(q).flatMap(k=>Array(q[k]).fill(k)).join(","));if(PIN&&(PINX||!CSLUG))ps.push("pin="+PIN);if(CSLUG)ps.push("city="+CSLUG);
+ $("orderPlan").href="{pre}order/"+(ps.length?"?"+ps.join("&"):"");
+ $("bar").hidden=!n;$("barT").textContent=n+" item"+(n>1?"s":"")+" · "+fmt(mo)+"/mo"+(need?" · min "+fmt(MIN):"");
  try{{localStorage.setItem("rentilla-plan",JSON.stringify(q))}}catch(e){{}}
 }}
 let lbG=[],lbBack=null;
@@ -629,19 +698,22 @@ $("lb").addEventListener("click",e=>{{if(e.target.tagName==="FIGURE")lbClose()}}
 document.addEventListener("keydown",e=>{{if($("lb").hidden)return;if(e.key==="Escape")lbClose();else if(e.key==="ArrowRight")lbGo(1);else if(e.key==="ArrowLeft")lbGo(-1)}});
 document.addEventListener("click",e=>{{const g=e.target.closest("button[data-g]");if(g)lbOpen(g.dataset.g,+g.dataset.i||0,g)}});
 document.addEventListener("click",e=>{{const b=e.target.closest("button[data-d]");if(!b)return;const k=b.dataset.k;q[k]=Math.max(0,(q[k]||0)+ +b.dataset.d);if(!q[k])delete q[k];render()}});
-const OK={orders.pin_regex(C["pin_prefixes"])};
 $("pinf").addEventListener("submit",e=>{{e.preventDefault();const v=$("pin").value.trim(),m=$("pinmsg");m.textContent="";
  if(!/^[1-9][0-9]{{5}}$/.test(v)){{m.textContent="Please enter a valid 6-digit pincode.";return}}
+ PIN=v;PINX=true;Z=zone(v);try{{localStorage.setItem("rentilla-pin",v)}}catch(e){{}}
  const a=document.createElement("a");a.href=wa(HELLO+" My pincode is "+v+".");
- if(OK.test(v)){{m.append("Good news: "+v+" looks inside our delivery zone. ");a.textContent="Confirm on WhatsApp"}}else{{m.append(v+" is outside our usual delivery area, but for larger orders we can often still deliver. ");a.textContent="Ask us on WhatsApp"}}m.append(a)}});
+ if(Z==="near"){{m.append("Good news: we deliver to "+v+", with no minimum order. ");a.textContent="Confirm on WhatsApp"}}
+ else if(Z==="far"){{m.append("Good news: we deliver to "+v+". The minimum order there is "+fmt(MIN)+" a month. ");a.textContent="Confirm on WhatsApp"}}
+ else{{m.append(v+" is outside our usual delivery area, but for larger orders we can often still deliver. ");a.textContent="Ask us on WhatsApp"}}
+ m.append(a);render()}});
 render();
 {LIVE_JS.replace("__SRCW__", json.dumps(SRCW)).replace("__SIZES__", SIZES).replace("__PRE__", json.dumps(pre)).replace("__WHERE__", json.dumps(city["name"] if city else "")).replace("__TITLES__", json.dumps(CAT_TITLES, ensure_ascii=False))}
 }}</script></body></html>'''
 
 def back(slug_, title, desc, h1, body, script=""):
-    C = CONFIG; D = C["domain"]; pre = "../"; ph1, ph2 = C["phones"]
+    C = CONFIG; D = C["domain"]; pre = "../"; home = pre; ph1, ph2 = C["phones"]
     url = f"{D}/{slug_}/"
-    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+    logo = f'<a class="logo" href="{home}"><img src="{pre}img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
     hello = "Hi Rentilla, I have a question."
     crumbs = {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
         {"@type":"ListItem","position":1,"name":"Home","item":D+"/"},{"@type":"ListItem","position":2,"name":title.split(" | ")[0],"item":url}]}
@@ -662,9 +734,9 @@ def back(slug_, title, desc, h1, body, script=""):
 </style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div><span>Free delivery · Free maintenance · No hidden charges</span></header>
 <nav class="main" aria-label="Main"><div class="wrap">{logo}
-<div class="links"><a href="{pre}index.html#catalogue">Catalogue</a><a href="{pre}index.html#packages">Packages</a><a href="{pre}about/">About</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a></div>
+<div class="links"><a href="{home}#catalogue">Catalogue</a><a href="{home}#packages">Packages</a><a href="{pre}about/">About</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a></div>
 <a class="btn" data-wa href="https://wa.me/{C["whatsapp"]}">Book now</a></div></nav>
-<main><section class="hero band" style="padding-block:clamp(36px,5vw,64px)"><div class="wrap"><div><div class="crumb"><a href="{pre}index.html">Home</a> / {E(title.split(" | ")[0])}</div><h1 style="font-size:clamp(34px,5vw,54px)">{h1}</h1></div></div></section>
+<main><section class="hero band" style="padding-block:clamp(36px,5vw,64px)"><div class="wrap"><div><div class="crumb"><a href="{home}">Home</a> / {E(title.split(" | ")[0])}</div><h1 style="font-size:clamp(34px,5vw,54px)">{h1}</h1></div></div></section>
 <section class="band light"><div class="wrap doc">{body}</div></section></main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
 <nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
@@ -720,6 +792,7 @@ document.getElementById("fmsg").textContent="Your email app should open with the
 <li>To secure rented items, Rentilla may ask for a UPI mandate authorising deduction of an agreed amount if items are not returned.</li></ul>
 <h2>KYC</h2><p>A valid photo ID and address proof are required before delivery.</p>
 <h2>Delivery, maintenance and returns</h2><ul><li>Delivery, assembly and installation are free within our service area (Delhi NCR, the cities listed on our website and the towns around them). For larger orders we may also deliver outside this area; we confirm this with you before accepting the order.</li>
+<li>Outside Delhi NCR the minimum order is {rs(C["min_order"])} a month in rent. Smaller orders can be sent as a special request, which we confirm case by case.</li>
 <li>Repairs and maintenance are free during the tenure. Report issues to {m(C["complaints"])} or call {ph1}.</li>
 <li>Items remain Rentilla’s property. Please don’t sell, sub-let or move them to another address without telling us.</li><li>At the end of the tenure we pick up the items from your address.</li></ul>
 <h2>Contact</h2>{mails}<p class="note">These terms summarise Rentilla’s rental policy. Your order confirmation and rental agreement may include further details.</p>""")
@@ -734,14 +807,29 @@ document.getElementById("fmsg").textContent="Your email app should open with the
 <h2>Contact</h2>{mails}""")
     return pages
 
+def make_webp(root):
+    """WebP copies of our own photos (about a third smaller than JPEG); originals are kept."""
+    from PIL import Image
+    made = 0
+    for d, _, files in os.walk(root):
+        for f in files:
+            if not f.lower().endswith((".jpg", ".jpeg", ".png")) or f in ("favicon.png", "og.jpg"): continue
+            src = os.path.join(d, f); dst = os.path.splitext(src)[0] + ".webp"
+            if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src): continue
+            im = Image.open(src)
+            im = im.convert("RGBA") if im.mode in ("RGBA", "LA", "P") else im.convert("RGB")
+            im.save(dst, "WEBP", quality=90 if f.endswith(".png") else 80, method=6); made += 1
+    return made
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    if os.path.isdir(f"{OUT}/img"): print("WebP photos made:", make_webp(f"{OUT}/img"))
     open(f"{OUT}/index.html","w").write(page())
     for c in CITY:
         d = f"{OUT}/rent/{c['slug']}"; os.makedirs(d, exist_ok=True)
         open(f"{d}/index.html","w").write(page(c))
     os.makedirs(f"{OUT}/order", exist_ok=True); os.makedirs(f"{OUT}/admin", exist_ok=True)
-    open(f"{OUT}/order/index.html","w").write(orders.order_page(CONFIG, ITEMS, CATS, css()))
+    open(f"{OUT}/order/index.html","w").write(orders.order_page(CONFIG, ITEMS, CATS, css(), cities=[(c["slug"], c["name"], zone_of(c)) for c in CITY]))
     open(f"{OUT}/admin/index.html","w").write(orders.admin_page(CONFIG, css()))
     os.makedirs(f"{OUT}/admin/products", exist_ok=True)
     open(f"{OUT}/admin/products/index.html","w").write(admin_products.page(CONFIG, ITEMS, CATS, css()))

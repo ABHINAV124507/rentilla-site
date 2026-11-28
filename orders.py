@@ -55,7 +55,8 @@ ORDER_CSS = """
 .tot{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin-top:12px;font-size:15px}.tot dd{margin:0;text-align:right;font-weight:700;white-space:nowrap}.tot .big{font:700 20px "Playfair Display",serif;color:var(--green)}
 .fm{display:grid;gap:14px}.fm label{display:grid;gap:6px;font-weight:600;font-size:14px}.fm .hint{font-weight:400;color:var(--mut);font-size:13px}
 .fm input,.fm textarea,.fm select{font:16px Inter,sans-serif;padding:12px 14px;border:1px solid #cdd6cf;border-radius:12px;background:#fff;color:var(--ink);min-height:48px;width:100%}
-.fm textarea{min-height:90px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px}
+.fm textarea{min-height:90px}.mininfo{font-size:13px;color:var(--mut);margin:2px 0 0}
+.minbox{background:#fff4d6;border:1px solid #e9a32466;border-radius:14px;padding:12px 14px;font-size:14.5px;color:#5c4100}.minbox p{margin:0 0 10px}.minbox .btn{min-height:40px;font-size:14px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px}
 .fm .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}.fm .chk input{width:22px;min-height:22px;height:22px;flex:none;margin-top:2px}
 .err{color:#b3261e;font-size:14px;font-weight:600;min-height:1.2em}.ok{color:var(--green)}
 .done{text-align:center;padding:30px 20px}.done .code{font:700 34px "Playfair Display",serif;color:var(--green);letter-spacing:.04em}
@@ -68,6 +69,9 @@ ORDER_JS = r"""
 {
 const RC=window.RENTILLA_CONFIG||{};
 const CFG=Object.assign(__CFG__, RC.supabaseUrl&&RC.supabaseAnonKey?{url:RC.supabaseUrl,key:RC.supabaseAnonKey}:{}), P=__ITEMS__, CATS=__CATS__;
+/* delivery zones: near = Delhi NCR (no minimum), far = usual area (minimum order), out = special request */
+const MIN=__MIN__,NEAR=__NEAR__,OK=__OK__,CITYZ=__CITYZ__;
+const zone=p=>!/^[1-9][0-9]{5}$/.test(p)?"":NEAR.test(p)?"near":OK.test(p)?"far":"out";
 const $=id=>document.getElementById(id), fmt=n=>"₹"+Math.round(n).toLocaleString("en-IN");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const live=!!(CFG.url&&CFG.key);
@@ -91,7 +95,8 @@ function renderList(){
  $("list").innerHTML=Object.entries(P).filter(([k,it])=>cat==="all"||it.c===cat).map(([k,it])=>
   '<div class="it"><img src="'+it.i+'" alt="" loading="lazy"><div class="t"><b>'+esc(it.n)+'</b><span class="pr">'+fmt(it.p)+' <small>/month</small></span></div>'+
   (q[k]?stepper(k):'<button class="btn add" type="button" data-k="'+k+'" data-d="1">Add</button>')+'</div>').join("");
- const t=totals();$("sbar").hidden=!t.n;$("sMo").textContent=fmt(t.mo)+"/mo";$("sN").textContent=t.n+" item"+(t.n>1?"s":"")+" · deposit "+fmt(t.dep);
+ const t=totals();$("sbar").hidden=!t.n;$("sMo").textContent=fmt(t.mo)+"/mo";$("sN").textContent=t.n+" item"+(t.n>1?"s":"")+" · deposit "+fmt(t.dep)+(curZone()==="far"&&t.mo<MIN?" · min "+fmt(MIN):"");
+ minUI();
 }
 function summaryHTML(){const t=totals();return '<div class="lines">'+Object.keys(q).map(k=>'<div><span>'+q[k]+' × '+esc(P[k].n)+'</span><span>'+fmt(P[k].p*q[k])+'</span></div>').join("")+'</div>'+
  '<dl class="tot"><dt>Monthly rent <span class="mut">(6-month lock-in)</span></dt><dd class="big">'+fmt(t.mo)+'</dd><dt>Refundable deposit (2 months)</dt><dd>'+fmt(t.dep)+'</dd><dt>Pay after installation</dt><dd>'+fmt(t.due)+'</dd></dl>'}
@@ -102,8 +107,22 @@ document.addEventListener("click",e=>{const b=e.target.closest("button[data-d]")
  const c=e.target.closest("button[data-c]");if(c){cat=c.dataset.c;renderList()}});
 $("next").addEventListener("click",()=>show("s2"));$("back").addEventListener("click",()=>show("s1"));
 const d=new Date();d.setDate(d.getDate()+1);$("f_date").min=d.toISOString().slice(0,10);
-const OK=__OK__;
-$("f_pin").addEventListener("input",e=>{const v=e.target.value.trim();$("pinNote").textContent=/^[1-9][0-9]{5}$/.test(v)?(OK.test(v)?"✓ Looks inside our delivery zone":"Outside our usual delivery area, but for larger orders we can often still deliver. We'll confirm."):""});
+const qcity=CITYZ[qs.get("city")||""]||null;
+let qpin=(qs.get("pin")||"").trim();if(!/^[1-9][0-9]{5}$/.test(qpin)&&!qcity){try{qpin=localStorage.getItem("rentilla-pin")||""}catch(x){qpin=""}}
+const curZone=()=>zone($("f_pin").value.trim())||(qcity?qcity[1]:"");
+function minUI(){const z=curZone(),t=totals(),short=Math.max(0,MIN-t.mo),special=(z==="far"&&t.mo<MIN)||z==="out";
+ $("minInfo").textContent=z==="near"?"No minimum order in Delhi NCR.":z==="far"?"Minimum order for your area: "+fmt(MIN)+"/month"+(t.n&&short?" (add "+fmt(short)+" more)":"")+".":z==="out"?"Outside our usual delivery area: we’ll confirm delivery.":"No minimum order in Delhi NCR · "+fmt(MIN)+"/month minimum for other cities.";
+ $("minBox").hidden=!special;
+ $("minTxt").textContent=z==="out"?"We don’t usually deliver to this pincode, so this will go as a special request. Our team will call you to confirm.":
+  "Orders outside Delhi NCR start at "+fmt(MIN)+" a month. Yours is "+fmt(t.mo)+": add "+fmt(short)+" more to place it right away, or send it as a special request and our team will call you to confirm.";
+ if(!$("submit").disabled)$("submit").textContent=special?"Request special order":"Place order";
+ return special}
+$("f_pin").addEventListener("input",e=>{const v=e.target.value.trim(),z=zone(v);
+ $("pinNote").textContent=z==="near"?"✓ Delhi NCR: no minimum order":z==="far"?"✓ We deliver here. Minimum order "+fmt(MIN)+"/month.":z==="out"?"Outside our usual delivery area, but for larger orders we can often still deliver. We'll confirm.":"";
+ if(z){try{localStorage.setItem("rentilla-pin",v)}catch(x){}}minUI()});
+$("addMore").addEventListener("click",()=>show("s1"));
+if(/^[1-9][0-9]{5}$/.test(qpin)){$("f_pin").value=qpin;$("f_pin").dispatchEvent(new Event("input"))}
+if(qcity&&!$("f_city").value)$("f_city").value=qcity[0];
 function code(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="RNT-";const r=crypto.getRandomValues(new Uint8Array(6));for(const x of r)s+=a[x%a.length];return s}
 async function up(file,path){if(!file)return null;if(file.size>8*1024*1024)throw new Error("Each document must be under 8 MB.");
  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5);const p=path+"."+ext;
@@ -118,27 +137,31 @@ $("form").addEventListener("submit",async e=>{e.preventDefault();const err=$("er
  if(v("f_addr").length<8){err.textContent="Please enter your full delivery address.";return}
  if(!/^[1-9][0-9]{5}$/.test(v("f_pin"))){err.textContent="Please enter a valid 6-digit pincode.";return}
  if(!$("f_ok").checked){err.textContent="Please accept the rental terms to continue.";return}
- const btn=$("submit");btn.disabled=true;btn.textContent="Placing order…";
+ const special=minUI(),z=curZone(),note=v("f_notes");
+ const notes=special?("SPECIAL REQUEST: "+(z==="out"?"pincode outside the usual delivery area":"below the "+fmt(MIN)+"/month minimum outside Delhi NCR")+"."+(note?" Customer note: "+note:"")).slice(0,1000):(note.slice(0,1000)||null);
+ const btn=$("submit");btn.disabled=true;btn.textContent=special?"Sending request…":"Placing order…";
  const c=code();
  const row={code:c,name:v("f_name"),phone,email:v("f_email")||null,address:v("f_addr"),pincode:v("f_pin"),city:v("f_city")||null,
   delivery_date:v("f_date")||null,items:Object.keys(q).map(k=>({key:k,name:P[k].n,price:P[k].p,qty:q[k]})),
-  monthly_rent:t.mo,deposit:t.dep,due_on_delivery:t.due,notes:v("f_notes")||null,consent:true,page:location.pathname,...src};
+  monthly_rent:t.mo,deposit:t.dep,due_on_delivery:t.due,notes,consent:true,page:location.pathname,...src};
  try{
   if(live){sb=await getSb();row.kyc_id_path=await up($("f_id").files[0],c+"/id");row.kyc_address_path=await up($("f_ap").files[0],c+"/address");
    const {error}=await sb.from("orders").insert(row);if(error)throw error}
   else{row.created_at=new Date().toISOString();row.status="New";row.kyc_id_path=$("f_id").files[0]?.name||null;row.kyc_address_path=$("f_ap").files[0]?.name||null;
    try{const a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]");a.unshift(row);localStorage.setItem("rentilla-demo-orders",JSON.stringify(a))}catch(x){}}
   $("dCode").textContent=c;$("dSum").innerHTML=summaryHTML();
-  const msg="Hi Rentilla, I just placed order "+c+" for "+t.n+" item(s), "+fmt(t.mo)+"/month. Name: "+row.name+", pincode "+row.pincode+".";
+  $("dH").innerHTML=special?'Request <em style="color:var(--green)">sent!</em>':'Order <em style="color:var(--green)">placed!</em>';
+  $("dP").textContent=special?"Our team will call you shortly to confirm whether we can deliver this order.":"Our team will call you shortly to confirm delivery and KYC.";
+  const msg="Hi Rentilla, I just "+(special?"sent special order request ":"placed order ")+c+" for "+t.n+" item(s), "+fmt(t.mo)+"/month. Name: "+row.name+", pincode "+row.pincode+".";
   $("dWa").href="https://wa.me/"+CFG.wa+"?text="+encodeURIComponent(msg);show("s3");
  }catch(x){err.textContent="Sorry, we couldn't place the order ("+(x.message||"network error")+"). Please try again or WhatsApp us.";}
- finally{btn.disabled=false;btn.textContent="Place order"}});
+ finally{btn.disabled=false;minUI()}});
 renderList();
 /* live products, prices and photos from /admin/products/ */
 (async()=>{if(!(CFG.url&&CFG.key))return;
  const okUrl=u=>typeof u==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(u)||/^img\/[\w\/.-]+$/.test(u));
  const thumb=u=>/^img\/real\/(?!t\/)/.test(u)?u.replace("img/real/","img/real/t/"):(/\/storage\/v1\/object\/public\/products\/.+\.jpg$/.test(u)&&!/-t\.jpg$/.test(u)?u.replace(/\.jpg$/,"-t.jpg"):u);
- const src=u=>/^https:/.test(u)?u:"../"+u;
+ const src=u=>/^https:/.test(u)?u:"../"+u.replace(/\.(?:jpe?g|png)$/i,".webp");
  try{const r=await fetch(CFG.url.replace(/\/$/,"")+"/rest/v1/products?select=key,name,category,price,images,sort&active=eq.true&order=sort.asc",{headers:{apikey:CFG.key}});
   if(!r.ok)return;const rows=(await r.json()).filter(x=>x&&x.key&&x.name&&Number.isFinite(+x.price));if(!rows.length)return;
   for(const k in P)delete P[k];
@@ -149,20 +172,23 @@ renderList();
 }
 """
 
-def order_page(CONFIG, ITEMS, CATS, css):
+def order_page(CONFIG, ITEMS, CATS, css, cities=()):
     C = CONFIG; pre = "../"; ph1, ph2 = C["phones"]
-    items = {i["key"]: {"n": i["name"], "p": i["price"], "c": i["cat"], "i": f"{pre}{i['thumb']}"} for i in ITEMS}
+    items = {i["key"]: {"n": i["name"], "p": i["price"], "c": i["cat"], "i": pre + re.sub(r"\.(?:jpe?g|png)$", ".webp", i['thumb'])} for i in ITEMS}
     cats = [[c[0], (c[1].rstrip(" &") + " & " + c[2]) if "&" in c[1] else c[1] + " " + c[2]] for c in CATS]
     cfg = {"url": C.get("supabase_url", ""), "key": C.get("supabase_anon_key", ""), "wa": C["whatsapp"]}
-    js = ORDER_JS.replace("__CFG__", json.dumps(cfg)).replace("__ITEMS__", json.dumps(items, ensure_ascii=False)).replace("__CATS__", json.dumps(cats, ensure_ascii=False)).replace("__OK__", pin_regex(C["pin_prefixes"]))
-    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+    js = (ORDER_JS.replace("__CFG__", json.dumps(cfg)).replace("__ITEMS__", json.dumps(items, ensure_ascii=False))
+          .replace("__CATS__", json.dumps(cats, ensure_ascii=False)).replace("__OK__", pin_regex(C["pin_prefixes"]))
+          .replace("__NEAR__", pin_regex(C["near_pin_prefixes"])).replace("__MIN__", str(int(C["min_order"])))
+          .replace("__CITYZ__", json.dumps({s: [n, z] for s, n, z in cities}, ensure_ascii=False)))
+    logo = f'<a class="logo" href="{pre}"><img src="{pre}img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
     return head("Book Furniture & Appliances on Rent | Rentilla", "Pick your furniture and appliances, see your monthly rent, and book in 2 minutes. Free delivery. Pay after installation.",
                 pre, css, ORDER_CSS, canonical=C["domain"] + "/order/") + f"""
 <div class="demo" id="demo" hidden>Demo mode: not connected to the database yet. Orders are kept in this browser only.</div>
 <header class="oh" id="top">{logo}<h1>Book your rental in <em>2 minutes</em></h1>
 <p>Pick what you need, see your monthly rent, and we’ll deliver and install it free.</p>
 <div class="trust"><span>✓ Pay after installation</span><span>✓ Free delivery &amp; maintenance</span><span>✓ One monthly plan (6-month lock-in)</span></div></header>
-<main class="box"><div class="steps2"><span class="on">1. Choose items</span><span>2. Your details</span><span>3. Done</span></div>
+<main class="box"><div class="steps2"><span class="on">1. Choose items</span><span>2. Your details</span><span>3. Done</span></div><p class="mininfo" id="minInfo"></p>
 <section id="s1"><div class="cats2" id="cats" role="group" aria-label="Category"></div><div id="list"></div>
 <div class="sbar" id="sbar" hidden><div><b id="sMo"></b><small id="sN"></small></div><button class="btn amber" id="next" type="button">Continue</button></div></section>
 <section id="s2" hidden><button class="back" id="back" type="button">← Change items</button>
@@ -177,12 +203,13 @@ def order_page(CONFIG, ITEMS, CATS, css):
 <div class="two"><label>ID proof <span class="hint">(Aadhaar, PAN, licence; optional now)</span><input id="f_id" type="file" accept="image/*,.pdf"></label>
 <label>Address proof <span class="hint">(optional now)</span><input id="f_ap" type="file" accept="image/*,.pdf"></label></div>
 <p class="hint" style="margin:0">You can also share KYC documents later on WhatsApp. They are stored privately and seen only by the Rentilla team.</p>
-<label>Anything else? <span class="hint">(optional)</span><textarea id="f_notes" placeholder="Floor, lift, timing, special requests"></textarea></label>
+<label>Anything else? <span class="hint">(optional)</span><textarea id="f_notes" maxlength="900" placeholder="Floor, lift, timing, special requests"></textarea></label>
 <label class="chk"><input type="checkbox" id="f_ok"><span>I agree to Rentilla’s <a href="{pre}terms/">rental terms</a>: one monthly plan with a 6-month lock-in, a refundable deposit of 2 months’ rent, and payment after installation.</span></label>
+<div class="minbox" id="minBox" hidden><p id="minTxt"></p><button class="btn line" id="addMore" type="button">Add more items</button></div>
 <div class="err" id="err" role="alert"></div><button class="btn amber" id="submit" type="submit" style="min-height:52px;font-size:17px">Place order</button>
 <p class="hint" style="margin:0">No online payment now. You pay only after delivery, inspection and installation.</p></form></section>
-<section id="s3" hidden><div class="card2 done"><h2>Order <em style="color:var(--green)">placed!</em></h2><p class="mut" style="margin:auto">Your order number</p><div class="code" id="dCode"></div>
-<p style="margin:12px auto">Our team will call you shortly to confirm delivery and KYC.</p><a class="btn" id="dWa" href="https://wa.me/{C['whatsapp']}">Send order to WhatsApp</a></div>
+<section id="s3" hidden><div class="card2 done"><h2 id="dH">Order <em style="color:var(--green)">placed!</em></h2><p class="mut" style="margin:auto">Your order number</p><div class="code" id="dCode"></div>
+<p id="dP" style="margin:12px auto">Our team will call you shortly to confirm delivery and KYC.</p><a class="btn" id="dWa" href="https://wa.me/{C['whatsapp']}">Send order to WhatsApp</a></div>
 <div class="card2"><div id="dSum"></div></div></section>
 <p class="hint" style="text-align:center;padding:20px 0 40px">Questions? Call <a href="tel:+91{ph1}">{ph1}</a> / <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C['email']}">{C['email']}</a></p></main>
 <script src="{pre}config.js"></script>
@@ -211,6 +238,8 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 .demo{background:#fff4d6;color:#5c4100;font-size:13px;padding:8px 14px;text-align:center}
 [hidden]{display:none!important}
 @media(max-width:860px){.oc{grid-template-columns:minmax(0,1fr)}}
+.bds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.bd{font:600 12px Inter,sans-serif;border-radius:999px;padding:2px 10px;background:#e6f2ea;color:#14532d}
+.bd.sp{background:#fff4d6;color:#5c4100}.bd.z-far{background:#eef0ff;color:#2b3990}.bd.z-out{background:#fde8e6;color:#8a1c12}
 """
 
 ADMIN_JS = r"""
@@ -221,6 +250,8 @@ const $=id=>document.getElementById(id),fmt=n=>"₹"+Math.round(n||0).toLocaleSt
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const live=!!(CFG.url&&CFG.key&&window.supabase);const sb=live?window.supabase.createClient(CFG.url,CFG.key):null;
 let orders=[],filt="All",seen=new Set(),timer=null;
+const NEAR=__NEAR__,OK=__OK__,ZL={near:"Delhi NCR",far:"Outstation",out:"Outside usual area"};
+const zone=p=>!/^[1-9][0-9]{5}$/.test(p||"")?"":NEAR.test(p)?"near":OK.test(p)?"far":"out",isSp=o=>/^SPECIAL REQUEST/.test(o.notes||"");
 const SAMPLE=[{code:"RNT-DEMO1",created_at:new Date(Date.now()-36e5).toISOString(),name:"Sample customer",phone:"9876543210",email:null,address:"Flat 12, Sample Apartments, Sector 45",pincode:"122003",city:"Gurugram",delivery_date:null,items:[{name:"3 Seater Sofa",price:600,qty:1},{name:"Refrigerator — Single Door",price:500,qty:1}],monthly_rent:1100,deposit:2200,due_on_delivery:3300,status:"New",utm_source:"whatsapp",utm_campaign:"sample-ad",notes:"Sample order for the demo",kyc_id_path:null,kyc_address_path:null,admin_note:""}];
 function demoLoad(){let a=[];try{a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]")}catch(e){}return a.concat(SAMPLE)}
 function demoSave(){try{localStorage.setItem("rentilla-demo-orders",JSON.stringify(orders.filter(o=>o.code!=="RNT-DEMO1")))}catch(e){}}
@@ -233,15 +264,16 @@ function toast(t){const d=document.createElement("div");d.className="toast";d.te
 function stats(){const today=new Date().toDateString();const act=orders.filter(o=>!["Cancelled"].includes(o.status));
  const s=[[orders.filter(o=>new Date(o.created_at).toDateString()===today).length,"Orders today"],[orders.filter(o=>o.status==="New").length,"New, to call"],
  [orders.filter(o=>o.status==="KYC pending").length,"KYC pending"],[orders.filter(o=>["Order in process","Out for delivery"].includes(o.status)).length,"In process"],
- [orders.filter(o=>o.status==="Delivered").length,"Delivered"],[fmt(orders.filter(o=>o.status==="Delivered").reduce((a,o)=>a+(o.monthly_rent||0),0)),"Monthly rent, delivered"]];
+ [orders.filter(o=>o.status==="Delivered").length,"Delivered"],[orders.filter(o=>isSp(o)&&!["Cancelled","Delivered"].includes(o.status)).length,"Special requests open"],[fmt(orders.filter(o=>o.status==="Delivered").reduce((a,o)=>a+(o.monthly_rent||0),0)),"Monthly rent, delivered"]];
  $("stats").innerHTML=s.map(([b,t])=>"<div><b>"+esc(b)+"</b><span>"+esc(t)+"</span></div>").join("")}
 function render(fresh=[]){stats();const q=$("q").value.trim().toLowerCase();
- $("chips").innerHTML=["All",...ST].map(s=>'<button type="button" data-f="'+esc(s)+'" aria-pressed="'+(s===filt)+'">'+esc(s)+" ("+(s==="All"?orders.length:orders.filter(o=>o.status===s).length)+")</button>").join("");
- const list=orders.filter(o=>(filt==="All"||o.status===filt)&&(!q||[o.code,o.name,o.phone,o.pincode,o.city,o.email].join(" ").toLowerCase().includes(q)));
+ $("chips").innerHTML=["All",...ST,"Special requests"].map(s=>'<button type="button" data-f="'+esc(s)+'" aria-pressed="'+(s===filt)+'">'+esc(s)+" ("+(s==="All"?orders.length:s==="Special requests"?orders.filter(isSp).length:orders.filter(o=>o.status===s).length)+")</button>").join("");
+ const list=orders.filter(o=>(filt==="All"||(filt==="Special requests"?isSp(o):o.status===filt))&&(!q||[o.code,o.name,o.phone,o.pincode,o.city,o.email].join(" ").toLowerCase().includes(q)));
  $("list").innerHTML=list.map(o=>{const its=(o.items||[]).map(i=>"<li>"+esc(i.qty)+" × "+esc(i.name)+" <span class='meta'>"+fmt(i.price*i.qty)+"</span></li>").join("");
   const wa="https://wa.me/91"+esc(o.phone)+"?text="+encodeURIComponent("Hi "+o.name+", this is Rentilla about your order "+o.code+".");
   const src=[o.utm_source,o.utm_campaign,o.utm_content].filter(Boolean).map(esc).join(" / ")||"direct";
   return '<article class="oc s-'+esc(o.status).replace(/ /g,"-")+(fresh.includes(o.code)?" new":"")+'"><div><h3>'+esc(o.name)+' <span class="meta">'+esc(o.code)+'</span></h3>'+
+  '<div class="bds">'+(zone(o.pincode)?'<span class="bd z-'+zone(o.pincode)+'">'+ZL[zone(o.pincode)]+'</span>':"")+(isSp(o)?'<span class="bd sp">Special request</span>':"")+'</div>'+
   '<div class="meta">'+new Date(o.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})+' · source: '+src+'</div>'+
   '<p style="margin:8px 0 0;font-size:14px">'+esc(o.address)+', '+esc(o.city||"")+' <b>'+esc(o.pincode)+'</b></p>'+
   (o.delivery_date?'<div class="meta">Preferred delivery: '+esc(o.delivery_date)+'</div>':"")+(o.notes?'<div class="meta">Customer note: '+esc(o.notes)+'</div>':"")+
@@ -276,10 +308,11 @@ else{sb.auth.getSession().then(({data})=>{if(data.session)start();else $("lf").h
 def admin_page(CONFIG, css):
     C = CONFIG; pre = "../"
     cfg = {"url": C.get("supabase_url", ""), "key": C.get("supabase_anon_key", "")}
-    js = ADMIN_JS.replace("__CFG__", json.dumps(cfg)).replace("__ST__", json.dumps(STATUSES))
+    js = (ADMIN_JS.replace("__CFG__", json.dumps(cfg)).replace("__ST__", json.dumps(STATUSES))
+          .replace("__NEAR__", pin_regex(C["near_pin_prefixes"])).replace("__OK__", pin_regex(C["pin_prefixes"])))
     return secure(head("Orders | Rentilla admin", "Rentilla order dashboard", pre, css, ADMIN_CSS, noindex=True) + f"""
-<header class="ah"><a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="40" height="40"><span><b>RENTILLA</b><small>ORDERS DASHBOARD</small></span></a>
-<nav class="tabs" aria-label="Admin sections"><a class="on" href="./" aria-current="page">Orders</a><a href="products/">Products</a><a href="../index.html" target="_blank" rel="noopener">View website</a></nav>
+<header class="ah"><a class="logo" href="{pre}"><img src="{pre}img/logo-96.png" alt="" width="40" height="40"><span><b>RENTILLA</b><small>ORDERS DASHBOARD</small></span></a>
+<nav class="tabs" aria-label="Admin sections"><a class="on" href="./" aria-current="page">Orders</a><a href="products/">Products</a><a href="../" target="_blank" rel="noopener">View website</a></nav>
 <div class="sp" id="sp" hidden><button class="btn line" id="refresh" type="button" style="color:#fff">Refresh</button><button class="btn line" id="csv" type="button" style="color:#fff">Export CSV</button><button class="btn line" id="logout" type="button" style="color:#fff">Log out</button></div></header>
 <main id="main"><div class="demo" id="demo" hidden>Demo mode: showing a sample order plus any orders placed from the order page in this browser. Connect Supabase to see real orders.</div>
 <form class="login" id="lf" hidden><h1>Team <em style="color:var(--green)">login</em></h1>

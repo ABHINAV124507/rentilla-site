@@ -234,8 +234,8 @@ def page(CONFIG, ITEMS, CATS, base_css):
 <link rel="icon" type="image/png" href="{pre}img/favicon.png">
 {FONT_PRELOAD}
 <style>{base_css}{CSS}</style></head><body>
-<header class="ah"><a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="40" height="40"><span><b>RENTILLA</b><small>ADMIN</small></span></a>
-<nav class="tabs" aria-label="Admin sections"><a href="../">Orders</a><a class="on" href="./" aria-current="page">Products</a><a href="{pre}index.html" target="_blank" rel="noopener">View website</a></nav>
+<header class="ah"><a class="logo" href="{pre}"><img src="{pre}img/logo-96.png" alt="" width="40" height="40"><span><b>RENTILLA</b><small>ADMIN</small></span></a>
+<nav class="tabs" aria-label="Admin sections"><a href="../">Orders</a><a class="on" href="./" aria-current="page">Products</a><a href="{pre}" target="_blank" rel="noopener">View website</a></nav>
 <button class="lo" id="lo" type="button" hidden>Log out</button></header>
 <main id="main"><div class="demo" id="demo" hidden>Demo mode: changes are saved in this browser only. Connect Supabase to update the live website. <button type="button" id="reset">Reset demo</button></div>
 <form class="login" id="lf" hidden><h1>Team <em style="color:var(--green)">login</em></h1>

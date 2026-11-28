@@ -11,7 +11,10 @@ Furniture & appliance rental website for Delhi NCR and nearby cities (larger ord
 - `build.py`, `orders.py`, `admin_products.py` – generate the pages (`python3 build.py`)
 - `vendor/` – pinned copy of the Supabase browser client (v2.119.2, MIT licence)
 - `docs/fonts/` – self-hosted Inter, Playfair Display and Krona One (SIL Open Font Licence, files in the same folder)
-- Delivery zone for the pincode checker: `pin_prefixes` in `CONFIG` at the top of `build.py` (first 3 digits of each pincode)
+- Delivery zone for the pincode checker: `pin_prefixes` in `CONFIG` at the top of `build.py` (first digits of each pincode)
+- Minimum order outside Delhi NCR: `min_order` (₹ per month) and `near_pin_prefixes` (Delhi NCR pincodes with no minimum) in `CONFIG`.
+  Orders below the minimum, or from outside the delivery zone, arrive in the dashboard marked "Special request".
+- Photos are served as WebP; `build.py` makes a .webp copy of every .jpg/.png in `docs/img` (originals are kept)
 
 ## Day-to-day
 Prices, names, photos and show/hide are changed in **rentilla.in/admin/products** – no code needed.
