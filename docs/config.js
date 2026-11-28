@@ -1,6 +1,6 @@
-// Rentilla settings: paste your Supabase details here (Supabase > Project Settings > API).
-// The anon key is meant to be public; your data is protected by the rules in supabase-setup.sql.
+// Rentilla settings: Supabase project URL + PUBLIC (publishable) key.
+// Use ONLY the publishable key here. NEVER put the secret / service_role key or your database password here.
 window.RENTILLA_CONFIG = {
-  supabaseUrl: "",      // e.g. "https://abcdxyzcompany.supabase.co"
-  supabaseAnonKey: ""   // the long "anon public" key
+  supabaseUrl: "https://pnxdpazzldnijvltdgto.supabase.co",
+  supabaseAnonKey: "sb_publishable_IpWrHSdKWVZj_d5_Jumfcw_9YyBy9_H"
 };
