@@ -213,7 +213,7 @@ def order_page(CONFIG, ITEMS, CATS, css, cities=()):
 <div class="card2"><div id="dSum"></div></div></section>
 <p class="hint" style="text-align:center;padding:20px 0 40px">Questions? Call <a href="tel:+91{ph1}">{ph1}</a> / <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C['email']}">{C['email']}</a></p></main>
 <script src="{pre}config.js"></script>
-<script>{js}</script></body></html>"""
+<script>{js}</script><script>{TRACK_JS}</script></body></html>"""
 
 ADMIN_CSS = """
 body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max(4vw,14px);display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:9}
@@ -238,6 +238,15 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 .demo{background:#fff4d6;color:#5c4100;font-size:13px;padding:8px 14px;text-align:center}
 [hidden]{display:none!important}
 @media(max-width:860px){.oc{grid-template-columns:minmax(0,1fr)}}
+.live{background:var(--forest);color:#eef2ec;border-radius:18px;padding:16px 18px;margin-bottom:14px}
+.lv-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lv-top b{font:700 40px "Playfair Display",Georgia,serif;line-height:1}.lv-top small{margin-left:auto;color:#a9bbad;font-size:12px}
+.dot{width:12px;height:12px;border-radius:50%;background:#3bd16f;box-shadow:0 0 0 0 #3bd16f99;animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 10px #3bd16f00}100%{box-shadow:0 0 0 0 #3bd16f00}}@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.lv-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.lv-nums div{background:#ffffff12;border-radius:12px;padding:10px 12px}
+.lv-nums b{display:block;font:700 22px "Playfair Display",Georgia,serif}.lv-nums span{display:block;font-size:12.5px;line-height:1.3;color:#c4d1c8}
+.lv-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}.lv-lists small{color:#a9bbad;font-size:12.5px}
+.lv-lists ul{list-style:none;margin:6px 0 0;padding:0;font-size:14px}.lv-lists li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #ffffff14}
+.live p.meta{color:#f0cf7a;margin:10px 0 0}
 .bds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.bd{font:600 12px Inter,sans-serif;border-radius:999px;padding:2px 10px;background:#e6f2ea;color:#14532d}
 .bd.sp{background:#fff4d6;color:#5c4100}.bd.z-far{background:#eef0ff;color:#2b3990}.bd.z-out{background:#fde8e6;color:#8a1c12}
 """
@@ -252,6 +261,21 @@ const live=!!(CFG.url&&CFG.key&&window.supabase);const sb=live?window.supabase.c
 let orders=[],filt="All",seen=new Set(),timer=null;
 const NEAR=__NEAR__,OK=__OK__,ZL={near:"Delhi NCR",far:"Outstation",out:"Outside usual area"};
 const zone=p=>!/^[1-9][0-9]{5}$/.test(p||"")?"":NEAR.test(p)?"near":OK.test(p)?"far":"out",isSp=o=>/^SPECIAL REQUEST/.test(o.notes||"");
+/* live visitors: numbers from the visitor_stats() database function, refreshed every 15 seconds */
+const pn=p=>!p||p==="/"?"Home":/^\/rent\/[\w-]+\/?$/.test(p)?"Rent in "+p.split("/")[2].replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase()):p==="/order/"?"Order page":p.replace(/^\/|\/$/g,"").replace(/^\w/,c=>c.toUpperCase());
+let lvT=null;
+function lvShow(d){$("lvNow").textContent=d.now??0;$("lvToday").textContent=d.today??0;$("lvViews").textContent=d.views??0;$("lvWeek").textContent=d.week??0;
+ $("lvPages").innerHTML=(d.pages||[]).map(x=>"<li><span>"+esc(pn(x.page))+"</span><b>"+esc(x.n)+"</b></li>").join("")||"<li><span>Nobody on the website right now</span></li>";
+ $("lvSrc").innerHTML=(d.sources||[]).map(x=>"<li><span>"+esc(x.source)+"</span><b>"+esc(x.n)+"</b></li>").join("")||"<li><span>No visits yet today</span></li>";
+ $("lvAt").textContent="updated "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",second:"2-digit"})}
+async function liveVisitors(){if(document.visibilityState==="hidden"||$("app").hidden)return;
+ if(!live){lvShow({now:2,today:14,views:37,week:96,pages:[{page:"/",n:1},{page:"/order/",n:1}],sources:[{source:"instagram",n:8},{source:"direct",n:6}]});
+  $("lvNote").hidden=false;$("lvNote").textContent="Sample numbers (demo mode).";return}
+ let r;try{r=await sb.rpc("visitor_stats")}catch(e){r={error:e}}
+ if(r.error){$("lvNote").hidden=false;$("lvNote").textContent=/visitor_stats|function|schema cache/i.test(r.error.message||"")?
+  "The visitor counter needs a one-time database update: run supabase/visitors.sql in Supabase → SQL Editor.":"Couldn't load visitor numbers right now.";return}
+ $("lvNote").hidden=true;lvShow(r.data||{})}
+document.addEventListener("visibilitychange",liveVisitors);
 const SAMPLE=[{code:"RNT-DEMO1",created_at:new Date(Date.now()-36e5).toISOString(),name:"Sample customer",phone:"9876543210",email:null,address:"Flat 12, Sample Apartments, Sector 45",pincode:"122003",city:"Gurugram",delivery_date:null,items:[{name:"3 Seater Sofa",price:600,qty:1},{name:"Refrigerator — Single Door",price:500,qty:1}],monthly_rent:1100,deposit:2200,due_on_delivery:3300,status:"New",utm_source:"whatsapp",utm_campaign:"sample-ad",notes:"Sample order for the demo",kyc_id_path:null,kyc_address_path:null,admin_note:""}];
 function demoLoad(){let a=[];try{a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]")}catch(e){}return a.concat(SAMPLE)}
 function demoSave(){try{localStorage.setItem("rentilla-demo-orders",JSON.stringify(orders.filter(o=>o.code!=="RNT-DEMO1")))}catch(e){}}
@@ -296,6 +320,7 @@ $("csv").addEventListener("click",()=>{const cols=["code","created_at","status",
  const rows=[cols.join(",")].concat(orders.map(o=>cols.map(c=>'"'+String(o[c]??"").replace(/"/g,'""')+'"').concat('"'+(o.items||[]).map(i=>i.qty+"x "+i.name).join("; ")+'"').join(",")));
  rows[0]+=",items";const b=new Blob([rows.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="rentilla-orders.csv";a.click()});
 function start(){$("lf").hidden=true;$("app").hidden=false;$("sp").hidden=false;load();clearInterval(timer);timer=setInterval(load,30000);
+ liveVisitors();clearInterval(lvT);lvT=setInterval(liveVisitors,15000);
  if(live)sb.channel("orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},()=>load()).subscribe()}
 if(!live){$("demo").hidden=false;$("logout").hidden=true;start()}
 else{sb.auth.getSession().then(({data})=>{if(data.session)start();else $("lf").hidden=false});
@@ -318,11 +343,78 @@ def admin_page(CONFIG, css):
 <form class="login" id="lf" hidden><h1>Team <em style="color:var(--green)">login</em></h1>
 <input id="le" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
 <button class="btn" type="submit">Log in</button><div class="err" id="lerr" role="alert" style="color:#b3261e;font-weight:600"></div></form>
-<div class="aw" id="app" hidden><h1 class="vh">Orders</h1><div class="stats" id="stats"></div>
+<div class="aw" id="app" hidden><h1 class="vh">Orders</h1>
+<section class="live" id="live" aria-label="Website visitors"><div class="lv-top"><span class="dot" aria-hidden="true"></span><b id="lvNow">–</b><span>on the website now</span><small id="lvAt"></small></div>
+<div class="lv-nums"><div><b id="lvToday">–</b><span>visits today</span></div><div><b id="lvViews">–</b><span>pages viewed today</span></div><div><b id="lvWeek">–</b><span>visits in 7 days</span></div></div>
+<div class="lv-lists"><div><small>Pages open right now</small><ul id="lvPages"></ul></div><div><small>Where today’s visits came from</small><ul id="lvSrc"></ul></div></div>
+<p class="meta" id="lvNote" role="status" hidden></p></section>
+<div class="stats" id="stats"></div>
 <div class="tool"><input id="q" type="search" placeholder="Search name, phone, order no., pincode" aria-label="Search orders"></div>
 <div class="chips2" id="chips" role="group" aria-label="Filter by status"></div><div class="ol" id="list"></div></div></main>
 <script src="{pre}config.js"></script><script src="{pre}js/supabase.js"></script>
 <script>{js}</script></body></html>""")
+
+VISITORS_SQL = """
+-- ============ Live visitor counter: anonymous visits, readable only by the Rentilla team ============
+create table if not exists public.site_sessions (
+  id uuid primary key,
+  first_seen timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  page text, source text, device text,
+  views integer not null default 1
+);
+create index if not exists site_sessions_seen_idx on public.site_sessions (last_seen desc);
+alter table public.site_sessions enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_sessions' and policyname = 'admins read visits') then
+    create policy "admins read visits" on public.site_sessions for select to authenticated using (public.is_admin());
+  end if;
+end $$;
+
+-- the website calls this once per page and every 30 seconds while the page is open
+create or replace function public.track_visit(sid uuid, path text, src text default null, dev text default null, is_view boolean default true)
+returns void language sql security definer set search_path = public as $$
+  insert into public.site_sessions (id, page, source, device)
+  values (sid, left(coalesce(path, '/'), 200), left(src, 60), left(dev, 10))
+  on conflict (id) do update set last_seen = now(), page = excluded.page,
+    views = public.site_sessions.views + case when is_view then 1 else 0 end;
+$$;
+grant execute on function public.track_visit(uuid, text, text, text, boolean) to anon, authenticated;
+
+-- numbers for the dashboard (admins only)
+create or replace function public.visitor_stats() returns json language plpgsql stable security definer set search_path = public as $$
+declare day0 timestamptz := date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata';
+begin
+  if not public.is_admin() then raise exception 'Only the Rentilla team can see visitor numbers'; end if;
+  return json_build_object(
+    'now', (select count(*) from public.site_sessions where last_seen > now() - interval '75 seconds'),
+    'today', (select count(*) from public.site_sessions where last_seen >= day0),
+    'views', (select coalesce(sum(views), 0) from public.site_sessions where first_seen >= day0),
+    'week', (select count(*) from public.site_sessions where last_seen >= day0 - interval '6 days'),
+    'pages', (select coalesce(json_agg(x), '[]'::json) from (select page, count(*) as n from public.site_sessions
+              where last_seen > now() - interval '75 seconds' group by page order by n desc limit 6) x),
+    'sources', (select coalesce(json_agg(y), '[]'::json) from (select coalesce(source, 'direct') as source, count(*) as n
+              from public.site_sessions where last_seen >= day0 group by 1 order by n desc limit 6) y));
+end $$;
+grant execute on function public.visitor_stats() to authenticated;
+"""
+
+# Anonymous visit counter for public pages: a random id kept in the browser, the page, where the visit came
+# from and phone/desktop. Skips bots and the Rentilla team when they are signed in to the admin.
+TRACK_JS = r"""(()=>{try{const RC=window.RENTILLA_CONFIG||{};
+ if(!RC.supabaseUrl||!RC.supabaseAnonKey||navigator.webdriver||/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent))return;
+ if(Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k)))return;
+ let s={};try{s=JSON.parse(localStorage.getItem("rentilla-visit")||"{}")}catch(e){}
+ if(!s.id||Date.now()-(s.t||0)>18e5)s={id:crypto.randomUUID?crypto.randomUUID():([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))};
+ let src=new URLSearchParams(location.search).get("utm_source")||"";
+ if(!src&&document.referrer){try{const h=new URL(document.referrer).hostname;if(h!==location.hostname)src=h.replace(/^www\./,"")}catch(e){}}
+ const dev=matchMedia("(max-width:760px)").matches?"phone":"desktop",url=RC.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/track_visit";
+ const ping=v=>{s.t=Date.now();try{localStorage.setItem("rentilla-visit",JSON.stringify(s))}catch(e){}
+  fetch(url,{method:"POST",keepalive:true,headers:{apikey:RC.supabaseAnonKey,"Content-Type":"application/json"},
+   body:JSON.stringify({sid:s.id,path:location.pathname,src:src?src.slice(0,60):null,dev,is_view:v})}).catch(()=>{})};
+ ping(true);setInterval(()=>{if(document.visibilityState==="visible")ping(false)},3e4);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")ping(false)});
+}catch(e){}})();"""
 
 SQL = """-- Rentilla orders: run once in Supabase > SQL Editor
 create extension if not exists pgcrypto;

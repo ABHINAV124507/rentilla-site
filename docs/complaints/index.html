@@ -156,4 +156,18 @@ const sub="Complaint: "+v("ct")+" - "+v("cn");const body="Name: "+v("cn")+"\nPho
 if(e.submitter&&e.submitter.value==="wa"){location.href="https://wa.me/918510006470?text="+encodeURIComponent(sub+"\n"+body);
 document.getElementById("fmsg").textContent="WhatsApp should open with your complaint filled in. Press send there.";return}
 location.href="mailto:complaints@rentilla.in?subject="+encodeURIComponent(sub)+"&body="+encodeURIComponent(body);
-document.getElementById("fmsg").textContent="Your email app should open with the complaint filled in. Press send there. If it doesn’t open, email complaints@rentilla.in directly.";});}</script></body></html>
+document.getElementById("fmsg").textContent="Your email app should open with the complaint filled in. Press send there. If it doesn’t open, email complaints@rentilla.in directly.";});}</script>
+<script src="../config.js"></script><script>(()=>{try{const RC=window.RENTILLA_CONFIG||{};
+ if(!RC.supabaseUrl||!RC.supabaseAnonKey||navigator.webdriver||/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent))return;
+ if(Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k)))return;
+ let s={};try{s=JSON.parse(localStorage.getItem("rentilla-visit")||"{}")}catch(e){}
+ if(!s.id||Date.now()-(s.t||0)>18e5)s={id:crypto.randomUUID?crypto.randomUUID():([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))};
+ let src=new URLSearchParams(location.search).get("utm_source")||"";
+ if(!src&&document.referrer){try{const h=new URL(document.referrer).hostname;if(h!==location.hostname)src=h.replace(/^www\./,"")}catch(e){}}
+ const dev=matchMedia("(max-width:760px)").matches?"phone":"desktop",url=RC.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/track_visit";
+ const ping=v=>{s.t=Date.now();try{localStorage.setItem("rentilla-visit",JSON.stringify(s))}catch(e){}
+  fetch(url,{method:"POST",keepalive:true,headers:{apikey:RC.supabaseAnonKey,"Content-Type":"application/json"},
+   body:JSON.stringify({sid:s.id,path:location.pathname,src:src?src.slice(0,60):null,dev,is_view:v})}).catch(()=>{})};
+ ping(true);setInterval(()=>{if(document.visibilityState==="visible")ping(false)},3e4);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")ping(false)});
+}catch(e){}})();</script></body></html>

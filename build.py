@@ -676,6 +676,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <div class="bar" id="bar" hidden><span id="barT"></span><a class="btn amber" href="#plan">View plan</a></div>
 <aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a></aside>
 <script src="{pre}config.js"></script>
+<script>{orders.TRACK_JS}</script>
 <script>{{
 const WA="{C["whatsapp"]}",HELLO={json.dumps(hello)},P={json.dumps(pdata,ensure_ascii=False)},G={json.dumps(gdata,ensure_ascii=False)};
 const q={{}};try{{Object.assign(q,JSON.parse(localStorage.getItem("rentilla-plan")||"{{}}"))}}catch(e){{}}
@@ -768,7 +769,8 @@ def back(slug_, title, desc, h1, body, script=""):
 <nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="mailto:{C["founder"]}">{C["founder"]}</a></span></div></div></footer>
 <aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a></aside>
-<script>{{const WA="{C["whatsapp"]}";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent({json.dumps(hello)}));{script}}}</script></body></html>"""
+<script>{{const WA="{C["whatsapp"]}";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent({json.dumps(hello)}));{script}}}</script>
+<script src="{pre}config.js"></script><script>{orders.TRACK_JS}</script></body></html>"""
 
 def back_pages():
     C = CONFIG; ph1, ph2 = C["phones"]
@@ -831,6 +833,7 @@ document.getElementById("fmsg").textContent="Your email app should open with the
       f"""<p>Rentilla respects your privacy. This page explains what we collect and why.</p>
 <h2>What we collect</h2><ul><li>Name, phone number, email address and delivery address with pincode.</li><li>KYC documents (photo ID and address proof) for verification.</li><li>Order, payment status and rental history.</li></ul>
 <h2>How we use it</h2><ul><li>To verify your identity, deliver and install items, and manage your rental.</li><li>To send order updates and payment reminders by WhatsApp, SMS or email.</li><li>To handle complaints and service requests.</li></ul>
+<h2>Visit counting</h2><p>To see how many people use the website, it counts visits anonymously: a random ID kept in your browser, the page you are on, the website or ad that sent you, and whether you are on a phone or a computer. It doesn’t record your name, number or location.</p>
 <h2>What we don’t do</h2><p>We don’t sell your personal information. We share it only with staff and service partners who need it to deliver your order, or where the law requires.</p>
 <h2>Your choices</h2><p>To see, correct or delete your information, or to ask a privacy question, write to {m(C["founder"])}.</p>
 <h2>Contact</h2>{mails}""")
@@ -863,7 +866,8 @@ def main():
     os.makedirs(f"{OUT}/admin/products", exist_ok=True)
     open(f"{OUT}/admin/products/index.html","w").write(admin_products.page(CONFIG, ITEMS, CATS, css()))
     os.makedirs(SQL_DIR, exist_ok=True)
-    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(ITEMS))
+    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(ITEMS) + orders.VISITORS_SQL)
+    open(f"{SQL_DIR}/visitors.sql","w").write("-- Live visitor counter for the Rentilla dashboard. Run once in Supabase > SQL Editor.\n" + orders.VISITORS_SQL)
     os.makedirs(f"{OUT}/js", exist_ok=True)
     shutil.copy("vendor/supabase-2.119.2.js", f"{OUT}/js/supabase.js")  # self-hosted, pinned Supabase client
     if os.environ.get("RENTILLA_DOMAIN"):                    # add only after GoDaddy DNS points to GitHub

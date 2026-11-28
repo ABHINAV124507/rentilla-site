@@ -156,4 +156,18 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 <nav class="fcity" aria-label="Company"><a href="../about/">About us</a><a href="../contact/">Contact</a><a href="../complaints/">Complaints</a><a href="../terms/">Terms &amp; conditions</a><a href="../privacy/">Privacy policy</a></nav>
 <div class="frow"><span>© 2026 Rentilla. All rights reserved.</span><span><a href="mailto:sales@rentilla.in">sales@rentilla.in</a> · <a href="mailto:complaints@rentilla.in">complaints@rentilla.in</a> · <a href="mailto:founder@rentilla.in">founder@rentilla.in</a></span></div></div></footer>
 <aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/918510006470" aria-label="Chat on WhatsApp"><svg viewBox="0 0 32 32" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M16 3a13 13 0 00-11.2 19.6L3 29l6.6-1.7A13 13 0 1016 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1116 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 01-4.3-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 00-.9.4 3.7 3.7 0 00-1.1 2.7 6.4 6.4 0 001.3 3.4 14.6 14.6 0 005.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 002.2-1.6 2.8 2.8 0 00.2-1.6c-.1-.2-.3-.3-.6-.4z"/></svg></a></aside>
-<script>{const WA="918510006470";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent("Hi Rentilla, I have a question."));}</script></body></html>
+<script>{const WA="918510006470";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent("Hi Rentilla, I have a question."));}</script>
+<script src="../config.js"></script><script>(()=>{try{const RC=window.RENTILLA_CONFIG||{};
+ if(!RC.supabaseUrl||!RC.supabaseAnonKey||navigator.webdriver||/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent))return;
+ if(Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k)))return;
+ let s={};try{s=JSON.parse(localStorage.getItem("rentilla-visit")||"{}")}catch(e){}
+ if(!s.id||Date.now()-(s.t||0)>18e5)s={id:crypto.randomUUID?crypto.randomUUID():([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))};
+ let src=new URLSearchParams(location.search).get("utm_source")||"";
+ if(!src&&document.referrer){try{const h=new URL(document.referrer).hostname;if(h!==location.hostname)src=h.replace(/^www\./,"")}catch(e){}}
+ const dev=matchMedia("(max-width:760px)").matches?"phone":"desktop",url=RC.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/track_visit";
+ const ping=v=>{s.t=Date.now();try{localStorage.setItem("rentilla-visit",JSON.stringify(s))}catch(e){}
+  fetch(url,{method:"POST",keepalive:true,headers:{apikey:RC.supabaseAnonKey,"Content-Type":"application/json"},
+   body:JSON.stringify({sid:s.id,path:location.pathname,src:src?src.slice(0,60):null,dev,is_view:v})}).catch(()=>{})};
+ ping(true);setInterval(()=>{if(document.visibilityState==="visible")ping(false)},3e4);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")ping(false)});
+}catch(e){}})();</script></body></html>

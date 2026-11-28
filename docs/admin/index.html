@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-IN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QVEiX5FWNtXRI0TntU8AA7tO2u1VP4qvqjnNOwsl2Vw=' 'sha256-wIOtMU0BZJosjHnYbzYWBft2EK9cnS4dh4hqfq6HXZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><style id="fb">html{display:none!important}</style><script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en-IN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Bdg8rV7IWfBAyVWXd4/TYjVUVINuEKPmEy2MY/Z/bqw=' 'sha256-wIOtMU0BZJosjHnYbzYWBft2EK9cnS4dh4hqfq6HXZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><style id="fb">html{display:none!important}</style><script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Orders | Rentilla admin</title><meta name="description" content="Rentilla order dashboard"><meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="../img/favicon.png">
 <meta property="og:title" content="Orders | Rentilla admin"><meta property="og:description" content="Rentilla order dashboard"><meta property="og:image" content="https://rentilla.in/img/og.jpg">
@@ -150,6 +150,15 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 .demo{background:#fff4d6;color:#5c4100;font-size:13px;padding:8px 14px;text-align:center}
 [hidden]{display:none!important}
 @media(max-width:860px){.oc{grid-template-columns:minmax(0,1fr)}}
+.live{background:var(--forest);color:#eef2ec;border-radius:18px;padding:16px 18px;margin-bottom:14px}
+.lv-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lv-top b{font:700 40px "Playfair Display",Georgia,serif;line-height:1}.lv-top small{margin-left:auto;color:#a9bbad;font-size:12px}
+.dot{width:12px;height:12px;border-radius:50%;background:#3bd16f;box-shadow:0 0 0 0 #3bd16f99;animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 10px #3bd16f00}100%{box-shadow:0 0 0 0 #3bd16f00}}@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.lv-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.lv-nums div{background:#ffffff12;border-radius:12px;padding:10px 12px}
+.lv-nums b{display:block;font:700 22px "Playfair Display",Georgia,serif}.lv-nums span{display:block;font-size:12.5px;line-height:1.3;color:#c4d1c8}
+.lv-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}.lv-lists small{color:#a9bbad;font-size:12.5px}
+.lv-lists ul{list-style:none;margin:6px 0 0;padding:0;font-size:14px}.lv-lists li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #ffffff14}
+.live p.meta{color:#f0cf7a;margin:10px 0 0}
 .bds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.bd{font:600 12px Inter,sans-serif;border-radius:999px;padding:2px 10px;background:#e6f2ea;color:#14532d}
 .bd.sp{background:#fff4d6;color:#5c4100}.bd.z-far{background:#eef0ff;color:#2b3990}.bd.z-out{background:#fde8e6;color:#8a1c12}
 </style></head><body>
@@ -160,7 +169,12 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 <form class="login" id="lf" hidden><h1>Team <em style="color:var(--green)">login</em></h1>
 <input id="le" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
 <button class="btn" type="submit">Log in</button><div class="err" id="lerr" role="alert" style="color:#b3261e;font-weight:600"></div></form>
-<div class="aw" id="app" hidden><h1 class="vh">Orders</h1><div class="stats" id="stats"></div>
+<div class="aw" id="app" hidden><h1 class="vh">Orders</h1>
+<section class="live" id="live" aria-label="Website visitors"><div class="lv-top"><span class="dot" aria-hidden="true"></span><b id="lvNow">–</b><span>on the website now</span><small id="lvAt"></small></div>
+<div class="lv-nums"><div><b id="lvToday">–</b><span>visits today</span></div><div><b id="lvViews">–</b><span>pages viewed today</span></div><div><b id="lvWeek">–</b><span>visits in 7 days</span></div></div>
+<div class="lv-lists"><div><small>Pages open right now</small><ul id="lvPages"></ul></div><div><small>Where today’s visits came from</small><ul id="lvSrc"></ul></div></div>
+<p class="meta" id="lvNote" role="status" hidden></p></section>
+<div class="stats" id="stats"></div>
 <div class="tool"><input id="q" type="search" placeholder="Search name, phone, order no., pincode" aria-label="Search orders"></div>
 <div class="chips2" id="chips" role="group" aria-label="Filter by status"></div><div class="ol" id="list"></div></div></main>
 <script src="../config.js"></script><script src="../js/supabase.js"></script>
@@ -174,6 +188,21 @@ const live=!!(CFG.url&&CFG.key&&window.supabase);const sb=live?window.supabase.c
 let orders=[],filt="All",seen=new Set(),timer=null;
 const NEAR=/^(110|1210|121101|122|124501|124507|1310|201|203207|250609)/,OK=/^(110|121|122|123|124|125|126|127|131|132|133|134|135|136|140|141|147|148|151|160|171|173|201|202|203|204|205|206|207|242|243|244|245|246|247|248|249|250|251|2620|263|281|282|283|301|302|303|321|322|328|331|332|333|474|476|477)/,ZL={near:"Delhi NCR",far:"Outstation",out:"Outside usual area"};
 const zone=p=>!/^[1-9][0-9]{5}$/.test(p||"")?"":NEAR.test(p)?"near":OK.test(p)?"far":"out",isSp=o=>/^SPECIAL REQUEST/.test(o.notes||"");
+/* live visitors: numbers from the visitor_stats() database function, refreshed every 15 seconds */
+const pn=p=>!p||p==="/"?"Home":/^\/rent\/[\w-]+\/?$/.test(p)?"Rent in "+p.split("/")[2].replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase()):p==="/order/"?"Order page":p.replace(/^\/|\/$/g,"").replace(/^\w/,c=>c.toUpperCase());
+let lvT=null;
+function lvShow(d){$("lvNow").textContent=d.now??0;$("lvToday").textContent=d.today??0;$("lvViews").textContent=d.views??0;$("lvWeek").textContent=d.week??0;
+ $("lvPages").innerHTML=(d.pages||[]).map(x=>"<li><span>"+esc(pn(x.page))+"</span><b>"+esc(x.n)+"</b></li>").join("")||"<li><span>Nobody on the website right now</span></li>";
+ $("lvSrc").innerHTML=(d.sources||[]).map(x=>"<li><span>"+esc(x.source)+"</span><b>"+esc(x.n)+"</b></li>").join("")||"<li><span>No visits yet today</span></li>";
+ $("lvAt").textContent="updated "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",second:"2-digit"})}
+async function liveVisitors(){if(document.visibilityState==="hidden"||$("app").hidden)return;
+ if(!live){lvShow({now:2,today:14,views:37,week:96,pages:[{page:"/",n:1},{page:"/order/",n:1}],sources:[{source:"instagram",n:8},{source:"direct",n:6}]});
+  $("lvNote").hidden=false;$("lvNote").textContent="Sample numbers (demo mode).";return}
+ let r;try{r=await sb.rpc("visitor_stats")}catch(e){r={error:e}}
+ if(r.error){$("lvNote").hidden=false;$("lvNote").textContent=/visitor_stats|function|schema cache/i.test(r.error.message||"")?
+  "The visitor counter needs a one-time database update: run supabase/visitors.sql in Supabase → SQL Editor.":"Couldn't load visitor numbers right now.";return}
+ $("lvNote").hidden=true;lvShow(r.data||{})}
+document.addEventListener("visibilitychange",liveVisitors);
 const SAMPLE=[{code:"RNT-DEMO1",created_at:new Date(Date.now()-36e5).toISOString(),name:"Sample customer",phone:"9876543210",email:null,address:"Flat 12, Sample Apartments, Sector 45",pincode:"122003",city:"Gurugram",delivery_date:null,items:[{name:"3 Seater Sofa",price:600,qty:1},{name:"Refrigerator — Single Door",price:500,qty:1}],monthly_rent:1100,deposit:2200,due_on_delivery:3300,status:"New",utm_source:"whatsapp",utm_campaign:"sample-ad",notes:"Sample order for the demo",kyc_id_path:null,kyc_address_path:null,admin_note:""}];
 function demoLoad(){let a=[];try{a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]")}catch(e){}return a.concat(SAMPLE)}
 function demoSave(){try{localStorage.setItem("rentilla-demo-orders",JSON.stringify(orders.filter(o=>o.code!=="RNT-DEMO1")))}catch(e){}}
@@ -218,6 +247,7 @@ $("csv").addEventListener("click",()=>{const cols=["code","created_at","status",
  const rows=[cols.join(",")].concat(orders.map(o=>cols.map(c=>'"'+String(o[c]??"").replace(/"/g,'""')+'"').concat('"'+(o.items||[]).map(i=>i.qty+"x "+i.name).join("; ")+'"').join(",")));
  rows[0]+=",items";const b=new Blob([rows.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="rentilla-orders.csv";a.click()});
 function start(){$("lf").hidden=true;$("app").hidden=false;$("sp").hidden=false;load();clearInterval(timer);timer=setInterval(load,30000);
+ liveVisitors();clearInterval(lvT);lvT=setInterval(liveVisitors,15000);
  if(live)sb.channel("orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},()=>load()).subscribe()}
 if(!live){$("demo").hidden=false;$("logout").hidden=true;start()}
 else{sb.auth.getSession().then(({data})=>{if(data.session)start();else $("lf").hidden=false});
