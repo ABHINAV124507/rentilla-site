@@ -617,7 +617,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <div class="links"><a href="#catalogue">Furniture</a><a href="#laundry">Appliances</a><a href="#packages">Packages</a><a href="#plan">My plan</a><a href="#cities">Cities</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
 <a class="btn" href="{pre}order/">Book now</a></div></nav>
 <main>
-<section class="hero band"><div class="wrap"><div>{crumb}<span class="pill">● Furniture &amp; appliance catalogue {datetime.date.today().year}</span>
+<section class="hero band"><div class="wrap"><div>{crumb}
 <h1>{h1}</h1><p>{E(lede)}</p>
 <form class="pin" id="pinf"><input id="pin" type="text" inputmode="numeric" maxlength="6" placeholder="Your pincode" aria-label="Pincode" autocomplete="postal-code"><button class="btn amber" type="submit">Check delivery</button></form>
 <div id="pinmsg" role="status"></div><p class="minline">{minline}</p>
