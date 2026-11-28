@@ -697,14 +697,16 @@ def back_pages():
     pages["complaints"] = ("Raise a Complaint | Rentilla",
       f"Raise a complaint about a Rentilla delivery, product, repair or billing issue. Email {C['complaints']}.",
       'Raise a <em>complaint</em>',
-      f"""<p>Something not right with a delivery, a product, a repair or your bill? Tell us below and it goes straight to {m(C["complaints"])}. Please include your registered phone number so we can find your order quickly.</p>
+      f"""<p>Something not right with a delivery, a product, a repair or your bill? Tell us below and send it on WhatsApp or by email to {m(C["complaints"])}. Please include your registered phone number so we can find your order quickly.</p>
 <form class="form" id="cf"><div class="two"><label>Your name<input id="cn" type="text" required autocomplete="name"></label><label>Phone number<input id="cp" type="tel" required inputmode="tel" autocomplete="tel"></label></div>
 <div class="two"><label>City / pincode<input id="cc" type="text" autocomplete="postal-code"></label><label>Type of issue<select id="ct"><option>Delivery or installation</option><option>Product not working / repair</option><option>Billing or deposit</option><option>Pickup or return</option><option>Staff behaviour</option><option>Other</option></select></label></div>
-<label>Describe the problem<textarea id="cm" required></textarea></label><button class="btn" type="submit" style="justify-self:start">Send complaint</button><div id="fmsg" role="status"></div></form>
+<label>Describe the problem<textarea id="cm" required></textarea></label><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit" value="wa">Send on WhatsApp</button><button class="btn line" type="submit" value="mail">Send by email</button></div><div id="fmsg" role="status"></div></form>
 <h2>If it isn’t resolved</h2><p>If your complaint is still open after our team’s reply, escalate it to the founder at {m(C["founder"])} with your complaint details.</p>
 <p class="mut">For urgent issues you can also call {ph1} or {ph2}.</p>""",
       f"""const f=document.getElementById("cf");f.addEventListener("submit",e=>{{e.preventDefault();const v=id=>document.getElementById(id).value.trim();
 const sub="Complaint: "+v("ct")+" - "+v("cn");const body="Name: "+v("cn")+"\\nPhone: "+v("cp")+"\\nCity/pincode: "+v("cc")+"\\nIssue: "+v("ct")+"\\n\\n"+v("cm");
+if(e.submitter&&e.submitter.value==="wa"){{location.href="https://wa.me/{C["whatsapp"]}?text="+encodeURIComponent(sub+"\\n"+body);
+document.getElementById("fmsg").textContent="WhatsApp should open with your complaint filled in. Press send there.";return}}
 location.href="mailto:{C["complaints"]}?subject="+encodeURIComponent(sub)+"&body="+encodeURIComponent(body);
 document.getElementById("fmsg").textContent="Your email app should open with the complaint filled in. Press send there. If it doesn’t open, email {C["complaints"]} directly.";}});""")
     pages["terms"] = ("Terms & Conditions | Rentilla",
