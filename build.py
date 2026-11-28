@@ -487,7 +487,7 @@ def page(city=None):
 
     if city:
         near = sorted((x for x in CITY if x["slug"]!=city["slug"]), key=lambda x: km((city["lat"],city["lon"]),(x["lat"],x["lon"])))[:8]
-        city_list = "".join(f'<a href="{pre}rent/{x["slug"]}/">{E(x["name"])}<small>{x["km"]} km</small></a>' for x in near)
+        city_list = "".join(f'<a href="{pre}rent/{x["slug"]}/">{E(x["name"])} <small>{x["km"]} km</small></a>' for x in near)
         cities_head = f'Also delivering near <em>{E(city["name"])}</em>'
         same = [x["name"] for x in CITY if x["state"]==city["state"] and x["slug"]!=city["slug"]][:5]
         seo = f'''<section class="band light"><div class="wrap seo"><h2>Renting in {E(city["name"])}, <em>made simple</em></h2>
@@ -501,7 +501,7 @@ All repairs and maintenance are free throughout your rental.</p>
 {ph1} or {ph2} and our team will build your package for {E(city["name"])} within hours, not days.</p></div></section>'''
         crumb = f'<div class="crumb"><a href="{pre}index.html">Home</a> / Rent in {E(city["name"])}</div>'
     else:
-        city_list = "".join(f'<a href="rent/{x["slug"]}/">{E(x["name"])}<small>{x["km"]} km</small></a>' for x in sorted(CITY,key=lambda x:x["km"]))
+        city_list = "".join(f'<a href="rent/{x["slug"]}/">{E(x["name"])} <small>{x["km"]} km</small></a>' for x in sorted(CITY,key=lambda x:x["km"]))
         cities_head = 'Cities we <em>deliver to</em>'; seo = ""; crumb = ""
     fcities = "".join(f'<a href="{pre}rent/{x["slug"]}/">Rent in {E(x["name"])}</a>' for x in CITY)
     hello = f"Hi Rentilla, I want to rent furniture/appliances{' in '+city['name'] if city else ''}."
