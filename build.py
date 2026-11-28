@@ -243,7 +243,7 @@ def faq_for(city):
     if not city: return FAQ
     c = city["name"]
     return [
-      (f"Do you rent furniture and appliances in {c}?", f"Yes. Rentilla delivers and assembles beds, sofas, wardrobes, fridges, washing machines, ACs and more across {c}, {city['state']}, about {city['km']} km from Delhi."),
+      (f"Do you rent furniture and appliances in {c}?", f"Yes. Rentilla delivers and assembles beds, sofas, wardrobes, fridges, washing machines, coolers and more across {c}, {city['state']}."),
       (f"What does renting cost in {c}?", f"Items start at Rs. {MIN_PRICE} a month, and complete home packages start from Rs. {CONFIG['package_from']:,} a month in {c}. Delivery is free."),
     ] + FAQ[:5]
 
@@ -344,7 +344,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .bar[hidden]{display:none}.bar .btn{min-height:40px;font-size:14px;padding:0 16px}
 .cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin-top:22px}
 .cities a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.cities a:hover{border-color:var(--green)}.cities small{color:var(--mut);white-space:nowrap}
+.cities a:hover{border-color:var(--green)}
 details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font:600 19px "Playfair Display",serif;list-style:none;display:flex;justify-content:space-between;gap:12px}
 summary::after{content:"+";font:400 26px/1 Inter;color:var(--green)}details[open] summary::after{content:"–"}details p{margin:10px 0 0;color:var(--mut)}
 .seo{columns:2 320px;column-gap:40px}.seo p{break-inside:avoid}
@@ -363,7 +363,7 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 .grid::-webkit-scrollbar{display:none}.grid>*{flex:0 0 44%;min-width:0;scroll-snap-align:start}.grid>.promo{flex-basis:72%}
 .grid>.p{content-visibility:auto;contain-intrinsic-size:auto 300px}
 .sec.many .count::after{content:" · swipe →";color:var(--green);font-weight:600}
-.cities{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cities a{padding:10px 12px;flex-wrap:wrap;column-gap:6px;font-size:15px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
+.cities{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cities a{padding:10px 12px;font-size:15px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
 @media(prefers-reduced-motion:no-preference){.collage figure{animation:up .8s ease-out both}.collage .b{animation-delay:.1s}.collage .c{animation-delay:.2s}.collage .d{animation-delay:.3s}@keyframes up{from{opacity:0;transform:translateY(20px)}}}
 """
 
@@ -487,13 +487,13 @@ def page(city=None):
 
     if city:
         near = sorted((x for x in CITY if x["slug"]!=city["slug"]), key=lambda x: km((city["lat"],city["lon"]),(x["lat"],x["lon"])))[:8]
-        city_list = "".join(f'<a href="{pre}rent/{x["slug"]}/">{E(x["name"])} <small>{x["km"]} km</small></a>' for x in near)
+        city_list = "".join(f'<a href="{pre}rent/{x["slug"]}/">{E(x["name"])}</a>' for x in near)
         cities_head = f'Also delivering near <em>{E(city["name"])}</em>'
         same = [x["name"] for x in CITY if x["state"]==city["state"] and x["slug"]!=city["slug"]][:5]
         seo = f'''<section class="band light"><div class="wrap seo"><h2>Renting in {E(city["name"])}, <em>made simple</em></h2>
 <p>Moving to {E(city["name"])} for a job or college, or setting up a new flat? Furnishing it outright can cost lakhs. With {b} you rent
 a bed from {rs(300)} a month, a fridge from {rs(500)} and a complete 1 BHK, 2 BHK or 3 BHK package from {rs(C["package_from"])} a month.</p>
-<p>{E(city["name"])} is about {city["km"]} km from Delhi, well inside our 300 km delivery zone. We deliver and assemble every item free,
+<p>{E(city["name"])} is well inside our delivery zone. We deliver and assemble every item free,
 and you pay only after it is installed and working in your home. No hidden charges, ever.</p>
 <p>There is one simple monthly plan (6-month lock-in) with a refundable deposit of two months’ rent. No term plans, no confusing tiers.
 All repairs and maintenance are free throughout your rental.</p>
@@ -501,7 +501,7 @@ All repairs and maintenance are free throughout your rental.</p>
 {ph1} or {ph2} and our team will build your package for {E(city["name"])} within hours, not days.</p></div></section>'''
         crumb = f'<div class="crumb"><a href="{pre}index.html">Home</a> / Rent in {E(city["name"])}</div>'
     else:
-        city_list = "".join(f'<a href="rent/{x["slug"]}/">{E(x["name"])} <small>{x["km"]} km</small></a>' for x in sorted(CITY,key=lambda x:x["km"]))
+        city_list = "".join(f'<a href="rent/{x["slug"]}/">{E(x["name"])}</a>' for x in sorted(CITY,key=lambda x:x["name"]))
         cities_head = 'Cities we <em>deliver to</em>'; seo = ""; crumb = ""
     fcities = "".join(f'<a href="{pre}rent/{x["slug"]}/">Rent in {E(x["name"])}</a>' for x in CITY)
     hello = f"Hi Rentilla, I want to rent furniture/appliances{' in '+city['name'] if city else ''}."
@@ -569,7 +569,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <a class="btn line" href="tel:+91{ph1}">Call&nbsp;{ph1}</a>
 <p class="fine">No prepayment. Due after installation = first month’s rent + deposit. Final prices confirmed by our team.</p></aside></div></div></section>
 {seo}
-<section class="band light" id="cities"><div class="wrap"><h2>{cities_head}</h2><p class="mut">Every pincode within about 300 km of Delhi. Distances are approximate, from central Delhi.</p>
+<section class="band light" id="cities"><div class="wrap"><h2>{cities_head}</h2><p class="mut">Every pincode within about 300 km of Delhi.</p>
 <div class="cities">{city_list}</div></div></section>
 <section class="band light" id="faq"><div class="wrap" style="max-width:860px"><h2>Questions, <em>answered</em></h2>{faq_html}</div></section>
 
@@ -682,7 +682,7 @@ def back_pages():
     pages["about"] = ("About Rentilla | Furniture & Appliance Rental, Delhi NCR",
       "Rentilla rents quality furniture and appliances across Delhi NCR and 300 km around, with free delivery, installation and maintenance.",
       'About <em>Rentilla</em>',
-      f"""<p>Rentilla rents beds, sofas, wardrobes, dining sets, fridges, washing machines, ACs and more to homes across Delhi NCR and every pincode within about 300 km of Delhi.</p>
+      f"""<p>Rentilla rents beds, sofas, wardrobes, dining sets, fridges, washing machines, coolers and more to homes across Delhi NCR and every pincode within about 300 km of Delhi.</p>
 <p>We started Rentilla so that students, working professionals and families could set up a comfortable home without buying everything outright. Pick what you need, we deliver and assemble it free, and you pay only after it is installed and working.</p>
 <h2>What we stand for</h2><ul><li>No hidden charges: you pay the monthly rent and a refundable deposit, nothing else.</li>
 <li>No prepayment: payment only after delivery, inspection and installation.</li><li>Free maintenance: we fix it whenever needed, always free.</li>
