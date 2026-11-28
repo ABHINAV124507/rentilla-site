@@ -720,7 +720,8 @@ def main():
     open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(ITEMS))
     os.makedirs(f"{OUT}/js", exist_ok=True)
     shutil.copy("vendor/supabase-2.119.2.js", f"{OUT}/js/supabase.js")  # self-hosted, pinned Supabase client
-    open(f"{OUT}/CNAME","w").write("rentilla.in\n")       # GitHub Pages custom domain
+    if os.environ.get("RENTILLA_DOMAIN"):                    # add only after GoDaddy DNS points to GitHub
+        open(f"{OUT}/CNAME","w").write(os.environ["RENTILLA_DOMAIN"] + "\n")
     open(f"{OUT}/.nojekyll","w").write("")
     open(f"{OUT}/404.html","w").write(PAGE_404)
     if not os.path.exists(f"{OUT}/config.js"):  # never overwrite your saved keys
