@@ -18,6 +18,8 @@ CONFIG = {
     "email": "sales@rentilla.in",
     "complaints": "complaints@rentilla.in",
     "founder": "founder@rentilla.in",
+    "founder_name": "Abhinav Gupta",
+    "founder_city": "New Delhi",
     "radius_km": 350,                 # city pages for places within about 350 km of Delhi
     # Start of every pincode in the usual delivery area (about 350 km by road from Delhi).
     # Pincodes outside it can still send a special order request; the team confirms case by case.
@@ -258,6 +260,17 @@ def zone_of(city):
     return "near" if city["km"] <= CONFIG["near_km"] else "far"
 NEAR_NAMES = [c["name"] for c in sorted(CITY, key=lambda c: c["km"]) if zone_of(c) == "near"]
 
+FOUNDER_BIO = ("Abhinav Gupta founded Rentilla and runs it from New Delhi. He does his best work deep in focus, with a close eye "
+               "for detail, and pairs that with an unusual knack for connecting the dots and seeing the bigger picture.")
+FOUNDER_MORE = ("You can see both sides in how Rentilla works. In the details: one simple monthly plan, no hidden charges, and payment "
+                "only after everything is installed and working. In the bigger picture: making it easy to set up a comfortable home "
+                "anywhere around Delhi without buying everything outright.")
+FOUNDER_SHORT = ("He pairs deep, focused work and an eye for detail with a knack for connecting the dots and seeing the bigger picture.")
+def founder_ld(D):
+    return {"@type": "Person", "@id": D + "/about/#founder", "name": CONFIG["founder_name"], "jobTitle": "Founder",
+            "url": D + "/about/#founder", "description": FOUNDER_BIO, "worksFor": {"@id": D + "/#business"},
+            "address": {"@type": "PostalAddress", "addressLocality": CONFIG["founder_city"], "addressRegion": "Delhi", "addressCountry": "IN"}}
+
 FAQ = [
  ("Is there a minimum rental period?", "There is one simple monthly plan: you pay rent every month, with a 6-month lock-in period. After six months you can continue month to month or return the items."),
  ("How much is the security deposit?", "Two months of your total monthly rent. It is refundable when the items come back in good condition."),
@@ -381,7 +394,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .hero p.minline{font-size:14px;color:#d6e2d9;margin:10px 0 0}.sum p.minnote{font-size:14px;line-height:1.45;margin:14px 0 0;color:#eef2ec;background:#ffffff14;border-radius:12px;padding:10px 12px}
 details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font:600 19px "Playfair Display",serif;list-style:none;display:flex;justify-content:space-between;gap:12px}
 summary::after{content:"+";font:400 26px/1 Inter;color:var(--green)}details[open] summary::after{content:"–"}details p{margin:10px 0 0;color:var(--mut)}
-.seo{columns:2 320px;column-gap:40px}.seo p{break-inside:avoid}
+.seo{columns:2 320px;column-gap:40px}
+.author{display:flex;gap:14px;align-items:flex-start;max-width:760px;margin-top:24px;padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.author p{margin:0;font-size:15px;line-height:1.55;color:var(--mut)}.author small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.author b{color:var(--ink)}.author a{color:var(--green);font-weight:600}
+.mono{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--forest);color:#fff;font:700 18px "Playfair Display",Georgia,serif}
+.founder{display:flex;gap:14px;align-items:center;margin:4px 0 16px}.founder b{display:block;font-size:18px}.founder small{color:var(--mut);font-size:14px}.seo p{break-inside:avoid}
 .cta{background:radial-gradient(100% 120% at 0 0,#173d27,var(--forest2));color:#eef2ec}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin:28px 0}
 .cgrid>div{background:#ffffff0c;border:1px solid #ffffff1c;border-top:3px solid var(--green);border-radius:14px;padding:16px 18px}.cgrid>div:nth-child(2){border-top-color:var(--amber)}.cgrid>div:nth-child(3){border-top-color:#c2553a}.cgrid>div:nth-child(4){border-top-color:#3b82c4}
@@ -494,6 +511,7 @@ def page(city=None):
            "description":desc,"address":{"@type":"PostalAddress","addressLocality":"Delhi","addressRegion":"Delhi","addressCountry":"IN"},
            "areaServed":[{"@type":"City","name":x["name"]} for x in CITY],
            "contactPoint":[{"@type":"ContactPoint","telephone":"+91"+p,"email":C["email"],"contactType":"sales","availableLanguage":["en","hi"]} for p in C["phones"]]+[{"@type":"ContactPoint","email":C["complaints"],"contactType":"customer support","availableLanguage":["en","hi"]}],
+           "founder":{"@id":D+"/about/#founder","@type":"Person","name":C["founder_name"]},
            "hasOfferCatalog":{"@type":"OfferCatalog","name":"Rentilla rental catalogue","itemListElement":offers}}
     ld = [org, {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
         {"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faqs]}]
@@ -501,6 +519,8 @@ def page(city=None):
         ld.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
             {"@type":"ListItem","position":1,"name":"Home","item":D+"/"},
             {"@type":"ListItem","position":2,"name":f"Rent in {city['name']}","item":url}]})
+        ld.append({"@context":"https://schema.org","@type":"WebPage","url":url,"name":title,"inLanguage":"en-IN",
+            "author":{"@id":D+"/about/#founder","@type":"Person","name":C["founder_name"]},"publisher":{"@id":D+"/#business"}})
         ld.append({"@context":"https://schema.org","@type":"Service","serviceType":"Furniture and appliance rental",
             "provider":{"@id":D+"/#business"},"areaServed":{"@type":"City","name":city["name"],"containedInPlace":{"@type":"State","name":city["state"]}}})
     ldj = "\n".join(f'<script type="application/ld+json">{json.dumps(x,ensure_ascii=False)}</script>' for x in ld)
@@ -527,6 +547,7 @@ def page(city=None):
         city_list = "".join(f'<a href="{pre}rent/{x["slug"]}/">{E(x["name"])}</a>' for x in near)
         cities_head = f'Also delivering near <em>{E(city["name"])}</em>'
         dist = lambda x: km((city["lat"], city["lon"]), (x["lat"], x["lon"]))
+        initials = "".join(w[0] for w in C["founder_name"].split()[:2]).upper()
         same = [x["name"] for x in sorted(CITY, key=dist) if x["state"]==city["state"] and x["slug"]!=city["slug"]][:5]
         cn = E(city["name"]); pk = rs(C["package_from"])
         bed_from = min(i["price"] for i in ITEMS if i["cat"] == "beds")
@@ -555,7 +576,10 @@ def page(city=None):
 <p>There is one simple monthly plan (6-month lock-in) with a refundable deposit of two months’ rent. No term plans, no confusing tiers.
 All repairs and maintenance are free throughout your rental.</p>
 <p>{also_p} For larger orders we can often go further too. Call or WhatsApp
-{ph1} or {ph2} and our team will build your package for {cn} within hours, not days.</p></div></section>'''
+{ph1} or {ph2} and our team will build your package for {cn} within hours, not days.</p></div>
+<div class="wrap"><aside class="author" aria-label="About the author"><span class="mono" aria-hidden="true">{initials}</span>
+<p><small>Written by</small><b>{E(C["founder_name"])}</b>, founder of Rentilla, based in {E(C["founder_city"])}. {E(FOUNDER_SHORT)}
+<a href="{pre}about/#founder">More about {E(C["founder_name"].split()[0])}</a></p></aside></div></section>'''
         crumb = f'<div class="crumb"><a href="{home}">Home</a> / Rent in {E(city["name"])}</div>'
     else:
         city_list = "".join(f'<a href="rent/{x["slug"]}/">{E(x["name"])}</a>' for x in sorted(CITY,key=lambda x:x["name"]))
@@ -712,6 +736,8 @@ render();
 
 def back(slug_, title, desc, h1, body, script=""):
     C = CONFIG; D = C["domain"]; pre = "../"; home = pre; ph1, ph2 = C["phones"]
+    founder_tag = ('<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", **founder_ld(D)}, ensure_ascii=False) + "</script>"
+                   if slug_ == "about" else "")
     url = f"{D}/{slug_}/"
     logo = f'<a class="logo" href="{home}"><img src="{pre}img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
     hello = "Hi Rentilla, I have a question."
@@ -723,7 +749,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <meta name="robots" content="index,follow"><meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="{pre}img/favicon.png">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Rentilla"><meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{D}/img/og.jpg">
 {orders.FONT_PRELOAD}
-<script type="application/ld+json">{json.dumps(crumbs)}</script>
+<script type="application/ld+json">{json.dumps(crumbs)}</script>{founder_tag}
 <style>{css()}
 .doc{{max-width:820px}}.doc h2{{font-size:26px;margin-top:1.6em}}.doc li{{margin:.35em 0}}.doc a{{color:var(--green);font-weight:600}}
 .mail{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:24px 0}}
@@ -758,8 +784,11 @@ def back_pages():
 <p>We started Rentilla so that students, working professionals and families could set up a comfortable home without buying everything outright. Pick what you need, we deliver and assemble it free, and you pay only after it is installed and working.</p>
 <h2>What we stand for</h2><ul><li>No hidden charges: you pay the monthly rent and a refundable deposit, nothing else.</li>
 <li>No prepayment: payment only after delivery, inspection and installation.</li><li>Free maintenance: we fix it whenever needed, always free.</li>
-<li>Packages from Rs. {C["package_from"]:,} a month for 1 BHK, 2 BHK and 3 BHK homes.</li></ul>
-<h2>Write to the founder</h2><p>Feedback, partnership ideas, bulk or corporate rentals, or an issue that hasn’t been resolved: write directly to {m(C["founder"])}.</p>{mails}""")
+<li>Packages from ₹{C["package_from"]:,} a month for 1 BHK, 2 BHK and 3 BHK homes.</li></ul>
+<h2 id="founder">Meet the <em>founder</em></h2>
+<div class="founder"><span class="mono" aria-hidden="true">{"".join(w[0] for w in C["founder_name"].split()[:2]).upper()}</span><div><b>{E(C["founder_name"])}</b><small>Founder, Rentilla · {E(C["founder_city"])}</small></div></div>
+<p>{E(FOUNDER_BIO)}</p><p>{E(FOUNDER_MORE)}</p>
+<h2>Write to {E(C["founder_name"].split()[0])}</h2><p>Feedback, partnership ideas, bulk or corporate rentals, or an issue that hasn’t been resolved: write directly to {m(C["founder"])}.</p>{mails}""")
     pages["contact"] = ("Contact Rentilla | Call, WhatsApp & Email",
       f"Contact Rentilla: call or WhatsApp {ph1} / {ph2}, email {C['email']} for bookings or {C['complaints']} for complaints.",
       'Get in <em>touch</em>',
