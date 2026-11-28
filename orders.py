@@ -4,8 +4,9 @@ are empty, both pages run in demo mode (orders kept only in this browser).
 """
 import json, html, hashlib, base64, re
 E = html.escape
-FONT_PRELOAD = ('<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>'
-                '<link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin>')
+# every font used above the fold is preloaded so it is ready before the first paint (no text jumping as fonts arrive)
+FONT_PRELOAD = "".join(f'<link rel="preload" href="/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>'
+                       for f in ("inter", "playfair", "playfair-italic", "krona-one"))
 
 def pin_regex(prefixes):
     """JavaScript test for pincodes inside the delivery zone (first 3 digits of the pincode)."""

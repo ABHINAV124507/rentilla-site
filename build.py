@@ -522,7 +522,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <meta property="og:type" content="website"><meta property="og:site_name" content="{b}"><meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{D}/img/og.jpg"><meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{D}/img/og.jpg">
-<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin>
+{orders.FONT_PRELOAD}
 {ldj}
 <style>{css()}</style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
@@ -650,7 +650,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <title>{E(title)}</title><meta name="description" content="{E(desc)}"><link rel="canonical" href="{url}">
 <meta name="robots" content="index,follow"><meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="{pre}img/favicon.png">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Rentilla"><meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{D}/img/og.jpg">
-<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin>
+{orders.FONT_PRELOAD}
 <script type="application/ld+json">{json.dumps(crumbs)}</script>
 <style>{css()}
 .doc{{max-width:820px}}.doc h2{{font-size:26px;margin-top:1.6em}}.doc li{{margin:.35em 0}}.doc a{{color:var(--green);font-weight:600}}
