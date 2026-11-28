@@ -431,16 +431,16 @@ def page(city=None):
     if city:
         c = city["name"]
         title = f"Furniture & Appliances on Rent in {c} | Rentilla"
-        desc = (f"Rent beds, sofas, fridges & washing machines in {c} from ₹{MIN_PRICE}/month. "
-                f"Free delivery & maintenance. Pay after installation.")
+        desc = (f"Furniture & appliances on rent in {c} from ₹{MIN_PRICE}/month: beds, sofas, fridges, washing machines. "
+                f"Free delivery. Pay after installation.")
         url = f"{D}/rent/{city['slug']}/"
         h1 = f'Furniture &amp; appliances <em>on</em> rent in {E(c)}.'
         lede = (f"Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep in {c}. "
                 "One simple monthly payment. No ownership hassle.")
     else:
         title = "Furniture & Appliances on Rent in Delhi NCR | Rentilla"
-        desc = (f"Rent beds, sofas, fridges & washing machines in Delhi NCR and 300 km around from ₹{MIN_PRICE}/month. "
-                f"Free delivery & maintenance. Pay after installation.")
+        desc = (f"Furniture & appliances on rent in Delhi NCR & 300 km around from ₹{MIN_PRICE}/month: beds, sofas, fridges, "
+                f"washing machines. Free delivery. Pay after installation.")
         url = f"{D}/"
         h1 = 'Premium furniture &amp; appliances <em>on</em> rent.'
         lede = ("Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep. "
