@@ -2,8 +2,27 @@
 Imported by build.py. Uses CONFIG["supabase_url"] and CONFIG["supabase_anon_key"]; while those
 are empty, both pages run in demo mode (orders kept only in this browser).
 """
-import json, html
+import json, html, hashlib, base64, re
 E = html.escape
+FONT_PRELOAD = ('<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>'
+                '<link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin>')
+
+def pin_regex(prefixes):
+    """JavaScript test for pincodes inside the delivery zone (first 3 digits of the pincode)."""
+    return "/^(" + "|".join(sorted(set(prefixes))) + ")/"
+
+def secure(doc):
+    """Admin pages only: refuse to show inside another site's frame (clickjacking) and allow only
+    this page's own scripts, our own files and Supabase (Content Security Policy)."""
+    guard = ('<style id="fb">html{display:none!important}</style>'
+             '<script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script>')
+    doc = doc.replace('<meta charset="utf-8">', '<meta charset="utf-8">__CSP__' + guard, 1)
+    hashes = sorted({"'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'"
+                     for s in re.findall(r"<script>(.*?)</script>", doc, re.S)})
+    csp = ("default-src 'self'; script-src 'self' " + " ".join(hashes) + "; style-src 'self' 'unsafe-inline'; "
+           "img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; "
+           "font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'")
+    return doc.replace("__CSP__", f'<meta http-equiv="Content-Security-Policy" content="{csp}">', 1)
 SB_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
 STATUSES = ["New", "KYC pending", "KYC verified", "Order in process", "Out for delivery", "Delivered", "Cancelled"]
 
@@ -13,9 +32,7 @@ def head(title, desc, pre, css, extra_css, noindex=False, canonical=""):
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{'<meta name="robots" content="noindex,nofollow">' if noindex else f'<link rel="canonical" href="{canonical}"><meta name="robots" content="index,follow">'}
 <meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="{pre}img/favicon.png">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:image" content="https://rentilla.in/img/og.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Krona+One&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
-<script src="{pre}config.js"></script><script src="{pre}js/supabase.js"></script>
+{FONT_PRELOAD}
 <style>{css}{extra_css}</style></head><body>"""
 
 ORDER_CSS = """
@@ -52,8 +69,13 @@ const RC=window.RENTILLA_CONFIG||{};
 const CFG=Object.assign(__CFG__, RC.supabaseUrl&&RC.supabaseAnonKey?{url:RC.supabaseUrl,key:RC.supabaseAnonKey}:{}), P=__ITEMS__, CATS=__CATS__;
 const $=id=>document.getElementById(id), fmt=n=>"₹"+Math.round(n).toLocaleString("en-IN");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const live=!!(CFG.url&&CFG.key&&window.supabase);
-const sb=live?window.supabase.createClient(CFG.url,CFG.key):null;
+const live=!!(CFG.url&&CFG.key);
+/* the database library loads in the background so the page appears instantly; retried if the network drops */
+let sb=null,sbP=null;
+const getSb=()=>sbP||(sbP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="../js/supabase.js";
+ s.onload=()=>window.supabase?ok(window.supabase.createClient(CFG.url,CFG.key)):no(new Error("database library missing"));
+ s.onerror=()=>{s.remove();no(new Error("connection problem"))};document.head.appendChild(s)}).catch(e=>{sbP=null;throw e}));
+if(live)getSb().catch(()=>{});
 if(!live)$("demo").hidden=false;
 const qs=new URLSearchParams(location.search), src={};
 for(const k of ["utm_source","utm_medium","utm_campaign","utm_content","fbclid"])if(qs.get(k))src[k]=qs.get(k).slice(0,200);
@@ -79,7 +101,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button[data-d]")
  const c=e.target.closest("button[data-c]");if(c){cat=c.dataset.c;renderList()}});
 $("next").addEventListener("click",()=>show("s2"));$("back").addEventListener("click",()=>show("s1"));
 const d=new Date();d.setDate(d.getDate()+1);$("f_date").min=d.toISOString().slice(0,10);
-const OK=/^(11|12|13|14|16|20|24|25|26|30|32)/;
+const OK=__OK__;
 $("f_pin").addEventListener("input",e=>{const v=e.target.value.trim();$("pinNote").textContent=/^[1-9][0-9]{5}$/.test(v)?(OK.test(v)?"✓ Looks inside our delivery zone":"This pincode may be outside our 300 km zone. We'll confirm."):""});
 function code(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="RNT-";const r=crypto.getRandomValues(new Uint8Array(6));for(const x of r)s+=a[x%a.length];return s}
 async function up(file,path){if(!file)return null;if(file.size>8*1024*1024)throw new Error("Each document must be under 8 MB.");
@@ -87,7 +109,7 @@ async function up(file,path){if(!file)return null;if(file.size>8*1024*1024)throw
  const {error}=await sb.storage.from("kyc").upload(p,file,{upsert:false,contentType:file.type||undefined});if(error)throw error;return p}
 $("form").addEventListener("submit",async e=>{e.preventDefault();const err=$("err");err.textContent="";
  const v=id=>$(id).value.trim(),t=totals();
- const phone=v("f_phone").replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"");
+ const phone=v("f_phone").replace(/\D/g,"").replace(/^(?:91|0)(?=\d{10}$)/,"");
  if(!t.n){err.textContent="Please add at least one item.";return}
  if(v("f_name").length<2){err.textContent="Please enter your full name.";return}
  if(!/^[6-9]\d{9}$/.test(phone)){err.textContent="Please enter a valid 10-digit mobile number.";return}
@@ -101,7 +123,7 @@ $("form").addEventListener("submit",async e=>{e.preventDefault();const err=$("er
   delivery_date:v("f_date")||null,items:Object.keys(q).map(k=>({key:k,name:P[k].n,price:P[k].p,qty:q[k]})),
   monthly_rent:t.mo,deposit:t.dep,due_on_delivery:t.due,notes:v("f_notes")||null,consent:true,page:location.pathname,...src};
  try{
-  if(live){row.kyc_id_path=await up($("f_id").files[0],c+"/id");row.kyc_address_path=await up($("f_ap").files[0],c+"/address");
+  if(live){sb=await getSb();row.kyc_id_path=await up($("f_id").files[0],c+"/id");row.kyc_address_path=await up($("f_ap").files[0],c+"/address");
    const {error}=await sb.from("orders").insert(row);if(error)throw error}
   else{row.created_at=new Date().toISOString();row.status="New";row.kyc_id_path=$("f_id").files[0]?.name||null;row.kyc_address_path=$("f_ap").files[0]?.name||null;
    try{const a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]");a.unshift(row);localStorage.setItem("rentilla-demo-orders",JSON.stringify(a))}catch(x){}}
@@ -131,8 +153,8 @@ def order_page(CONFIG, ITEMS, CATS, css):
     items = {i["key"]: {"n": i["name"], "p": i["price"], "c": i["cat"], "i": f"{pre}{i['thumb']}"} for i in ITEMS}
     cats = [[c[0], (c[1].rstrip(" &") + " & " + c[2]) if "&" in c[1] else c[1] + " " + c[2]] for c in CATS]
     cfg = {"url": C.get("supabase_url", ""), "key": C.get("supabase_anon_key", ""), "wa": C["whatsapp"]}
-    js = ORDER_JS.replace("__CFG__", json.dumps(cfg)).replace("__ITEMS__", json.dumps(items, ensure_ascii=False)).replace("__CATS__", json.dumps(cats, ensure_ascii=False))
-    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo.png" alt="Rentilla logo" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+    js = ORDER_JS.replace("__CFG__", json.dumps(cfg)).replace("__ITEMS__", json.dumps(items, ensure_ascii=False)).replace("__CATS__", json.dumps(cats, ensure_ascii=False)).replace("__OK__", pin_regex(C["pin_prefixes"]))
+    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
     return head("Book Furniture & Appliances on Rent | Rentilla", "Pick your furniture and appliances, see your monthly rent, and book in 2 minutes. Free delivery. Pay after installation.",
                 pre, css, ORDER_CSS, canonical=C["domain"] + "/order/") + f"""
 <div class="demo" id="demo" hidden>Demo mode: not connected to the database yet. Orders are kept in this browser only.</div>
@@ -145,11 +167,11 @@ def order_page(CONFIG, ITEMS, CATS, css):
 <section id="s2" hidden><button class="back" id="back" type="button">← Change items</button>
 <div class="card2"><h2>Your <em style="color:var(--green)">order</em></h2><div id="sum"></div></div>
 <form class="card2 fm" id="form" novalidate><h2>Delivery details</h2>
-<div class="two"><label>Full name<input id="f_name" autocomplete="name" required></label><label>Mobile number<input id="f_phone" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile" required></label></div>
+<div class="two"><label>Full name<input id="f_name" type="text" autocomplete="name" required></label><label>Mobile number<input id="f_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile" required></label></div>
 <label>Email <span class="hint">(optional)</span><input id="f_email" type="email" autocomplete="email"></label>
 <label>Full delivery address<textarea id="f_addr" autocomplete="street-address" placeholder="House / flat, building, street, area" required></textarea></label>
-<div class="two"><label>Pincode<input id="f_pin" inputmode="numeric" maxlength="6" autocomplete="postal-code" required><span class="hint" id="pinNote"></span></label>
-<label>City<input id="f_city" autocomplete="address-level2"></label></div>
+<div class="two"><label>Pincode<input id="f_pin" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" required><span class="hint" id="pinNote"></span></label>
+<label>City<input id="f_city" type="text" autocomplete="address-level2"></label></div>
 <label>Preferred delivery date <span class="hint">(optional)</span><input id="f_date" type="date"></label>
 <div class="two"><label>ID proof <span class="hint">(Aadhaar, PAN, licence; optional now)</span><input id="f_id" type="file" accept="image/*,.pdf"></label>
 <label>Address proof <span class="hint">(optional now)</span><input id="f_ap" type="file" accept="image/*,.pdf"></label></div>
@@ -162,6 +184,7 @@ def order_page(CONFIG, ITEMS, CATS, css):
 <p style="margin:12px auto">Our team will call you shortly to confirm delivery and KYC.</p><a class="btn" id="dWa" href="https://wa.me/{C['whatsapp']}">Send order to WhatsApp</a></div>
 <div class="card2"><div id="dSum"></div></div></section>
 <p class="hint" style="text-align:center;padding:20px 0 40px">Questions? Call <a href="tel:+91{ph1}">{ph1}</a> / <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C['email']}">{C['email']}</a></p></main>
+<script src="{pre}config.js"></script>
 <script>{js}</script></body></html>"""
 
 ADMIN_CSS = """
@@ -169,7 +192,8 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 .ah .logo{color:#fff}.ah .logo small{color:#7fd6a0}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs a{color:#cfe0d4;text-decoration:none;font-weight:600;padding:9px 14px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}
 .tabs a.on{background:#ffffff1f;color:#fff}.tabs a:hover{color:#fff}.ah .sp{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ah .btn{min-height:40px;font-size:14px;padding:0 14px}
-.aw{max-width:1240px;margin:auto;padding:18px max(4vw,14px) 60px}
+.aw{max-width:1240px;margin:auto;padding:18px max(4vw,14px) 60px}.login h1{font-size:clamp(28px,3.6vw,42px)}
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .login{max-width:400px;margin:60px auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;display:grid;gap:12px}
 .login input,.tool input,.tool select,.oc select,.oc textarea{font:16px Inter;padding:10px 12px;border:1px solid #cdd6cf;border-radius:10px;min-height:44px;background:#fff;color:var(--ink);width:100%}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}.stats div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
@@ -238,7 +262,7 @@ $("q").addEventListener("input",()=>render());$("refresh").addEventListener("cli
 $("csv").addEventListener("click",()=>{const cols=["code","created_at","status","name","phone","email","address","city","pincode","monthly_rent","deposit","due_on_delivery","utm_source","utm_campaign"];
  const rows=[cols.join(",")].concat(orders.map(o=>cols.map(c=>'"'+String(o[c]??"").replace(/"/g,'""')+'"').concat('"'+(o.items||[]).map(i=>i.qty+"x "+i.name).join("; ")+'"').join(",")));
  rows[0]+=",items";const b=new Blob([rows.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="rentilla-orders.csv";a.click()});
-function start(){$("lf").hidden=true;$("app").hidden=false;load();clearInterval(timer);timer=setInterval(load,30000);
+function start(){$("lf").hidden=true;$("app").hidden=false;$("sp").hidden=false;load();clearInterval(timer);timer=setInterval(load,30000);
  if(live)sb.channel("orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},()=>load()).subscribe()}
 if(!live){$("demo").hidden=false;$("logout").hidden=true;start()}
 else{sb.auth.getSession().then(({data})=>{if(data.session)start();else $("lf").hidden=false});
@@ -252,18 +276,19 @@ def admin_page(CONFIG, css):
     C = CONFIG; pre = "../"
     cfg = {"url": C.get("supabase_url", ""), "key": C.get("supabase_anon_key", "")}
     js = ADMIN_JS.replace("__CFG__", json.dumps(cfg)).replace("__ST__", json.dumps(STATUSES))
-    return head("Orders | Rentilla admin", "Rentilla order dashboard", pre, css, ADMIN_CSS, noindex=True) + f"""
-<div class="demo" id="demo" hidden>Demo mode: showing a sample order plus any orders placed from the order page in this browser. Connect Supabase to see real orders.</div>
-<header class="ah"><a class="logo" href="{pre}index.html"><img src="{pre}img/logo.png" alt="Rentilla" width="40" height="40"><span><b>RENTILLA</b><small>ORDERS DASHBOARD</small></span></a>
+    return secure(head("Orders | Rentilla admin", "Rentilla order dashboard", pre, css, ADMIN_CSS, noindex=True) + f"""
+<header class="ah"><a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="40" height="40"><span><b>RENTILLA</b><small>ORDERS DASHBOARD</small></span></a>
 <nav class="tabs" aria-label="Admin sections"><a class="on" href="./" aria-current="page">Orders</a><a href="products/">Products</a><a href="../index.html" target="_blank" rel="noopener">View website</a></nav>
-<div class="sp"><button class="btn line" id="refresh" type="button" style="color:#fff">Refresh</button><button class="btn line" id="csv" type="button" style="color:#fff">Export CSV</button><button class="btn line" id="logout" type="button" style="color:#fff">Log out</button></div></header>
-<form class="login" id="lf" hidden><h2>Team <em style="color:var(--green)">login</em></h2>
-<input id="le" type="email" placeholder="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" autocomplete="current-password" required>
-<button class="btn" type="submit">Log in</button><div class="err" id="lerr" style="color:#b3261e;font-weight:600"></div></form>
-<main class="aw" id="app" hidden><div class="stats" id="stats"></div>
+<div class="sp" id="sp" hidden><button class="btn line" id="refresh" type="button" style="color:#fff">Refresh</button><button class="btn line" id="csv" type="button" style="color:#fff">Export CSV</button><button class="btn line" id="logout" type="button" style="color:#fff">Log out</button></div></header>
+<main id="main"><div class="demo" id="demo" hidden>Demo mode: showing a sample order plus any orders placed from the order page in this browser. Connect Supabase to see real orders.</div>
+<form class="login" id="lf" hidden><h1>Team <em style="color:var(--green)">login</em></h1>
+<input id="le" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+<button class="btn" type="submit">Log in</button><div class="err" id="lerr" role="alert" style="color:#b3261e;font-weight:600"></div></form>
+<div class="aw" id="app" hidden><h1 class="vh">Orders</h1><div class="stats" id="stats"></div>
 <div class="tool"><input id="q" type="search" placeholder="Search name, phone, order no., pincode" aria-label="Search orders"></div>
-<div class="chips2" id="chips" role="group" aria-label="Filter by status"></div><div class="ol" id="list"></div></main>
-<script>{js}</script></body></html>"""
+<div class="chips2" id="chips" role="group" aria-label="Filter by status"></div><div class="ol" id="list"></div></div></main>
+<script src="{pre}config.js"></script><script src="{pre}js/supabase.js"></script>
+<script>{js}</script></body></html>""")
 
 SQL = """-- Rentilla orders: run once in Supabase > SQL Editor
 create extension if not exists pgcrypto;

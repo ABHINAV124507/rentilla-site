@@ -4,6 +4,7 @@ Works with Supabase when config.js has supabaseUrl + supabaseAnonKey; otherwise 
 (changes kept in this browser only, seeded from the built-in catalogue).
 """
 import json, html
+from orders import secure, FONT_PRELOAD
 E = html.escape
 SB_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
 
@@ -16,7 +17,7 @@ body{background:#eef2ee}[hidden]{display:none!important}
 .lo{background:none;border:1px solid #ffffff55;color:#fff;border-radius:999px;padding:0 14px;min-height:40px;font:600 14px Inter;cursor:pointer}
 .demo{background:#fff4d6;color:#5c4100;font-size:14px;padding:10px 14px;text-align:center}.demo button{background:none;border:0;color:#5c4100;text-decoration:underline;font:600 14px Inter;cursor:pointer;padding:4px}
 .aw{max-width:1000px;margin:auto;padding:18px max(4vw,12px) 120px}
-.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.hd h1{font-size:clamp(28px,5vw,38px);margin:0}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.hd h1{font-size:clamp(28px,5vw,38px);margin:0}.login h1{font-size:clamp(28px,3.6vw,42px)}
 .hd .btn{min-height:50px;font-size:17px;padding:0 22px}
 .meta{color:var(--mut);font-size:14px;margin:6px 0 0}
 .tool{margin:16px 0 10px}.tool input{width:100%;font:17px Inter;padding:12px 16px;border:1px solid #cdd6cf;border-radius:14px;min-height:52px;background:#fff}
@@ -205,7 +206,7 @@ $("delP").addEventListener("click",async()=>{if(!cur)return;
 $("add").addEventListener("click",()=>openEditor(null));
 
 /* ---------- start ---------- */
-async function start(){$("lf").hidden=true;$("app").hidden=false;
+async function start(){$("lf").hidden=true;$("app").hidden=false;$("lo").hidden=!live;
  try{items=await api.list()}catch(e){toast("Couldn't load products: "+msg(e),true);items=[]}renderList()}
 if(!live){$("demo").hidden=false;$("lo").hidden=true;start();
  $("reset").addEventListener("click",async()=>{if(await ask("Reset the demo?","This clears the changes you made in demo mode and brings back the original products.","Reset","Cancel")){try{localStorage.removeItem(DKEY)}catch(e){}start();toast("Demo reset")}})}
@@ -227,28 +228,26 @@ def page(CONFIG, ITEMS, CATS, base_css):
     cats = [[c[0], (c[1].rstrip(" &") + " & " + c[2]) if "&" in c[1] else c[1] + " " + c[2]] for c in CATS]
     js = (JS.replace("__URL__", json.dumps(C.get("supabase_url", ""))).replace("__KEY__", json.dumps(C.get("supabase_anon_key", "")))
             .replace("__SEED__", json.dumps(seed, ensure_ascii=False)).replace("__CATS__", json.dumps(cats, ensure_ascii=False)))
-    return f"""<!DOCTYPE html>
+    return secure(f"""<!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Products | Rentilla admin</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0d2518">
 <link rel="icon" type="image/png" href="{pre}img/favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Krona+One&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
-<script src="{pre}config.js"></script><script src="{pre}js/supabase.js"></script>
+{FONT_PRELOAD}
 <style>{base_css}{CSS}</style></head><body>
-<header class="ah"><a class="logo" href="{pre}index.html"><img src="{pre}img/logo.png" alt="Rentilla" width="40" height="40"><span><b>RENTILLA</b><small>ADMIN</small></span></a>
+<header class="ah"><a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="40" height="40"><span><b>RENTILLA</b><small>ADMIN</small></span></a>
 <nav class="tabs" aria-label="Admin sections"><a href="../">Orders</a><a class="on" href="./" aria-current="page">Products</a><a href="{pre}index.html" target="_blank" rel="noopener">View website</a></nav>
-<button class="lo" id="lo" type="button">Log out</button></header>
-<div class="demo" id="demo" hidden>Demo mode: changes are saved in this browser only. Connect Supabase to update the live website. <button type="button" id="reset">Reset demo</button></div>
-<form class="login" id="lf" hidden><h2>Team <em style="color:var(--green)">login</em></h2>
-<input id="le" type="email" placeholder="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" autocomplete="current-password" required>
+<button class="lo" id="lo" type="button" hidden>Log out</button></header>
+<main id="main"><div class="demo" id="demo" hidden>Demo mode: changes are saved in this browser only. Connect Supabase to update the live website. <button type="button" id="reset">Reset demo</button></div>
+<form class="login" id="lf" hidden><h1>Team <em style="color:var(--green)">login</em></h1>
+<input id="le" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
 <button class="btn" id="lb" type="submit">Log in</button><div class="err" id="lerr" role="alert"></div></form>
-<main class="aw" id="app" hidden>
+<div class="aw" id="app" hidden>
 <div class="hd"><div><h1>Products</h1><p class="meta" id="count"></p></div><button class="btn amber" id="add" type="button">+ Add product</button></div>
 <div class="help"><b>Change a price:</b> type the new amount and tap outside the box. It saves by itself.
 <b>Change name or photos:</b> tap <b>Edit</b>. <b>Hide a product:</b> untick it.</div>
 <div class="tool"><input id="q" type="search" placeholder="Search products, e.g. fridge" aria-label="Search products"></div>
 <div class="chips2" id="cats" role="group" aria-label="Filter by category"></div>
-<div id="list"></div></main>
+<div id="list"></div></div></main>
 
 <div class="sheet" id="ed" hidden role="dialog" aria-modal="true" aria-labelledby="edT"><div class="sh">
 <div class="sh-h"><button class="x" id="edX" type="button" aria-label="Close">←</button><h2 id="edT">Edit product</h2></div>
@@ -256,21 +255,22 @@ def page(CONFIG, ITEMS, CATS, base_css):
 <div class="box"><h3>Photos</h3><p class="hint" id="phHint"></p><div class="phs" id="phs"></div>
 <label class="btn line upl">+ Add photos<input id="file" type="file" accept="image/*" multiple aria-label="Add photos"></label>
 <div class="up" id="up" role="status"></div></div>
-<label>Product name<input id="fName" maxlength="120" autocomplete="off" placeholder="e.g. 3 Seater Sofa"></label>
+<label>Product name<input id="fName" type="text" maxlength="120" autocomplete="off" placeholder="e.g. 3 Seater Sofa"></label>
 <label>Monthly rent<span class="price-in"><span>₹</span><input id="fPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="600"></span>
 <span class="hint">Deposit is worked out automatically (2 months’ rent).</span></label>
 <label>Category<select id="fCat"></select></label>
-<label id="nc" hidden>New category name<input id="fNew" maxlength="60" placeholder="e.g. Kids Furniture"></label>
-<label>Small label on the photo <span class="hint">(optional, e.g. “Double bed”)</span><input id="fTag" maxlength="40"></label>
+<label id="nc" hidden>New category name<input id="fNew" type="text" maxlength="60" placeholder="e.g. Kids Furniture"></label>
+<label>Small label on the photo <span class="hint">(optional, e.g. “Double bed”)</span><input id="fTag" type="text" maxlength="40"></label>
 <label>Features <span class="hint">(one per line, up to 8)</span><textarea id="fFeat" placeholder="Premium seasoned solid wood&#10;Mattress size: 6×3 ft"></textarea></label>
 <label class="sw"><input id="fActive" type="checkbox"><span><b>Show on website</b><span class="hint">Untick to hide it without deleting.</span></span></label>
 <div class="err" id="eErr" role="alert"></div>
 <button class="del" id="delP" type="button">Delete this product</button>
 <div class="sh-f"><button class="btn" id="save" type="submit">Save changes</button><button class="btn line" id="cancel" type="button">Cancel</button></div>
 </form></div></div>
-<div class="cf" id="cf" hidden role="alertdialog" aria-modal="true" aria-labelledby="cfT"><div class="cf-b"><h3 id="cfT"></h3><p id="cfP"></p><div><button type="button" id="cfY" class="btn"></button><button type="button" id="cfN" class="btn line"></button></div></div></div>
+<div class="cf" id="cf" hidden role="alertdialog" aria-modal="true" aria-labelledby="cfT"><div class="cf-b"><h3 id="cfT">Please confirm</h3><p id="cfP"></p><div><button type="button" id="cfY" class="btn"></button><button type="button" id="cfN" class="btn line"></button></div></div></div>
 <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
-<script>{js}</script></body></html>"""
+<script src="{pre}config.js"></script><script src="{pre}js/supabase.js"></script>
+<script>{js}</script></body></html>""")
 
 
 def sql(ITEMS):

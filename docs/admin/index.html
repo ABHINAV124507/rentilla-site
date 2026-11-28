@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en-IN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eAdb2bnsYmXw1eV85ud/LnDM/biAzvASfckVO+Tnf+0=' 'sha256-wIOtMU0BZJosjHnYbzYWBft2EK9cnS4dh4hqfq6HXZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><style id="fb">html{display:none!important}</style><script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Orders | Rentilla admin</title><meta name="description" content="Rentilla order dashboard"><meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="../img/favicon.png">
 <meta property="og:title" content="Orders | Rentilla admin"><meta property="og:description" content="Rentilla order dashboard"><meta property="og:image" content="https://rentilla.in/img/og.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Krona+One&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
-<script src="../config.js"></script><script src="../js/supabase.js"></script>
-<style>/*
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:Inter;src:url(/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:Inter;src:url(/fonts/inter-rupee.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+20B9}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair-rupee.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+20B9}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair-italic.woff2) format("woff2");font-weight:400 900;font-style:italic;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Krona One";src:url(/fonts/krona-one.woff2) format("woff2");font-weight:400;font-display:swap}
+/*
 VOICE: Rentilla's own catalogue brand: premium, warm, confident.
 IDEA: the printed Rentilla catalogue brought online: dark forest cover, white product sheets.
 PICTURE: real product photos floating on the forest-green cover, mascot logo, product cards.
@@ -23,7 +22,7 @@ h1{font-size:clamp(38px,6vw,68px)}h2{font-size:clamp(28px,3.6vw,42px)}em{font-st
 .band{padding:clamp(40px,6vw,84px) max(5vw,16px)}.mut{color:var(--mut)}
 .top{background:var(--green);color:#fff;font-size:14px;padding:7px max(5vw,16px);display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .top a{text-decoration:none;font-weight:600;white-space:nowrap}.top .c{display:flex;gap:6px 18px;flex-wrap:wrap}
-.top select{font:inherit;font-size:14px;background:#ffffff1f;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:5px 8px;min-height:36px}.top option{color:#14201a}
+.top select{font:inherit;font-size:14px;background:#145a32;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:5px 8px;min-height:36px}.top option{color:#14201a}
 nav.main{position:sticky;top:0;z-index:20;background:#fffffff2;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 nav.main .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px max(5vw,16px)}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none}.logo img{width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 18px #3bd16f55}
@@ -89,7 +88,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .pk a{display:flex;flex-direction:column;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:18px;padding:0;overflow:hidden}.pk a:hover{border-color:var(--green)}
 .pk b{font:700 28px "Playfair Display",serif;display:block}.pk span{color:var(--mut);font-size:15px}
 .banner{background:var(--green);color:#fff;border-radius:20px;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
-.banner b{font:700 24px "Playfair Display",serif}.banner b em{color:#ffd27a}.banner p{margin:4px 0 0;font-size:14px;color:#d8efe0}
+.banner b{font:700 24px "Playfair Display",serif}.banner b em{color:#ffd27a}.banner p{margin:4px 0 0;font-size:14px;color:#fff}
 .plan{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
 .rows{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 16px}
 .row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row img{width:52px;height:52px;object-fit:contain;flex:none}
@@ -117,14 +116,19 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 @media(max-width:900px){.hero .wrap,.plan{grid-template-columns:minmax(0,1fr)}.collage{justify-self:center}.sum{position:static}}
 @media(max-width:760px){.links{display:none}.rail{top:67px}}
 @media(max-width:700px){.gal{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:150px;gap:8px}.lbn{display:none}}
-@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
+@media(max-width:520px){.grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:0 calc(-1*max(5vw,16px));padding:2px max(5vw,16px) 12px;scroll-padding-inline:max(5vw,16px);scrollbar-width:none;overscroll-behavior-x:contain}
+.grid::-webkit-scrollbar{display:none}.grid>*{flex:0 0 44%;min-width:0;scroll-snap-align:start}.grid>.promo{flex-basis:72%}
+.grid>.p{content-visibility:auto;contain-intrinsic-size:auto 300px}
+.sec.many .count::after{content:" · swipe →";color:var(--green);font-weight:600}
+.cities{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cities a{padding:10px 12px;flex-wrap:wrap;column-gap:6px;font-size:15px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
 @media(prefers-reduced-motion:no-preference){.collage figure{animation:up .8s ease-out both}.collage .b{animation-delay:.1s}.collage .c{animation-delay:.2s}.collage .d{animation-delay:.3s}@keyframes up{from{opacity:0;transform:translateY(20px)}}}
 
 body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max(4vw,14px);display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:9}
 .ah .logo{color:#fff}.ah .logo small{color:#7fd6a0}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs a{color:#cfe0d4;text-decoration:none;font-weight:600;padding:9px 14px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}
 .tabs a.on{background:#ffffff1f;color:#fff}.tabs a:hover{color:#fff}.ah .sp{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ah .btn{min-height:40px;font-size:14px;padding:0 14px}
-.aw{max-width:1240px;margin:auto;padding:18px max(4vw,14px) 60px}
+.aw{max-width:1240px;margin:auto;padding:18px max(4vw,14px) 60px}.login h1{font-size:clamp(28px,3.6vw,42px)}
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .login{max-width:400px;margin:60px auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;display:grid;gap:12px}
 .login input,.tool input,.tool select,.oc select,.oc textarea{font:16px Inter;padding:10px 12px;border:1px solid #cdd6cf;border-radius:10px;min-height:44px;background:#fff;color:var(--ink);width:100%}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}.stats div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
@@ -142,16 +146,17 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 [hidden]{display:none!important}
 @media(max-width:860px){.oc{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<div class="demo" id="demo" hidden>Demo mode: showing a sample order plus any orders placed from the order page in this browser. Connect Supabase to see real orders.</div>
-<header class="ah"><a class="logo" href="../index.html"><img src="../img/logo.png" alt="Rentilla" width="40" height="40"><span><b>RENTILLA</b><small>ORDERS DASHBOARD</small></span></a>
+<header class="ah"><a class="logo" href="../index.html"><img src="../img/logo-96.png" alt="" width="40" height="40"><span><b>RENTILLA</b><small>ORDERS DASHBOARD</small></span></a>
 <nav class="tabs" aria-label="Admin sections"><a class="on" href="./" aria-current="page">Orders</a><a href="products/">Products</a><a href="../index.html" target="_blank" rel="noopener">View website</a></nav>
-<div class="sp"><button class="btn line" id="refresh" type="button" style="color:#fff">Refresh</button><button class="btn line" id="csv" type="button" style="color:#fff">Export CSV</button><button class="btn line" id="logout" type="button" style="color:#fff">Log out</button></div></header>
-<form class="login" id="lf" hidden><h2>Team <em style="color:var(--green)">login</em></h2>
-<input id="le" type="email" placeholder="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" autocomplete="current-password" required>
-<button class="btn" type="submit">Log in</button><div class="err" id="lerr" style="color:#b3261e;font-weight:600"></div></form>
-<main class="aw" id="app" hidden><div class="stats" id="stats"></div>
+<div class="sp" id="sp" hidden><button class="btn line" id="refresh" type="button" style="color:#fff">Refresh</button><button class="btn line" id="csv" type="button" style="color:#fff">Export CSV</button><button class="btn line" id="logout" type="button" style="color:#fff">Log out</button></div></header>
+<main id="main"><div class="demo" id="demo" hidden>Demo mode: showing a sample order plus any orders placed from the order page in this browser. Connect Supabase to see real orders.</div>
+<form class="login" id="lf" hidden><h1>Team <em style="color:var(--green)">login</em></h1>
+<input id="le" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+<button class="btn" type="submit">Log in</button><div class="err" id="lerr" role="alert" style="color:#b3261e;font-weight:600"></div></form>
+<div class="aw" id="app" hidden><h1 class="vh">Orders</h1><div class="stats" id="stats"></div>
 <div class="tool"><input id="q" type="search" placeholder="Search name, phone, order no., pincode" aria-label="Search orders"></div>
-<div class="chips2" id="chips" role="group" aria-label="Filter by status"></div><div class="ol" id="list"></div></main>
+<div class="chips2" id="chips" role="group" aria-label="Filter by status"></div><div class="ol" id="list"></div></div></main>
+<script src="../config.js"></script><script src="../js/supabase.js"></script>
 <script>
 {
 const RC=window.RENTILLA_CONFIG||{};
@@ -202,7 +207,7 @@ $("q").addEventListener("input",()=>render());$("refresh").addEventListener("cli
 $("csv").addEventListener("click",()=>{const cols=["code","created_at","status","name","phone","email","address","city","pincode","monthly_rent","deposit","due_on_delivery","utm_source","utm_campaign"];
  const rows=[cols.join(",")].concat(orders.map(o=>cols.map(c=>'"'+String(o[c]??"").replace(/"/g,'""')+'"').concat('"'+(o.items||[]).map(i=>i.qty+"x "+i.name).join("; ")+'"').join(",")));
  rows[0]+=",items";const b=new Blob([rows.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="rentilla-orders.csv";a.click()});
-function start(){$("lf").hidden=true;$("app").hidden=false;load();clearInterval(timer);timer=setInterval(load,30000);
+function start(){$("lf").hidden=true;$("app").hidden=false;$("sp").hidden=false;load();clearInterval(timer);timer=setInterval(load,30000);
  if(live)sb.channel("orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},()=>load()).subscribe()}
 if(!live){$("demo").hidden=false;$("logout").hidden=true;start()}
 else{sb.auth.getSession().then(({data})=>{if(data.session)start();else $("lf").hidden=false});

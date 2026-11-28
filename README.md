@@ -10,11 +10,15 @@ Furniture & appliance rental website for Delhi NCR and 300 km around.
 - `supabase/setup.sql` – run once in Supabase → SQL Editor (safe to run again)
 - `build.py`, `orders.py`, `admin_products.py` – generate the pages (`python3 build.py`)
 - `vendor/` – pinned copy of the Supabase browser client (v2.119.2, MIT licence)
+- `docs/fonts/` – self-hosted Inter, Playfair Display and Krona One (SIL Open Font Licence, files in the same folder)
+- Delivery zone for the pincode checker: `pin_prefixes` in `CONFIG` at the top of `build.py` (first 3 digits of each pincode)
 
 ## Day-to-day
 Prices, names, photos and show/hide are changed in **rentilla.in/admin/products** – no code needed.
 Orders arrive in **rentilla.in/admin**.
+After changing `build.py`, rebuild with `RENTILLA_DOMAIN=rentilla.in python3 build.py` (it never overwrites `config.js`).
 
 ## Security
 - Only the public key goes in `config.js`. Never commit the Supabase secret/service_role key or database password.
 - Only emails listed in the `admins` table (founder@rentilla.in, sales@rentilla.in) can edit products or see orders.
+- The admin pages carry a Content Security Policy (only their own scripts, our files and Supabase) and stay blank if another site frames them.

@@ -19,6 +19,12 @@ CONFIG = {
     "complaints": "complaints@rentilla.in",
     "founder": "founder@rentilla.in",
     "radius_km": 300,
+    # First 3 digits of pincodes we deliver to (all sorting districts whose main towns are within ~270 km of central Delhi).
+    # Pincodes outside this list are told "may be outside our zone, we'll confirm" (never refused outright).
+    "pin_prefixes": ["110", "121", "122", "123", "124", "125", "126", "127", "131", "132", "133", "134", "135", "136",
+                     "140", "147", "148", "160", "173", "201", "202", "203", "204", "205", "207", "243", "244", "245",
+                     "246", "247", "248", "249", "250", "251", "263", "281", "282", "283", "301", "302", "303", "321",
+                     "328", "331", "332", "333", "476"],
     "package_from": 2500,
     # Supabase project (Settings > API). Leave empty for demo mode.
     "supabase_url": "",
@@ -30,8 +36,9 @@ PAGE_404 = """<!DOCTYPE html><html lang="en-IN"><head><meta charset="utf-8"><met
 <title>Page not found | Rentilla</title><meta name="robots" content="noindex"><link rel="icon" href="/img/favicon.png">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d2518;color:#eef2ec;font:17px/1.6 system-ui,sans-serif;text-align:center;padding:24px}
 img{width:96px;height:96px;border-radius:50%}h1{font:700 34px Georgia,serif;margin:16px 0 6px}a{display:inline-block;margin:8px;padding:12px 22px;border-radius:999px;background:#e9a324;color:#1b1407;text-decoration:none;font-weight:700}a.l{background:none;color:#fff;border:1px solid #ffffff55}</style></head>
-<body><main><img src="/img/logo.png" alt="Rentilla"><h1>Page not found</h1><p>The page you were looking for has moved.</p>
+<body><main><img src="/img/logo-96.png" alt="Rentilla" width="72" height="72"><h1>Page not found</h1><p>The page you were looking for has moved.</p>
 <a href="/">Go to Rentilla home</a><a class="l" href="/order/">Book online</a><a class="l" href="https://wa.me/918510006470">WhatsApp us</a></main></body></html>"""
+FONT_CSS = '@font-face{font-family:Inter;src:url(/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:Inter;src:url(/fonts/inter-rupee.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+20B9}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair-rupee.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+20B9}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair-italic.woff2) format("woff2");font-weight:400 900;font-style:italic;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Krona One";src:url(/fonts/krona-one.woff2) format("woff2");font-weight:400;font-display:swap}\n'
 CONFIG_JS = """// Rentilla settings: paste your Supabase details here (Supabase > Project Settings > API).
 // Use ONLY the public key ("Publishable key" sb_publishable_... or legacy "anon public").
 // NEVER put the secret / service_role key or your database password here.
@@ -160,6 +167,22 @@ GALLERY = ["double-bed-with-storage-velvet-1", "red-velvet-sofa-3-seater", "lg-d
            "double-bed-with-storage-wood", "red-velvet-sofa-single-seater", "whirlpool-single-door-fridge", "samsung-single-door-fridge",
            "double-door-fridge-graphite", "lg-single-door-fridge-grey", "lg-single-door-fridge-inside-2", "double-bed-with-storage-velvet-2",
            "double-bed-with-storage-velvet-3", "red-velvet-sofa-detail", "ro-water-purifier-box", "lg-single-door-fridge-inside-1"]
+def _widths():
+    """Pixel widths of our own photos: {file: (small width, thumbnail width)} for srcset."""
+    from PIL import Image
+    here = os.path.dirname(os.path.abspath(__file__)); out = {}
+    for f in sorted(os.listdir(os.path.join(here, "docs/img/real/s"))):
+        if f.endswith(".jpg") and os.path.exists(os.path.join(here, "docs/img/real/t", f)):
+            out[f] = (Image.open(os.path.join(here, "docs/img/real/s", f)).size[0], Image.open(os.path.join(here, "docs/img/real/t", f)).size[0])
+    return out
+SRCW = _widths()
+SIZES = "(max-width:520px) 45vw, 300px"
+def srcset(u, pre):
+    name = os.path.basename(u)
+    if not u.startswith("img/real/") or name not in SRCW: return ""
+    sw, tw = SRCW[name]
+    return f' srcset="{pre}img/real/s/{name} {sw}w, {pre}img/real/t/{name} {tw}w" sizes="{SIZES}"'
+
 def thumb(u):
     """Small version of a photo path: img/real/x.jpg -> img/real/t/x.jpg (uploaded photos use <name>-t.jpg)."""
     if u.startswith("img/real/") and not u.startswith("img/real/t/"): return u.replace("img/real/", "img/real/t/", 1)
@@ -225,7 +248,7 @@ def faq_for(city):
     ] + FAQ[:5]
 
 def css():
-    return """/*
+    return FONT_CSS + """/*
 VOICE: Rentilla's own catalogue brand: premium, warm, confident.
 IDEA: the printed Rentilla catalogue brought online: dark forest cover, white product sheets.
 PICTURE: real product photos floating on the forest-green cover, mascot logo, product cards.
@@ -242,7 +265,7 @@ h1{font-size:clamp(38px,6vw,68px)}h2{font-size:clamp(28px,3.6vw,42px)}em{font-st
 .band{padding:clamp(40px,6vw,84px) max(5vw,16px)}.mut{color:var(--mut)}
 .top{background:var(--green);color:#fff;font-size:14px;padding:7px max(5vw,16px);display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .top a{text-decoration:none;font-weight:600;white-space:nowrap}.top .c{display:flex;gap:6px 18px;flex-wrap:wrap}
-.top select{font:inherit;font-size:14px;background:#ffffff1f;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:5px 8px;min-height:36px}.top option{color:#14201a}
+.top select{font:inherit;font-size:14px;background:#145a32;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:5px 8px;min-height:36px}.top option{color:#14201a}
 nav.main{position:sticky;top:0;z-index:20;background:#fffffff2;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 nav.main .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px max(5vw,16px)}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none}.logo img{width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 18px #3bd16f55}
@@ -308,7 +331,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .pk a{display:flex;flex-direction:column;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:18px;padding:0;overflow:hidden}.pk a:hover{border-color:var(--green)}
 .pk b{font:700 28px "Playfair Display",serif;display:block}.pk span{color:var(--mut);font-size:15px}
 .banner{background:var(--green);color:#fff;border-radius:20px;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
-.banner b{font:700 24px "Playfair Display",serif}.banner b em{color:#ffd27a}.banner p{margin:4px 0 0;font-size:14px;color:#d8efe0}
+.banner b{font:700 24px "Playfair Display",serif}.banner b em{color:#ffd27a}.banner p{margin:4px 0 0;font-size:14px;color:#fff}
 .plan{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
 .rows{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 16px}
 .row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row img{width:52px;height:52px;object-fit:contain;flex:none}
@@ -336,7 +359,11 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 @media(max-width:900px){.hero .wrap,.plan{grid-template-columns:minmax(0,1fr)}.collage{justify-self:center}.sum{position:static}}
 @media(max-width:760px){.links{display:none}.rail{top:67px}}
 @media(max-width:700px){.gal{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:150px;gap:8px}.lbn{display:none}}
-@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
+@media(max-width:520px){.grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:0 calc(-1*max(5vw,16px));padding:2px max(5vw,16px) 12px;scroll-padding-inline:max(5vw,16px);scrollbar-width:none;overscroll-behavior-x:contain}
+.grid::-webkit-scrollbar{display:none}.grid>*{flex:0 0 44%;min-width:0;scroll-snap-align:start}.grid>.promo{flex-basis:72%}
+.grid>.p{content-visibility:auto;contain-intrinsic-size:auto 300px}
+.sec.many .count::after{content:" · swipe →";color:var(--green);font-weight:600}
+.cities{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cities a{padding:10px 12px;flex-wrap:wrap;column-gap:6px;font-size:15px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
 @media(prefers-reduced-motion:no-preference){.collage figure{animation:up .8s ease-out both}.collage .b{animation-delay:.1s}.collage .c{animation-delay:.2s}.collage .d{animation-delay:.3s}@keyframes up{from{opacity:0;transform:translateY(20px)}}}
 """
 
@@ -355,6 +382,7 @@ LIVE_JS = r"""
  const okUrl=u=>typeof u==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(u)||/^img\/[\w\/.-]+$/.test(u));
  const src=u=>/^https:/.test(u)?u:PRE+u;
  const thumb=u=>/^img\/real\/(?!t\/)/.test(u)?u.replace("img/real/","img/real/t/"):(/\/storage\/v1\/object\/public\/products\/.+\.jpg$/.test(u)&&!/-t\.jpg$/.test(u)?u.replace(/\.jpg$/,"-t.jpg"):u);
+ const SRCW=__SRCW__,srcset=u=>{const m=/^img\/real\/(?:t\/)?([\w.-]+)$/.exec(u),w=m&&SRCW[m[1]];return w?' srcset="'+PRE+"img/real/s/"+m[1]+" "+w[0]+"w, "+PRE+"img/real/t/"+m[1]+" "+w[1]+'w" sizes="__SIZES__"':""};
  const slug=t=>String(t).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"more";
  let rows;try{const r=await fetch(RC.supabaseUrl.replace(/\/$/,"")+"/rest/v1/products?select=key,name,category,tag,price,features,images,sort&active=eq.true&order=sort.asc",
   {headers:{apikey:RC.supabaseAnonKey}});if(!r.ok)return;rows=await r.json()}catch(e){return}
@@ -364,16 +392,16 @@ LIVE_JS = r"""
   const badge=cover?'<span class="rp">Actual photo'+(n>1?"s · "+n:"")+"</span>":(n>1?'<span class="rp">'+n+" photos</span>":"");
   const alt=it.name+" on rent"+(WHERE?" in "+WHERE:"");
   return '<article class="p" id="item-'+esc(it.key)+'"><div class="ph'+(cover?" real":"")+'">'+(it.tag?'<span class="tag">'+esc(it.tag)+"</span>":"")+
-   (first?'<button class="phbtn" type="button" data-g="'+esc(it.key)+'" data-i="0" aria-label="View photos of '+esc(it.name)+'"><img src="'+esc(src(thumb(first)))+'" alt="'+esc(alt)+'" loading="lazy" width="640" height="480">'+badge+"</button>":"")+
+   (first?'<button class="phbtn" type="button" data-g="'+esc(it.key)+'" data-i="0"><img src="'+esc(src(thumb(first)))+'"'+srcset(first)+' alt="'+esc(alt)+'" loading="lazy" width="640" height="480">'+badge+"</button>":"")+
    '</div><div class="bd"><h3>'+esc(it.name)+'</h3><div class="price"><span>'+fmt(it.price)+'</span> <small>/month (6-month lock-in)</small></div><ul>'+
    it.features.slice(0,8).map(f=>"<li>"+esc(f)+"</li>").join("")+'</ul><div class="ctl" data-k="'+esc(it.key)+'"></div></div></article>'};
  const groups={};rows.forEach(r=>{(groups[r.category]=groups[r.category]||[]).push(r)});
  const wrap=document.querySelector("#catalogue .wrap"),rail=document.querySelector(".rail .wrap");if(!wrap)return;
  document.querySelectorAll("#catalogue section.sec").forEach(sec=>{const list=groups[sec.id]||[];delete groups[sec.id];
   const grid=sec.querySelector(".grid"),promo=grid.querySelector(".promo");grid.innerHTML=list.map(card).join("");if(promo)grid.appendChild(promo);
-  sec.hidden=!list.length;const rl=rail&&rail.querySelector('a[href="#'+sec.id+'"]');if(rl)rl.hidden=!list.length;
+  sec.hidden=!list.length;sec.classList.toggle("many",list.length+(promo?1:0)>2);const rl=rail&&rail.querySelector('a[href="#'+sec.id+'"]');if(rl)rl.hidden=!list.length;
   const c=sec.querySelector(".count");if(c&&list.length)c.textContent=list.length+" items · from "+fmt(Math.min(...list.map(x=>x.price)))});
- Object.keys(groups).forEach(name=>{const id="c-"+slug(name),list=groups[name],sec=document.createElement("section");sec.className="sec light";sec.id=id;
+ Object.keys(groups).forEach(name=>{const id="c-"+slug(name),list=groups[name],sec=document.createElement("section");sec.className="sec light"+(list.length>2?" many":"");sec.id=id;
   sec.innerHTML='<div class="shead"><div><h2>'+esc(TITLES[name]||name)+'</h2></div><span class="count">'+list.length+" items · from "+fmt(Math.min(...list.map(x=>x.price)))+'</span></div><div class="grid">'+list.map(card).join("")+"</div>";
   wrap.appendChild(sec);if(rail){const a=document.createElement("a");a.href="#"+id;a.textContent=TITLES[name]||name;rail.appendChild(a)}});
  for(const k in P)delete P[k];
@@ -391,8 +419,8 @@ def card(i, pre, where=""):
     badge = (f'<span class="rp">Actual photo{"s · " + str(n) if n > 1 else ""}</span>' if cover
              else (f'<span class="rp">{n} photos</span>' if n > 1 else ""))
     ph = (f'<div class="ph{" real" if cover else ""}"><span class="tag">{E(i["tag"])}</span>'
-          f'<button class="phbtn" type="button" data-g="{i["key"]}" data-i="0" aria-label="View photos of {E(i["name"])}">'
-          f'<img src="{pre}{thumb(first)}" alt="{E(alt)}{", actual photo" if cover else ""}" loading="lazy" width="640" height="480">{badge}</button></div>')
+          f'<button class="phbtn" type="button" data-g="{i["key"]}" data-i="0">'
+          f'<img src="{pre}{thumb(first)}"{srcset(first, pre)} alt="{E(alt)}{", actual photo" if cover else ""}" loading="lazy" width="640" height="480">{badge}</button></div>')
     return (f'<article class="p" id="item-{i["key"]}">{ph}'
             f'<div class="bd"><h3>{E(i["name"])}</h3><div class="price"><span>{rs(i["price"])}</span> <small>{unit} (6-month lock-in)</small></div><ul>{bl}</ul>'
             f'<div class="ctl" data-k="{i["key"]}"><button class="btn" type="button" data-add="{i["key"]}">Add to plan</button></div></div></article>')
@@ -402,17 +430,17 @@ def page(city=None):
     ph1, ph2 = C["phones"]
     if city:
         c = city["name"]
-        title = f"Furniture & Appliances on Rent in {c} | From ₹{MIN_PRICE}/mo | Rentilla"
-        desc = (f"Rent beds, sofas, wardrobes, fridges, washing machines, ACs & TVs in {c}. Free delivery, installation & "
-                f"maintenance. Pay after installation. Packages from ₹{C['package_from']:,}/month. Call {ph1}.")
+        title = f"Furniture & Appliances on Rent in {c} | Rentilla"
+        desc = (f"Rent beds, sofas, fridges & washing machines in {c} from ₹{MIN_PRICE}/month. "
+                f"Free delivery & maintenance. Pay after installation.")
         url = f"{D}/rent/{city['slug']}/"
-        h1 = f'Furniture & appliances <em>on</em> rent in {E(c)}.'
+        h1 = f'Furniture &amp; appliances <em>on</em> rent in {E(c)}.'
         lede = (f"Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep in {c}. "
                 "One simple monthly payment. No ownership hassle.")
     else:
-        title = f"Rentilla | Furniture & Appliances on Rent in Delhi NCR | From ₹{MIN_PRICE}/mo"
-        desc = (f"Premium furniture & appliances on rent across Delhi NCR & 300 km around. Beds, sofas, fridges, washing machines, "
-                f"ACs & more. Free delivery & maintenance. Packages from ₹{C['package_from']:,}/month.")
+        title = "Furniture & Appliances on Rent in Delhi NCR | Rentilla"
+        desc = (f"Rent beds, sofas, fridges & washing machines in Delhi NCR and 300 km around from ₹{MIN_PRICE}/month. "
+                f"Free delivery & maintenance. Pay after installation.")
         url = f"{D}/"
         h1 = 'Premium furniture &amp; appliances <em>on</em> rent.'
         lede = ("Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep. "
@@ -441,7 +469,7 @@ def page(city=None):
     ldj = "\n".join(f'<script type="application/ld+json">{json.dumps(x,ensure_ascii=False)}</script>' for x in ld)
 
     city_opts = "".join(f'<option value="{pre}rent/{x["slug"]}/"{" selected" if city and x["slug"]==city["slug"] else ""}>{E(x["name"])}</option>' for x in CITY)
-    rail = "".join(f'<a href="#{c[0]}">{E(c[1].rstrip(" &"))}{" & " if "&" in c[1] else " "}{E(c[2])}</a>' for c in CATS)
+    rail = "".join(f'<a href="#{c[0]}">{E(c[1].rstrip(" &"))}{" &amp; " if "&" in c[1] else " "}{E(c[2])}</a>' for c in CATS)
     secs = ""
     for key, t1, t2, eb, its in CATS:
         items = [i for i in ITEMS if i["cat"] == key]
@@ -451,7 +479,8 @@ def page(city=None):
             extra = f'<a class="btn" href="tel:+91{ph1}" style="margin-top:12px;align-self:start">{ph1}</a>' if dark else ""
             promo = f'<div class="promo{" dark" if dark else ""}"><small>{s}</small><h3>{E(h)}</h3><p>{E(p)}</p>{extra}</div>'
         frm = min(i["price"] for i in items)
-        secs += (f'<section class="sec light" id="{key}"><div class="shead"><div><span class="eyebrow">{E(eb)}</span>'
+        many = " many" if len(items) + (1 if promo else 0) > 2 else ""   # more cards than fit on a phone screen
+        secs += (f'<section class="sec light{many}" id="{key}"><div class="shead"><div><span class="eyebrow">{E(eb)}</span>'
                  f'<h2>{E(t1)} <em>{E(t2)}</em></h2></div><span class="count">{len(items)} items · from {rs(frm)}</span></div>'
                  f'<div class="grid">{"".join(card(i, pre, city["name"] if city else "") for i in items)}{promo}</div></section>')
     faq_html = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q,a in faqs)
@@ -481,8 +510,8 @@ All repairs and maintenance are free throughout your rental.</p>
     gdata = {"all": gal_all}
     for i in ITEMS:
         gdata[i["key"]] = [[f"{pre}{u}", CAPTION.get(u, i["name"])] for u in i["images"]]
-    gal_tiles = "".join(f'<button type="button" data-g="all" data-i="{k}" aria-label="View photo: {E(PHOTOS[g])}"><img src="{pre}img/real/{"" if k == 0 else "t/"}{g}.jpg" alt="{E(PHOTOS[g])}{" in " + E(city["name"]) if city else ""}, actual photo" loading="lazy"><span>{E(PHOTOS[g])}</span></button>' for k, g in enumerate(GALLERY[:9]))
-    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo.png" alt="Rentilla logo" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+    gal_tiles = "".join(f'<button type="button" data-g="all" data-i="{k}" ><img src="{pre}img/real/{"t/" if k == 0 else "s/"}{g}.jpg" alt="{E(PHOTOS[g])}{" in " + E(city["name"]) if city else ""}, actual photo" loading="lazy"><span>{E(PHOTOS[g])}</span></button>' for k, g in enumerate(GALLERY[:9]))
+    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
 
     return f'''<!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -493,25 +522,23 @@ All repairs and maintenance are free throughout your rental.</p>
 <meta property="og:type" content="website"><meta property="og:site_name" content="{b}"><meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{D}/img/og.jpg"><meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{D}/img/og.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Krona+One&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin>
 {ldj}
-<script src="{pre}config.js"></script>
 <style>{css()}</style></head><body>
-<div class="top"><div class="c"><a href="tel:+91{ph1}">Call {ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
+<header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
 <span>Free delivery · Free maintenance · No hidden charges</span>
-<label>City <select id="city" aria-label="Choose your city"><option value="{pre}index.html">All cities</option>{city_opts}</select></label></div>
+<label>City <select id="city" aria-label="Choose your city"><option value="{pre}index.html">All cities</option>{city_opts}</select></label></header>
 <nav class="main" aria-label="Main"><div class="wrap">{logo}
 <div class="links"><a href="#catalogue">Furniture</a><a href="#laundry">Appliances</a><a href="#packages">Packages</a><a href="#plan">My plan</a><a href="#cities">Cities</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
 <a class="btn" href="{pre}order/">Book now</a></div></nav>
 <main>
 <section class="hero band"><div class="wrap"><div>{crumb}<span class="pill">● Furniture &amp; appliance catalogue {datetime.date.today().year}</span>
 <h1>{h1}</h1><p>{E(lede)}</p>
-<form class="pin" id="pinf"><input id="pin" inputmode="numeric" maxlength="6" placeholder="Your pincode" aria-label="Pincode" autocomplete="postal-code"><button class="btn amber" type="submit">Check delivery</button></form>
+<form class="pin" id="pinf"><input id="pin" type="text" inputmode="numeric" maxlength="6" placeholder="Your pincode" aria-label="Pincode" autocomplete="postal-code"><button class="btn amber" type="submit">Check delivery</button></form>
 <div id="pinmsg" role="status"></div>
 <div class="chips"><a href="#beds">Beds &amp; Mattresses</a><a href="#study">Study &amp; Chairs</a><a href="#dining">Dining Tables</a><a href="#sofas">Sofas</a><a href="#storage">Wardrobes &amp; Storage</a><a href="#laundry">Appliances</a></div></div>
-<div class="collage" aria-hidden="true"><figure class="a"><img src="{pre}img/real/double-bed-with-storage-velvet-1.jpg" alt=""></figure><figure class="b"><img src="{pre}img/real/t/lg-single-door-fridge-wine.jpg" alt=""></figure>
-<figure class="c"><img src="{pre}img/real/t/red-velvet-sofa-3-seater.jpg" alt=""></figure><figure class="d"><img src="{pre}img/real/t/ro-uv-water-purifier.jpg" alt=""></figure><img class="badge" src="{pre}img/logo.png" alt=""></div></div></section>
+<div class="collage" aria-hidden="true"><figure class="a"><img src="{pre}img/real/t/double-bed-with-storage-velvet-1.jpg" srcset="{pre}img/real/t/double-bed-with-storage-velvet-1.jpg 640w, {pre}img/real/double-bed-with-storage-velvet-1.jpg 1200w" sizes="(max-width:900px) 80vw, 420px" alt="" width="640" height="480"></figure><figure class="b"><img src="{pre}img/real/s/lg-single-door-fridge-wine.jpg" alt="" width="320" height="240"></figure>
+<figure class="c"><img src="{pre}img/real/s/red-velvet-sofa-3-seater.jpg" alt="" width="320" height="240"></figure><figure class="d"><img src="{pre}img/real/s/ro-uv-water-purifier.jpg" alt="" width="320" height="240"></figure><img class="badge" src="{pre}img/logo-96.png" alt="" width="92" height="92"></div></div></section>
 <nav class="rail" aria-label="Categories"><div class="wrap">{rail}</div></nav>
 <div class="band" id="catalogue" style="padding-top:0"><div class="wrap">{secs}</div></div>
 
@@ -534,12 +561,12 @@ All repairs and maintenance are free throughout your rental.</p>
 
 <section class="band" id="plan" style="background:#eef3ee"><div class="wrap light"><h2>Your <em>rental plan</em></h2><p class="mut">Add items from the catalogue. One monthly plan (6-month lock-in). Refundable deposit of two months’ rent.</p>
 <div class="plan"><div class="rows" id="rows"></div>
-<aside class="sum" aria-live="polite"><div>Monthly rent</div><div class="big" id="mo">₹0</div>
+<aside class="sum" aria-live="polite" aria-label="Your plan summary"><div>Monthly rent</div><div class="big" id="mo">₹0</div>
 <dl><dt>Refundable deposit (2 months)</dt><dd id="dep">₹0</dd><dt>Due after installation</dt><dd id="due">₹0</dd>
 <dt>Items</dt><dd id="cnt">0</dd></dl>
 <a class="btn amber" id="orderPlan" href="{pre}order/">Place order online</a>
 <a class="btn white" id="waPlan" href="https://wa.me/{C["whatsapp"]}" style="background:#ffffff1a;color:#fff">Book on WhatsApp</a>
-<a class="btn line" href="tel:+91{ph1}">Call {ph1}</a>
+<a class="btn line" href="tel:+91{ph1}">Call&nbsp;{ph1}</a>
 <p class="fine">No prepayment. Due after installation = first month’s rent + deposit. Final prices confirmed by our team.</p></aside></div></div></section>
 {seo}
 <section class="band light" id="cities"><div class="wrap"><h2>{cities_head}</h2><p class="mut">Every pincode within about 300 km of Delhi. Distances are approximate, from central Delhi.</p>
@@ -562,7 +589,8 @@ All repairs and maintenance are free throughout your rental.</p>
 <button class="lbn p" id="lbp" type="button" aria-label="Previous photo">‹</button><button class="lbn n" id="lbn" type="button" aria-label="Next photo">›</button>
 <div class="lbt" id="lbt"></div><div class="lbc" id="lbc" aria-live="polite"></div></div>
 <div class="bar" id="bar" hidden><span id="barT"></span><a class="btn amber" href="#plan">View plan</a></div>
-<a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a>
+<aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a></aside>
+<script src="{pre}config.js"></script>
 <script>{{
 const WA="{C["whatsapp"]}",HELLO={json.dumps(hello)},P={json.dumps(pdata,ensure_ascii=False)},G={json.dumps(gdata,ensure_ascii=False)};
 const q={{}};try{{Object.assign(q,JSON.parse(localStorage.getItem("rentilla-plan")||"{{}}"))}}catch(e){{}}
@@ -601,19 +629,19 @@ $("lb").addEventListener("click",e=>{{if(e.target.tagName==="FIGURE")lbClose()}}
 document.addEventListener("keydown",e=>{{if($("lb").hidden)return;if(e.key==="Escape")lbClose();else if(e.key==="ArrowRight")lbGo(1);else if(e.key==="ArrowLeft")lbGo(-1)}});
 document.addEventListener("click",e=>{{const g=e.target.closest("button[data-g]");if(g)lbOpen(g.dataset.g,+g.dataset.i||0,g)}});
 document.addEventListener("click",e=>{{const b=e.target.closest("button[data-d]");if(!b)return;const k=b.dataset.k;q[k]=Math.max(0,(q[k]||0)+ +b.dataset.d);if(!q[k])delete q[k];render()}});
-const OK=/^(11|12|13|14|16|20|24|25|26|30|32)/;
+const OK={orders.pin_regex(C["pin_prefixes"])};
 $("pinf").addEventListener("submit",e=>{{e.preventDefault();const v=$("pin").value.trim(),m=$("pinmsg");m.textContent="";
  if(!/^[1-9][0-9]{{5}}$/.test(v)){{m.textContent="Please enter a valid 6-digit pincode.";return}}
  const a=document.createElement("a");a.href=wa(HELLO+" My pincode is "+v+".");
  if(OK.test(v)){{m.append("Good news: "+v+" looks inside our delivery zone. ");a.textContent="Confirm on WhatsApp"}}else{{m.append(v+" may be outside our 300 km zone. ");a.textContent="Ask us on WhatsApp"}}m.append(a)}});
 render();
-{LIVE_JS.replace("__PRE__", json.dumps(pre)).replace("__WHERE__", json.dumps(city["name"] if city else "")).replace("__TITLES__", json.dumps(CAT_TITLES, ensure_ascii=False))}
+{LIVE_JS.replace("__SRCW__", json.dumps(SRCW)).replace("__SIZES__", SIZES).replace("__PRE__", json.dumps(pre)).replace("__WHERE__", json.dumps(city["name"] if city else "")).replace("__TITLES__", json.dumps(CAT_TITLES, ensure_ascii=False))}
 }}</script></body></html>'''
 
 def back(slug_, title, desc, h1, body, script=""):
     C = CONFIG; D = C["domain"]; pre = "../"; ph1, ph2 = C["phones"]
     url = f"{D}/{slug_}/"
-    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo.png" alt="Rentilla logo" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
+    logo = f'<a class="logo" href="{pre}index.html"><img src="{pre}img/logo-96.png" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
     hello = "Hi Rentilla, I have a question."
     crumbs = {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
         {"@type":"ListItem","position":1,"name":"Home","item":D+"/"},{"@type":"ListItem","position":2,"name":title.split(" | ")[0],"item":url}]}
@@ -622,8 +650,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <title>{E(title)}</title><meta name="description" content="{E(desc)}"><link rel="canonical" href="{url}">
 <meta name="robots" content="index,follow"><meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="{pre}img/favicon.png">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Rentilla"><meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{D}/img/og.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Krona+One&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">{json.dumps(crumbs)}</script>
 <style>{css()}
 .doc{{max-width:820px}}.doc h2{{font-size:26px;margin-top:1.6em}}.doc li{{margin:.35em 0}}.doc a{{color:var(--green);font-weight:600}}
@@ -633,7 +660,7 @@ def back(slug_, title, desc, h1, body, script=""):
 .form label{{display:grid;gap:6px;font-weight:600;font-size:15px}}.form input,.form select,.form textarea{{font:16px Inter,sans-serif;padding:12px 14px;border:1px solid #cdd6cf;border-radius:12px;background:#fff;color:var(--ink);min-height:48px}}
 .form textarea{{min-height:130px;resize:vertical}}.two{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}}#fmsg{{font-weight:600;color:var(--green)}}
 </style></head><body>
-<div class="top"><div class="c"><a href="tel:+91{ph1}">Call {ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div><span>Free delivery · Free maintenance · No hidden charges</span></div>
+<header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div><span>Free delivery · Free maintenance · No hidden charges</span></header>
 <nav class="main" aria-label="Main"><div class="wrap">{logo}
 <div class="links"><a href="{pre}index.html#catalogue">Catalogue</a><a href="{pre}index.html#packages">Packages</a><a href="{pre}about/">About</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a></div>
 <a class="btn" data-wa href="https://wa.me/{C["whatsapp"]}">Book now</a></div></nav>
@@ -642,7 +669,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
 <nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="mailto:{C["founder"]}">{C["founder"]}</a></span></div></div></footer>
-<a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a>
+<aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a></aside>
 <script>{{const WA="{C["whatsapp"]}";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent({json.dumps(hello)}));{script}}}</script></body></html>"""
 
 def back_pages():
@@ -671,8 +698,8 @@ def back_pages():
       f"Raise a complaint about a Rentilla delivery, product, repair or billing issue. Email {C['complaints']}.",
       'Raise a <em>complaint</em>',
       f"""<p>Something not right with a delivery, a product, a repair or your bill? Tell us below and it goes straight to {m(C["complaints"])}. Please include your registered phone number so we can find your order quickly.</p>
-<form class="form" id="cf"><div class="two"><label>Your name<input id="cn" required autocomplete="name"></label><label>Phone number<input id="cp" required inputmode="tel" autocomplete="tel"></label></div>
-<div class="two"><label>City / pincode<input id="cc" autocomplete="postal-code"></label><label>Type of issue<select id="ct"><option>Delivery or installation</option><option>Product not working / repair</option><option>Billing or deposit</option><option>Pickup or return</option><option>Staff behaviour</option><option>Other</option></select></label></div>
+<form class="form" id="cf"><div class="two"><label>Your name<input id="cn" type="text" required autocomplete="name"></label><label>Phone number<input id="cp" type="tel" required inputmode="tel" autocomplete="tel"></label></div>
+<div class="two"><label>City / pincode<input id="cc" type="text" autocomplete="postal-code"></label><label>Type of issue<select id="ct"><option>Delivery or installation</option><option>Product not working / repair</option><option>Billing or deposit</option><option>Pickup or return</option><option>Staff behaviour</option><option>Other</option></select></label></div>
 <label>Describe the problem<textarea id="cm" required></textarea></label><button class="btn" type="submit" style="justify-self:start">Send complaint</button><div id="fmsg" role="status"></div></form>
 <h2>If it isn’t resolved</h2><p>If your complaint is still open after our team’s reply, escalate it to the founder at {m(C["founder"])} with your complaint details.</p>
 <p class="mut">For urgent issues you can also call {ph1} or {ph2}.</p>""",
