@@ -1,0 +1,49 @@
+# Every night (3:00 am India time) the website pages are rebuilt from the products, prices and photos edited in
+# /admin/products/, so visitors and Google see the live catalogue straight away. Run it any time from
+# GitHub > Actions > "Rebuild catalogue from the database" > Run workflow.
+name: Rebuild catalogue from the database
+on:
+  schedule:
+    - cron: "30 21 * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: catalogue-rebuild
+  cancel-in-progress: false
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pillow
+      - name: Build the pages from the live catalogue
+        env:
+          RENTILLA_LIVE: "1"
+          RENTILLA_DOMAIN: rentilla.in
+        run: python build.py
+      - name: Save the pages if the catalogue changed
+        id: save
+        run: |
+          git config user.name "rentilla-nightly"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # the sitemap date changes every day: only publish when real page content changed
+          if git diff --quiet -- docs ':(exclude)docs/sitemap.xml'; then
+            git checkout -- docs/sitemap.xml
+            echo "Catalogue unchanged."; exit 0
+          fi
+          git add -A docs
+          git commit -m "Nightly: catalogue pages rebuilt from the database"
+          git push
+          echo "changed=1" >> "$GITHUB_OUTPUT"
+      - name: Publish the site
+        if: steps.save.outputs.changed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # pushes made by this workflow don't start a GitHub Pages build on their own
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
