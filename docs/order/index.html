@@ -102,7 +102,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin-top:22px}
 .cities a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .cities a:hover{border-color:var(--green)}
-.hero p.minline{font-size:14px;color:#d6e2d9;margin:10px 0 0}.sum p.minnote{font-size:14px;line-height:1.45;margin:14px 0 0;color:#eef2ec;background:#ffffff14;border-radius:12px;padding:10px 12px}
+.hero p.minline{font-size:14px;color:#d6e2d9;margin:10px 0 0}.hero p.tl{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:14px;font-weight:600;color:#cfe8d6}.sum p.minnote{font-size:14px;line-height:1.45;margin:14px 0 0;color:#eef2ec;background:#ffffff14;border-radius:12px;padding:10px 12px}
 details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font:600 19px "Playfair Display",serif;list-style:none;display:flex;justify-content:space-between;gap:12px}
 summary::after{content:"+";font:400 26px/1 Inter;color:var(--green)}details[open] summary::after{content:"–"}details p{margin:10px 0 0;color:var(--mut)}
 .seo{columns:2 320px;column-gap:40px}
@@ -154,6 +154,9 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 .demo{background:#fff4d6;color:#5c4100;font-size:13px;padding:8px 14px;text-align:center}
 .back{background:none;border:0;color:var(--green);font:600 15px Inter;cursor:pointer;padding:8px 0;min-height:44px}
 [hidden]{display:none!important}
+
+.locbox{display:grid;gap:8px}.locbox .btn{justify-self:start;min-height:44px}.pinmap{height:300px;border-radius:14px;overflow:hidden;position:relative;background:#e8ece8}
+.pinmap .leaflet-tile-pane{filter:saturate(.6)}.cross{position:absolute;left:50%;top:50%;z-index:500;pointer-events:none;transform:translate(-50%,-100%)}.cross svg{filter:drop-shadow(0 2px 2px #0006)}
 </style></head><body>
 <div class="demo" id="demo" hidden>Demo mode: not connected to the database yet. Orders are kept in this browser only.</div>
 <header class="oh" id="top"><a class="logo" href="../"><img src="../img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a><h1>Book your rental in <em>2 minutes</em></h1>
@@ -170,6 +173,11 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 <label>Full delivery address<textarea id="f_addr" autocomplete="street-address" placeholder="House / flat, building, street, area" required></textarea></label>
 <div class="two"><label>Pincode<input id="f_pin" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" required><span class="hint" id="pinNote"></span></label>
 <label>City<input id="f_city" type="text" autocomplete="address-level2"></label></div>
+<div class="locbox"><span style="font-weight:600;font-size:14px">Exact location <span class="hint">(optional: helps our van find you)</span></span>
+<button class="btn line" id="pinBtn" type="button">📍 Pin my location on a map</button>
+<div id="pinWrap" hidden><p class="hint" style="margin:0 0 6px">Drag the map until the pin is on your building, then tap “Use this spot”.</p><div class="pinmap" id="pinMap"></div>
+<div class="acts2" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="pinUse" type="button">Use this spot</button><button class="btn line" id="gpsBtn" type="button">Use my current location</button><button class="btn line" id="pinClear" type="button" hidden>Remove pin</button></div></div>
+<p class="hint" id="pinTxt" role="status" style="margin:0"></p></div>
 <label>Preferred delivery date <span class="hint">(optional)</span><input id="f_date" type="date"></label>
 <div class="two"><label>ID proof <span class="hint">(Aadhaar, PAN, licence; optional now)</span><input id="f_id" type="file" accept="image/*,.pdf"></label>
 <label>Address proof <span class="hint">(optional now)</span><input id="f_ap" type="file" accept="image/*,.pdf"></label></div>
@@ -180,7 +188,7 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 <div class="err" id="err" role="alert"></div><button class="btn amber" id="submit" type="submit" style="min-height:52px;font-size:17px">Place order</button>
 <p class="hint" style="margin:0">No online payment now. You pay only after delivery, inspection and installation.</p></form></section>
 <section id="s3" hidden><div class="card2 done"><h2 id="dH">Order <em style="color:var(--green)">placed!</em></h2><p class="mut" style="margin:auto">Your order number</p><div class="code" id="dCode"></div>
-<p id="dP" style="margin:12px auto">Our team will call you shortly to confirm delivery and KYC.</p><a class="btn" id="dWa" href="https://wa.me/918510006470">Send order to WhatsApp</a></div>
+<p id="dP" style="margin:12px auto">Our team will call you shortly to confirm delivery and KYC.</p><a class="btn" id="dWa" href="https://wa.me/918510006470">Send order to WhatsApp</a> <a class="btn line" id="dTrack" href="../track/" hidden>Track your order</a></div>
 <div class="card2"><div id="dSum"></div></div></section>
 <p class="hint" style="text-align:center;padding:20px 0 40px">Questions? Call <a href="tel:+918510006470">8510006470</a> / <a href="tel:+918510006430">8510006430</a> · <a href="mailto:sales@rentilla.in">sales@rentilla.in</a></p></main>
 <script src="../config.js"></script>
@@ -242,6 +250,24 @@ $("f_pin").addEventListener("input",e=>{const v=e.target.value.trim(),z=zone(v);
 $("addMore").addEventListener("click",()=>show("s1"));
 if(/^[1-9][0-9]{5}$/.test(qpin)){$("f_pin").value=qpin;$("f_pin").dispatchEvent(new Event("input"))}
 if(qcity&&!$("f_city").value)$("f_city").value=qcity[0];
+/* optional exact location: the customer drags the map under a fixed pin, or uses the phone's GPS */
+let pinLL=null,pmap=null,pmapP=null,PINC=null;
+const loadPinMap=()=>pmapP||(pmapP=new Promise((ok,no)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="../vendor/leaflet/leaflet.css";document.head.append(l);
+ const s=document.createElement("script");s.src="../vendor/leaflet/leaflet.js";s.onload=()=>fetch("../js/pincodes.json").then(r=>r.json()).then(p=>{PINC=p;ok()}).catch(()=>ok());
+ s.onerror=()=>{s.remove();pmapP=null;no(new Error("map"))};document.head.append(s)}));
+function setPin(ll,how){pinLL=ll;$("pinTxt").textContent=ll?"📍 Location pinned ("+how+"): "+ll[0].toFixed(5)+", "+ll[1].toFixed(5)+". Our driver will use this.":"";$("pinClear").hidden=!ll}
+$("pinBtn").addEventListener("click",async()=>{$("pinBtn").disabled=true;$("pinTxt").textContent="Loading the map…";
+ try{await loadPinMap()}catch(e){$("pinTxt").textContent="The map couldn’t load. You can skip this step.";$("pinBtn").disabled=false;return}
+ $("pinTxt").textContent="";$("pinWrap").hidden=false;$("pinBtn").hidden=true;
+ const pc=PINC&&PINC[$("f_pin").value.trim()],c=pc?[pc[0],pc[1]]:[28.6139,77.209];
+ pmap=L.map("pinMap",{scrollWheelZoom:false}).setView(c,pc?15:11);
+ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(pmap);
+ const x=document.createElement("div");x.className="cross";x.innerHTML='<svg width="34" height="46" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 38.5S27.5 24.6 27.5 14.2A12.5 12.5 0 0 0 2.5 14.2C2.5 24.6 15 38.5 15 38.5Z" fill="#e9a324" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="4.5" fill="#fff"/></svg>';$("pinMap").append(x)});
+$("pinUse").addEventListener("click",()=>{if(pmap){const c=pmap.getCenter();setPin([c.lat,c.lng],"on the map")}});
+$("gpsBtn").addEventListener("click",()=>{if(!navigator.geolocation){$("pinTxt").textContent="Your browser can’t share location: drag the map instead.";return}
+ $("pinTxt").textContent="Finding you…";navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];if(pmap)pmap.setView(ll,17);setPin(ll,"from your phone")},
+  ()=>{$("pinTxt").textContent="Couldn’t get your location: drag the map to your building instead."},{enableHighAccuracy:true,timeout:15000})});
+$("pinClear").addEventListener("click",()=>setPin(null));
 function code(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="RNT-";const r=crypto.getRandomValues(new Uint8Array(6));for(const x of r)s+=a[x%a.length];return s}
 async function up(file,path){if(!file)return null;if(file.size>8*1024*1024)throw new Error("Each document must be under 8 MB.");
  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5);const p=path+"."+ext;
@@ -263,16 +289,23 @@ $("form").addEventListener("submit",async e=>{e.preventDefault();const err=$("er
  const row={code:c,name:v("f_name"),phone,email:v("f_email")||null,address:v("f_addr"),pincode:v("f_pin"),city:v("f_city")||null,
   delivery_date:v("f_date")||null,items:Object.keys(q).map(k=>({key:k,name:P[k].n,price:P[k].p,qty:q[k]})),
   monthly_rent:t.mo,deposit:t.dep,due_on_delivery:t.due,notes,consent:true,page:location.pathname,...src};
+ if(crypto.randomUUID)row.track_id=crypto.randomUUID();
+ if(pinLL){row.lat=+pinLL[0].toFixed(6);row.lng=+pinLL[1].toFixed(6);row.loc_source="customer"}
  try{
   if(live){sb=await getSb();row.kyc_id_path=await up($("f_id").files[0],c+"/id");row.kyc_address_path=await up($("f_ap").files[0],c+"/address");
-   const {error}=await sb.from("orders").insert(row);if(error)throw error}
+   let {error}=await sb.from("orders").insert(row);
+   /* before the one-time database upgrade the new columns don't exist yet: place the order without them */
+   if(error&&/track_id|lat|lng|loc_source|schema cache/i.test(error.message||"")){delete row.track_id;delete row.lat;delete row.lng;delete row.loc_source;({error}=await sb.from("orders").insert(row))}
+   if(error)throw error}
   else{row.created_at=new Date().toISOString();row.status="New";row.kyc_id_path=$("f_id").files[0]?.name||null;row.kyc_address_path=$("f_ap").files[0]?.name||null;
    try{const a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]");a.unshift(row);localStorage.setItem("rentilla-demo-orders",JSON.stringify(a))}catch(x){}}
   $("dCode").textContent=c;$("dSum").innerHTML=summaryHTML();
   $("dH").innerHTML=special?'Request <em style="color:var(--green)">sent!</em>':'Order <em style="color:var(--green)">placed!</em>';
   $("dP").textContent=special?"Our team will call you shortly to confirm whether we can deliver this order.":"Our team will call you shortly to confirm delivery and KYC.";
   const msg="Hi Rentilla, I just "+(special?"sent special order request ":"placed order ")+c+" for "+t.n+" item(s), "+fmt(t.mo)+"/month. Name: "+row.name+", pincode "+row.pincode+".";
-  $("dWa").href="https://wa.me/"+CFG.wa+"?text="+encodeURIComponent(msg);show("s3");
+  $("dWa").href="https://wa.me/"+CFG.wa+"?text="+encodeURIComponent(msg);
+  const tid=live?row.track_id:"demo";if(tid){$("dTrack").href="../track/?t="+encodeURIComponent(tid);$("dTrack").hidden=false;try{localStorage.setItem("rentilla-track",tid)}catch(x){}}
+  show("s3");
  }catch(x){err.textContent="Sorry, we couldn't place the order ("+(x.message||"network error")+"). Please try again or WhatsApp us.";}
  finally{btn.disabled=false;minUI()}});
 renderList();

@@ -197,12 +197,59 @@ def wp(u):
 def thumb(u):
     """Small version of a photo path: img/real/x.jpg -> img/real/t/x.jpg (uploaded photos use <name>-t.jpg)."""
     if u.startswith("img/real/") and not u.startswith("img/real/t/"): return u.replace("img/real/", "img/real/t/", 1)
+    if re.search(r"/storage/v1/object/public/products/.+\.jpg$", u) and not u.endswith("-t.jpg"): return u[:-4] + "-t.jpg"
     return u
+def isrc(u, pre):
+    """Address of a photo on a page: photos uploaded from the admin are full https links, our own are WebP files."""
+    return u if u.startswith("https://") else f"{pre}{wp(u)}"
 CAPTION = {f"img/real/{k}.jpg": v for k, v in PHOTOS.items()}
 for _i in ITEMS:
     _i["real"] = REAL.get(_i["key"], [])
     _i["images"] = [f"img/real/{r}.jpg" for r in _i["real"]] or [f"img/p{_i['img']}.jpg"]
     _i["thumb"] = thumb(_i["images"][0])
+STATIC_ITEMS, STATIC_CATS = [dict(i) for i in ITEMS], list(CATS)   # the original catalogue: seeds a new database
+
+# ---------- Live catalogue: rebuild the pages from the products edited in /admin/products/ ----------
+# RENTILLA_LIVE=1 (the nightly GitHub Action) reads them from Supabase; RENTILLA_PRODUCTS_JSON=<file> reads a saved copy.
+def live_rows():
+    f = os.environ.get("RENTILLA_PRODUCTS_JSON")
+    if f: return json.load(open(f))
+    if os.environ.get("RENTILLA_LIVE") != "1": return None
+    import urllib.request
+    cfg = open(os.path.join(OUT, "config.js")).read()
+    url = re.search(r'supabaseUrl:\s*"([^"]+)"', cfg).group(1); key = re.search(r'supabaseAnonKey:\s*"([^"]+)"', cfg).group(1)
+    req = urllib.request.Request(url.rstrip("/") + "/rest/v1/products?select=key,name,category,tag,price,features,images,sort&active=eq.true&order=sort.asc",
+                                 headers={"apikey": key, "User-Agent": "rentilla-nightly-build"})
+    return json.load(urllib.request.urlopen(req, timeout=60))
+
+def _ok_url(u): return isinstance(u, str) and bool(re.match(r'^https://[^\s"\'<>]+$', u) or re.match(r"^img/[\w/.-]+$", u))
+def _live_item(r, cat):
+    imgs = [u for u in (r.get("images") or []) if _ok_url(u)] or ["img/logo.png"]
+    real = [m.group(1) for u in imgs for m in [re.match(r"^img/real/([\w.-]+)\.jpg$", u)] if m]
+    pimg = next((int(m.group(1)) for u in imgs for m in [re.match(r"^img/p(\d+)\.jpg$", u)] if m), 0)
+    return dict(key=r["key"], img=pimg, tag=r.get("tag") or "", name=r["name"], price=int(r["price"]), bullets=[str(x) for x in (r.get("features") or [])][:8],
+                unit="mo", cat=cat, real=real, images=imgs, thumb=thumb(imgs[0]))
+
+def apply_live(rows):
+    """Swap the built-in catalogue for the live one: same categories in the same order, new admin categories at the end."""
+    global MIN_PRICE, CAT_TITLES
+    rows = [r for r in (rows or []) if isinstance(r, dict) and r.get("key") and r.get("name") and isinstance(r.get("price"), (int, float))]
+    if not rows: return 0
+    groups = {}
+    for r in rows: groups.setdefault(r.get("category") or "More", []).append(r)
+    cats, items = [], []
+    for c in STATIC_CATS:
+        rs_ = groups.pop(c[0], [])
+        if rs_: cats.append(c); items += [_live_item(r, c[0]) for r in rs_]
+    for name, rs_ in groups.items():
+        slug_ = "c-" + (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "more")
+        w = name.rsplit(" ", 1)
+        cats.append((slug_, w[0] if len(w) > 1 else name, w[1] if len(w) > 1 else "", "New", []))
+        items += [_live_item(r, slug_) for r in rs_]
+    CATS[:] = cats; ITEMS[:] = items
+    MIN_PRICE = min(i["price"] for i in ITEMS)
+    CAT_TITLES = {c[0]: ((c[1].rstrip(" &") + " & " + c[2]) if "&" in c[1] else (c[1] + " " + c[2]).strip()) for c in CATS}
+    return len(ITEMS)
 
 CITIES = [
     ("Delhi","Delhi",28.6139,77.2090),("Noida","Uttar Pradesh",28.5355,77.3910),
@@ -391,7 +438,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin-top:22px}
 .cities a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .cities a:hover{border-color:var(--green)}
-.hero p.minline{font-size:14px;color:#d6e2d9;margin:10px 0 0}.sum p.minnote{font-size:14px;line-height:1.45;margin:14px 0 0;color:#eef2ec;background:#ffffff14;border-radius:12px;padding:10px 12px}
+.hero p.minline{font-size:14px;color:#d6e2d9;margin:10px 0 0}.hero p.tl{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:14px;font-weight:600;color:#cfe8d6}.sum p.minnote{font-size:14px;line-height:1.45;margin:14px 0 0;color:#eef2ec;background:#ffffff14;border-radius:12px;padding:10px 12px}
 details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font:600 19px "Playfair Display",serif;list-style:none;display:flex;justify-content:space-between;gap:12px}
 summary::after{content:"+";font:400 26px/1 Inter;color:var(--green)}details[open] summary::after{content:"–"}details p{margin:10px 0 0;color:var(--mut)}
 .seo{columns:2 320px;column-gap:40px}
@@ -448,7 +495,7 @@ LIVE_JS = r"""
    it.features.slice(0,8).map(f=>"<li>"+esc(f)+"</li>").join("")+'</ul><div class="ctl" data-k="'+esc(it.key)+'"></div></div></article>'};
  const groups={};rows.forEach(r=>{(groups[r.category]=groups[r.category]||[]).push(r)});
  const wrap=document.querySelector("#catalogue .wrap"),rail=document.querySelector(".rail .wrap");if(!wrap)return;
- document.querySelectorAll("#catalogue section.sec").forEach(sec=>{const list=groups[sec.id]||[];delete groups[sec.id];
+ document.querySelectorAll("#catalogue section.sec").forEach(sec=>{const gk=groups[sec.id]?sec.id:Object.keys(groups).find(n=>"c-"+slug(n)===sec.id),list=gk?groups[gk]:[];if(gk)delete groups[gk];
   const grid=sec.querySelector(".grid"),promo=grid.querySelector(".promo");grid.innerHTML=list.map(card).join("");if(promo)grid.appendChild(promo);
   sec.hidden=!list.length;sec.classList.toggle("many",list.length+(promo?1:0)>2);const rl=rail&&rail.querySelector('a[href="#'+sec.id+'"]');if(rl)rl.hidden=!list.length;
   const c=sec.querySelector(".count");if(c&&list.length)c.textContent=list.length+" items · from "+fmt(Math.min(...list.map(x=>x.price)))});
@@ -471,7 +518,7 @@ def card(i, pre, where=""):
              else (f'<span class="rp">{n} photos</span>' if n > 1 else ""))
     ph = (f'<div class="ph{" real" if cover else ""}"><span class="tag">{E(i["tag"])}</span>'
           f'<button class="phbtn" type="button" data-g="{i["key"]}" data-i="0">'
-          f'<img src="{pre}{wp(thumb(first))}"{srcset(first, pre)} alt="{E(alt)}{", actual photo" if cover else ""}" loading="lazy" width="640" height="480">{badge}</button></div>')
+          f'<img src="{isrc(thumb(first), pre)}"{srcset(first, pre)} alt="{E(alt)}{", actual photo" if cover else ""}" loading="lazy" width="640" height="480">{badge}</button></div>')
     return (f'<article class="p" id="item-{i["key"]}">{ph}'
             f'<div class="bd"><h3>{E(i["name"])}</h3><div class="price"><span>{rs(i["price"])}</span> <small>{unit} (6-month lock-in)</small></div><ul>{bl}</ul>'
             f'<div class="ctl" data-k="{i["key"]}"><button class="btn" type="button" data-add="{i["key"]}">Add to plan</button></div></div></article>')
@@ -502,7 +549,7 @@ def page(city=None):
     faqs = faq_for(city)
 
     offers = [{"@type":"Offer","priceCurrency":"INR","price":i["price"],
-               "itemOffered":{"@type":"Product","name":i["name"],"image":(f"{D}/img/real/{i['real'][0]}.jpg" if i["real"] else f"{D}/img/p{i['img']}.jpg")},
+               "itemOffered":{"@type":"Product","name":i["name"],"image":(i["images"][0] if i["images"][0].startswith("https://") else f"{D}/{i['images'][0]}")},
                "priceSpecification":{"@type":"UnitPriceSpecification","price":i["price"],"priceCurrency":"INR",
                                      "unitText":"month"}} for i in ITEMS]
     org = {"@context":"https://schema.org","@type":"LocalBusiness","@id":D+"/#business","name":b,"url":D,
@@ -586,11 +633,11 @@ All repairs and maintenance are free throughout your rental.</p>
         cities_head = 'Cities we <em>deliver to</em>'; seo = ""; crumb = ""
     fcities = "".join(f'<a href="{pre}rent/{x["slug"]}/">Rent in {E(x["name"])}</a>' for x in CITY)
     hello = f"Hi Rentilla, I want to rent furniture/appliances{' in '+city['name'] if city else ''}."
-    pdata = {i["key"]:{"n":i["name"],"p":i["price"],"u":i["unit"],"i":f'{pre}{wp(i["thumb"])}'} for i in ITEMS}
+    pdata = {i["key"]:{"n":i["name"],"p":i["price"],"u":i["unit"],"i":isrc(i["thumb"], pre)} for i in ITEMS}
     gal_all = [[f"{pre}img/real/{g}.webp", PHOTOS[g]] for g in GALLERY]
     gdata = {"all": gal_all}
     for i in ITEMS:
-        gdata[i["key"]] = [[f"{pre}{wp(u)}", CAPTION.get(u, i["name"])] for u in i["images"]]
+        gdata[i["key"]] = [[isrc(u, pre), CAPTION.get(u, i["name"])] for u in i["images"]]
     gal_tiles = "".join(f'<button type="button" data-g="all" data-i="{k}" ><img src="{pre}img/real/{"t/" if k == 0 else "s/"}{g}.webp" alt="{E(PHOTOS[g])}{" in " + E(city["name"]) if city else ""}, actual photo" loading="lazy"><span>{E(PHOTOS[g])}</span></button>' for k, g in enumerate(GALLERY[:9]))
     logo = f'<a class="logo" href="{home}"><img src="{pre}img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
     mo_min = rs(C["min_order"])
@@ -619,6 +666,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <main>
 <section class="hero band"><div class="wrap"><div>{crumb}
 <h1>{h1}</h1><p>{E(lede)}</p>
+<p class="tl"><span>✓ Pay only after installation</span><span>✓ 3 years in business</span><span>✓ GST-registered firm</span></p>
 <form class="pin" id="pinf"><input id="pin" type="text" inputmode="numeric" maxlength="6" placeholder="Your pincode" aria-label="Pincode" autocomplete="postal-code"><button class="btn amber" type="submit">Check delivery</button></form>
 <div id="pinmsg" role="status"></div><p class="minline">{minline}</p>
 <div class="chips"><a href="#beds">Beds &amp; Mattresses</a><a href="#study">Study &amp; Chairs</a><a href="#dining">Dining Tables</a><a href="#sofas">Sofas</a><a href="#storage">Wardrobes &amp; Storage</a><a href="#laundry">Appliances</a></div></div>
@@ -667,7 +715,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <a class="btn amber" data-wa href="https://wa.me/{C["whatsapp"]}">Book now on WhatsApp</a></div></section>
 </main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
-<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
+<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
 <nav class="fcity" aria-label="Cities we deliver to">{fcities}</nav>
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="tel:+91{ph1}">{ph1}</a> · <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="{C["instagram"]}">{C["insta_handle"]}</a></span></div></div></footer>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Actual photos"><button class="lbx" id="lbx" type="button" aria-label="Close photos">×</button>
@@ -766,7 +814,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <main><section class="hero band" style="padding-block:clamp(36px,5vw,64px)"><div class="wrap"><div><div class="crumb"><a href="{home}">Home</a> / {E(title.split(" | ")[0])}</div><h1 style="font-size:clamp(34px,5vw,54px)">{h1}</h1></div></div></section>
 <section class="band light"><div class="wrap doc">{body}</div></section></main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
-<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
+<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="mailto:{C["founder"]}">{C["founder"]}</a></span></div></div></footer>
 <aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a></aside>
 <script>{{const WA="{C["whatsapp"]}";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent({json.dumps(hello)}));{script}}}</script>
@@ -856,6 +904,8 @@ def make_webp(root):
 def main():
     os.makedirs(OUT, exist_ok=True)
     if os.path.isdir(f"{OUT}/img"): print("WebP photos made:", make_webp(f"{OUT}/img"))
+    n_live = apply_live(live_rows())
+    if n_live: print("Live catalogue:", n_live, "products in", len(CATS), "categories")
     open(f"{OUT}/index.html","w").write(page())
     for c in CITY:
         d = f"{OUT}/rent/{c['slug']}"; os.makedirs(d, exist_ok=True)
@@ -864,10 +914,19 @@ def main():
     open(f"{OUT}/order/index.html","w").write(orders.order_page(CONFIG, ITEMS, CATS, css(), cities=[(c["slug"], c["name"], zone_of(c)) for c in CITY]))
     open(f"{OUT}/admin/index.html","w").write(orders.admin_page(CONFIG, css()))
     os.makedirs(f"{OUT}/admin/products", exist_ok=True)
-    open(f"{OUT}/admin/products/index.html","w").write(admin_products.page(CONFIG, ITEMS, CATS, css()))
+    open(f"{OUT}/admin/products/index.html","w").write(admin_products.page(CONFIG, STATIC_ITEMS, STATIC_CATS, css()))
+    for k, f in (("track", orders.track_page), ("driver", orders.driver_page)):   # customer tracking + driver location pages
+        os.makedirs(f"{OUT}/{k}", exist_ok=True); open(f"{OUT}/{k}/index.html","w").write(f(CONFIG, css()))
+    shutil.copytree("vendor/leaflet", f"{OUT}/vendor/leaflet", dirs_exist_ok=True)   # self-hosted map library
+    os.makedirs(f"{OUT}/js", exist_ok=True)
+    shutil.copy("vendor/pincodes.json", f"{OUT}/js/pincodes.json")                  # pincode -> map position, delivery area
+    shutil.copy("src/map.js", f"{OUT}/admin/map.js")                                # orders map for the dashboard
     os.makedirs(SQL_DIR, exist_ok=True)
-    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(ITEMS) + orders.VISITORS_SQL)
-    open(f"{SQL_DIR}/visitors.sql","w").write("-- Live visitor counter for the Rentilla dashboard. Run once in Supabase > SQL Editor.\n" + orders.VISITORS_SQL)
+    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(STATIC_ITEMS) + orders.VISITORS_SQL + orders.OPS_SQL)
+    # for a database that already has orders and products: everything added since (safe to run more than once)
+    open(f"{SQL_DIR}/upgrade.sql","w").write("-- Rentilla upgrade: live visitor counter, founder discounts, rent payments, complaints and live van tracking.\n"
+        "-- Run once in Supabase > SQL Editor (paste everything, then Run). Running it again does no harm.\n" + orders.VISITORS_SQL + orders.OPS_SQL)
+    if os.path.exists(f"{SQL_DIR}/visitors.sql"): os.remove(f"{SQL_DIR}/visitors.sql")  # now part of upgrade.sql
     os.makedirs(f"{OUT}/js", exist_ok=True)
     shutil.copy("vendor/supabase-2.119.2.js", f"{OUT}/js/supabase.js")  # self-hosted, pinned Supabase client
     if os.environ.get("RENTILLA_DOMAIN"):                    # add only after GoDaddy DNS points to GitHub
@@ -884,7 +943,7 @@ def main():
     urls = [(D+"/","1.0")] + [(f"{D}/{k}/","0.5") for k in bp] + [(D+"/order/","0.9")] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8") for c in CITY]
     open(f"{OUT}/sitemap.xml","w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p in urls) + "</urlset>\n")
-    open(f"{OUT}/robots.txt","w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: {D}/sitemap.xml\n")
+    open(f"{OUT}/robots.txt","w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /driver/\nDisallow: /track/\nSitemap: {D}/sitemap.xml\n")
     print(len(ITEMS), "items;", len(CITY), "city pages")
 
 if __name__ == "__main__": main()
