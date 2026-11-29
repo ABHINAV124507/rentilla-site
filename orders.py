@@ -25,7 +25,7 @@ def secure(doc):
            "font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'")
     return doc.replace("__CSP__", f'<meta http-equiv="Content-Security-Policy" content="{csp}">', 1)
 SB_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
-STATUSES = ["New", "KYC pending", "KYC verified", "Order in process", "Out for delivery", "Delivered", "Cancelled"]
+STATUSES = ["New", "KYC pending", "KYC verified", "Order in process", "Out for delivery", "Delivered", "Returned", "Cancelled"]
 
 def head(title, desc, pre, css, extra_css, noindex=False, canonical=""):
     return f"""<!DOCTYPE html>
@@ -315,6 +315,13 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 .arow:hover{background:#f4f8f5}.abar{display:flex;height:14px;border-radius:7px;overflow:hidden;min-width:8px}.abar i{display:block;height:100%}.arow b{text-align:right}
 .rcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}.rcard.live2{border-left:5px solid #1a73e8}.rcard h3{margin:0;font:700 18px Inter}.rcard ul{margin:8px 0;padding-left:18px;font-size:14px}
 .old summary{cursor:pointer;font-weight:600;margin:10px 0;min-height:40px;display:flex;align-items:center}.empty{background:#fff;border-radius:14px;padding:16px}
+.vsw{overflow-x:auto}@media(max-width:480px){.vsw button{padding:0 12px;font-size:14px}}.oc.s-Returned{border-left-color:#9aa39c}
+.chk{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}.chk li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px}
+.chk li>span{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px}.chk li.y>span{background:#1e8e3e;color:#fff}.chk li.n>span{background:#fff4d6;color:#7a5600;border:1px solid #e9a32499}
+.rcard h4{margin:16px 0 6px;font:700 15px Inter}.rcard h4 .meta{font-weight:400;margin-left:6px}.rcard .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.rcard label{display:grid;gap:4px;font-size:13px;font-weight:600}.rcard input:not([type=checkbox]){font:16px Inter;padding:9px 11px;border:1px solid #cdd6cf;border-radius:10px;min-height:44px;background:#fff;color:var(--ink);width:100%}
+.rcard .hist .btn{min-height:36px;font-size:13px;padding:0 12px}.rs{font:600 12px Inter;border-radius:999px;padding:3px 10px;white-space:nowrap}.rs.ok{background:#e6f2ea;color:#14532d}.rs.wait{background:#eef2ee;color:#33423a}
+.rs.warn{background:#fff4d6;color:#5c4100}.rs.bad{background:#fde8e6;color:#8a1c12}
 """
 
 ADMIN_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "src", "admin.js"), encoding="utf-8").read()
@@ -339,14 +346,15 @@ def admin_page(CONFIG, css):
 <p class="meta" id="lvNote" role="status" hidden></p></section>
 <div class="upg" id="upg" hidden><b>One more step switches on discounts, rent payments, complaints, the orders map and live van tracking:</b> open Supabase → SQL Editor, paste everything from <b>supabase/upgrade.sql</b> and press Run. It takes a minute and is safe to run again.</div>
 <div class="stats" id="stats"></div>
-<div class="vsw" role="tablist" aria-label="Views"><button type="button" role="tab" data-view="list" aria-selected="true">Orders</button><button type="button" role="tab" data-view="map" aria-selected="false">Map</button><button type="button" role="tab" data-view="runs" aria-selected="false">Vans <span id="runN"></span></button></div>
+<div class="vsw" role="tablist" aria-label="Views"><button type="button" role="tab" data-view="list" aria-selected="true">Orders</button><button type="button" role="tab" data-view="map" aria-selected="false">Map</button><button type="button" role="tab" data-view="runs" aria-selected="false">Vans <span id="runN"></span></button><button type="button" role="tab" data-view="rem" aria-selected="false">Reminders</button></div>
 <section id="v-list"><div class="tool"><input id="q" type="search" placeholder="Search name, phone, order no., pincode" aria-label="Search orders"></div>
 <div class="chips2" id="chips" role="group" aria-label="Filter by status"></div><h2 class="vh">Order list</h2><div class="ol" id="list"></div></section>
 <section id="v-map" hidden aria-label="Map of active orders"><div class="mlg" id="legend" role="group" aria-label="Show or hide by status"></div>
 <div class="mtools"><label><input type="checkbox" id="grp" checked> Group nearby pins into area rings</label><span class="meta" id="mapNote"></span></div>
 <div class="pickbar" id="pickbar" hidden><span id="pickTxt"></span><button type="button" class="btn" data-pickx>Cancel</button></div>
 <div id="map" class="omap"></div><h2 style="font-size:22px;margin:18px 0 4px">Where your orders are</h2><p class="meta" style="margin:0">Active orders by area, coloured by status. Tap an area to zoom to it.</p><div class="areas" id="areas"></div></section>
-<section id="v-runs" hidden aria-label="Delivery vans"><div id="runs"></div></section></div></main>
+<section id="v-runs" hidden aria-label="Delivery vans"><div id="runs"></div></section>
+<section id="v-rem" hidden aria-label="Payment reminders"><div id="rem"></div></section></div></main>
 <div class="selbar" id="selbar" hidden><div class="top"><b id="selN"></b><button type="button" class="btn amber" id="runStart">Start delivery run</button><button type="button" class="btn line" id="selClear" style="color:#fff">Clear</button></div>
 <div id="runForm" hidden><div class="row"><input id="rVan" placeholder="Van (e.g. Van 1, DL 1L AB 1234)" aria-label="Van" value="Van 1"><input id="rDrv" placeholder="Driver name" aria-label="Driver name"><input id="rPh" inputmode="tel" placeholder="Driver mobile (for WhatsApp)" aria-label="Driver mobile"></div>
 <button type="button" class="btn amber" id="rGo" style="margin-top:8px;width:100%">Send out and make the driver link</button></div></div>
@@ -724,7 +732,7 @@ grant execute on function public.van_end(uuid) to anon, authenticated;
 
 -- the customer's tracking page: their own order only, and the van only while it is bringing their order
 create or replace function public.track_order(p_track uuid) returns json language plpgsql stable security definer set search_path = public as $$
-declare o public.orders; r public.delivery_runs; van json; rent integer;
+declare o public.orders; r public.delivery_runs; van json; rent integer; dep integer; paying boolean;
 begin
   select * into o from public.orders where track_id = p_track;
   if not found then return null; end if;
@@ -734,8 +742,12 @@ begin
       van := json_build_object('lat', r.lat, 'lng', r.lng, 'at', r.seen_at, 'speed', r.speed, 'heading', r.heading, 'van', r.van);
     end if;
   end if;
-  select coalesce(d.final_rent, o.monthly_rent) into rent from (select 1) x left join public.order_discounts d on d.order_id = o.id;
+  select coalesce(d.final_rent, o.monthly_rent), coalesce(d.final_deposit, o.deposit) into rent, dep from (select 1) x left join public.order_discounts d on d.order_id = o.id;
+  paying := o.status = 'Delivered';
   return json_build_object('code', o.code, 'status', o.status, 'placed', o.created_at, 'first_name', split_part(o.name, ' ', 1),
+    'due_amount', case when paying then case when o.paid_until is null then rent + dep else rent end end,
+    'upi', case when paying then (select value from public.site_settings where key = 'upi_id') end,
+    'payee', case when paying then (select value from public.site_settings where key = 'upi_name') end,
     'pincode', o.pincode, 'city', o.city, 'delivery_date', o.delivery_date, 'rent', rent, 'rent_start', o.rent_start, 'paid_until', o.paid_until,
     'dest', case when o.lat is not null then json_build_array(o.lat, o.lng) end, 'van', van, 'van_assigned', o.run_id is not null,
     'items', (select json_agg(json_build_object('n', i ->> 'name', 'q', (i ->> 'qty')::int)) from jsonb_array_elements(o.items) i));
@@ -775,6 +787,8 @@ TRACK_CSS = """
 .stop h3{margin:0;font:700 18px Inter}.stop h3 small{font:500 12px Inter;color:var(--mut)}.stop p{margin:4px 0;font-size:14.5px}.stop .due{font-weight:700;color:#5c4100}.stop .ok{color:var(--green);font-weight:700}
 .stop .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.stop .btn{min-height:44px;font-size:15px}
 .bad{background:#fff4d6;border:1px solid #e9a32466;border-radius:14px;padding:16px;font-size:16px;margin:16px 0}
+.pay .qr{width:210px;max-width:70%;margin:14px auto 4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px}.pay .qr svg{display:block;width:100%;height:auto}
+.pay .hint{text-align:center}.pay #paidWa{display:flex;width:100%;white-space:normal;text-align:center;justify-content:center;height:auto;min-height:48px;padding:10px 14px;line-height:1.3}.pay .upiid{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}.pay .upiid .btn{min-height:36px;font-size:13px;padding:0 12px}
 .locbox{display:grid;gap:8px}.locbox .btn{justify-self:start;min-height:44px}.pinmap{height:300px;border-radius:14px;overflow:hidden;position:relative;background:#e8ece8}
 .pinmap .leaflet-tile-pane{filter:saturate(.6)}.cross{position:absolute;left:50%;top:50%;z-index:500;pointer-events:none;transform:translate(-50%,-100%)}
 .tvan svg,.thome svg,.cross svg{filter:drop-shadow(0 2px 2px #0006)}
@@ -785,7 +799,7 @@ def _logo(pre):
 
 def track_page(CONFIG, css):
     C = CONFIG; pre = "../"; ph1 = C["phones"][0]
-    cfg = {"url": C.get("supabase_url", ""), "key": C.get("supabase_anon_key", "")}
+    cfg = {"url": C.get("supabase_url", ""), "key": C.get("supabase_anon_key", ""), "wa": C["whatsapp"]}
     js = _src("track.js").replace("__CFG__", json.dumps(cfg))
     wa = f"https://wa.me/{C['whatsapp']}?text=" + "Hi%20Rentilla%2C%20I%27d%20like%20an%20update%20on%20my%20order."
     return head("Track your order | Rentilla", "See where your Rentilla order is, and the delivery van live on a map.", pre, css, ORDER_CSS + TRACK_CSS, noindex=True) + f"""
@@ -796,6 +810,8 @@ def track_page(CONFIG, css):
 <div class="err" id="ferr" role="alert"></div><button class="btn amber" type="submit">Show my order</button></form></section>
 <section id="tr" hidden><div class="card2 trc"><p class="mut" id="hi" style="margin:0"></p><div class="code" id="tc"></div><ol class="steps3" id="steps" aria-label="Order progress"></ol><p id="msg" role="status"></p></div>
 <div class="card2" id="mapc" hidden><div class="mhead"><b id="vanTxt"></b><span class="mut" id="seenTxt"></span></div><div id="tmap" class="tmap" role="region" aria-label="Map of the delivery van and your address"></div></div>
+<div class="card2 pay" id="pay" hidden><h2>Pay your <em style="color:var(--green)">rent</em></h2><p id="payTxt" style="font-size:17px;font-weight:600;margin:6px 0 12px"></p><div id="payUpi"></div>
+<a class="btn line" id="paidWa" href="#" target="_blank" rel="noopener">Paid? Send us the screenshot on WhatsApp</a></div>
 <div class="card2" id="info"></div></section>
 <div class="card2 help"><b>Questions about your order?</b><a class="btn" href="{wa}">WhatsApp us</a><a class="btn line" href="tel:+91{ph1}">Call {ph1}</a></div></main>
 <script src="{pre}config.js"></script><script>{js}</script><script>{TRACK_JS}</script></body></html>"""
@@ -813,3 +829,9 @@ def driver_page(CONFIG, css):
 <p class="hint" style="margin:0">Keep this page open while you drive: the screen stays on by itself. Put the phone on charge. If you switch to another app, sharing pauses until you come back.</p></div>
 <h2 style="font-size:24px">Stops</h2><div id="stops"></div><button class="btn line" id="endBtn" type="button" style="width:100%;min-height:52px;margin:10px 0 40px">End delivery run</button></section></main>
 <script src="{pre}config.js"></script><script>{js}</script></body></html>"""
+
+
+# Payment reminder emails (src/reminders.sql): sent by the database itself (pg_cron + pg_net) through Resend,
+# from sales@rentilla.in, 3 days before and on the due date. Off until the founder switches them on.
+def reminders_sql(CONFIG):
+    return _src("reminders.sql").replace("__PHONE__", CONFIG["phones"][0])

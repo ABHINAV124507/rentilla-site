@@ -25,6 +25,9 @@ Prices, names, photos and show/hide are changed in **rentilla.in/admin/products*
 Orders arrive in **rentilla.in/admin**: list, map (pins coloured by payment due, late payment, complaint, out for delivery) and vans.
 Only founder@rentilla.in sees the Discount button; the database refuses discounts and price changes from any other login.
 Delivery run: tick "Add to a van" on orders → Start delivery run → send the driver link. The driver keeps that page open while driving.
+Payment reminder emails (Reminders tab): the database itself (pg_cron + pg_net) emails each customer from sales@rentilla.in through Resend,
+3 days before and on the due date, between 8:30 and 10:30 am; the founder sets the UPI ID, the Resend key (kept in Supabase Vault) and the on/off switch.
+The email's pay button opens the customer's tracking page, which shows the amount, a UPI app button and a QR code. Source: `src/reminders.sql`.
 After changing `build.py`, rebuild with `RENTILLA_DOMAIN=rentilla.in python3 build.py` (it never overwrites `config.js`).
 
 ## Security

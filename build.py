@@ -920,12 +920,13 @@ def main():
     shutil.copytree("vendor/leaflet", f"{OUT}/vendor/leaflet", dirs_exist_ok=True)   # self-hosted map library
     os.makedirs(f"{OUT}/js", exist_ok=True)
     shutil.copy("vendor/pincodes.json", f"{OUT}/js/pincodes.json")                  # pincode -> map position, delivery area
+    os.makedirs(f"{OUT}/vendor", exist_ok=True); shutil.copy("vendor/qrcode.js", f"{OUT}/vendor/qrcode.js")  # UPI QR codes (MIT)
     shutil.copy("src/map.js", f"{OUT}/admin/map.js")                                # orders map for the dashboard
     os.makedirs(SQL_DIR, exist_ok=True)
-    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(STATIC_ITEMS) + orders.VISITORS_SQL + orders.OPS_SQL)
+    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(STATIC_ITEMS) + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG))
     # for a database that already has orders and products: everything added since (safe to run more than once)
-    open(f"{SQL_DIR}/upgrade.sql","w").write("-- Rentilla upgrade: live visitor counter, founder discounts, rent payments, complaints and live van tracking.\n"
-        "-- Run once in Supabase > SQL Editor (paste everything, then Run). Running it again does no harm.\n" + orders.VISITORS_SQL + orders.OPS_SQL)
+    open(f"{SQL_DIR}/upgrade.sql","w").write("-- Rentilla upgrade: live visitor counter, founder discounts, rent payments, complaints, live van tracking and payment reminder emails.\n"
+        "-- Run once in Supabase > SQL Editor (paste everything, then Run). Running it again does no harm.\n" + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG))
     if os.path.exists(f"{SQL_DIR}/visitors.sql"): os.remove(f"{SQL_DIR}/visitors.sql")  # now part of upgrade.sql
     os.makedirs(f"{OUT}/js", exist_ok=True)
     shutil.copy("vendor/supabase-2.119.2.js", f"{OUT}/js/supabase.js")  # self-hosted, pinned Supabase client

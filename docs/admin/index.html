@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-IN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QKJSJGxndqg3hQ46Z8oQzPdyYuS1eUwZuf1EXr3wAGc=' 'sha256-wIOtMU0BZJosjHnYbzYWBft2EK9cnS4dh4hqfq6HXZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><style id="fb">html{display:none!important}</style><script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en-IN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QeH37S0TifbavGs7vNif8aEELx0/3rm0lOwSLM/D1bI=' 'sha256-wIOtMU0BZJosjHnYbzYWBft2EK9cnS4dh4hqfq6HXZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><style id="fb">html{display:none!important}</style><script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Orders | Rentilla admin</title><meta name="description" content="Rentilla order dashboard"><meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="../img/favicon.png">
 <meta property="og:title" content="Orders | Rentilla admin"><meta property="og:description" content="Rentilla order dashboard"><meta property="og:image" content="https://rentilla.in/img/og.jpg">
@@ -193,6 +193,13 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 .arow:hover{background:#f4f8f5}.abar{display:flex;height:14px;border-radius:7px;overflow:hidden;min-width:8px}.abar i{display:block;height:100%}.arow b{text-align:right}
 .rcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}.rcard.live2{border-left:5px solid #1a73e8}.rcard h3{margin:0;font:700 18px Inter}.rcard ul{margin:8px 0;padding-left:18px;font-size:14px}
 .old summary{cursor:pointer;font-weight:600;margin:10px 0;min-height:40px;display:flex;align-items:center}.empty{background:#fff;border-radius:14px;padding:16px}
+.vsw{overflow-x:auto}@media(max-width:480px){.vsw button{padding:0 12px;font-size:14px}}.oc.s-Returned{border-left-color:#9aa39c}
+.chk{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}.chk li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px}
+.chk li>span{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px}.chk li.y>span{background:#1e8e3e;color:#fff}.chk li.n>span{background:#fff4d6;color:#7a5600;border:1px solid #e9a32499}
+.rcard h4{margin:16px 0 6px;font:700 15px Inter}.rcard h4 .meta{font-weight:400;margin-left:6px}.rcard .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.rcard label{display:grid;gap:4px;font-size:13px;font-weight:600}.rcard input:not([type=checkbox]){font:16px Inter;padding:9px 11px;border:1px solid #cdd6cf;border-radius:10px;min-height:44px;background:#fff;color:var(--ink);width:100%}
+.rcard .hist .btn{min-height:36px;font-size:13px;padding:0 12px}.rs{font:600 12px Inter;border-radius:999px;padding:3px 10px;white-space:nowrap}.rs.ok{background:#e6f2ea;color:#14532d}.rs.wait{background:#eef2ee;color:#33423a}
+.rs.warn{background:#fff4d6;color:#5c4100}.rs.bad{background:#fde8e6;color:#8a1c12}
 </style></head><body>
 <header class="ah"><a class="logo" href="../"><img src="../img/logo-96.png" alt="" width="40" height="40"><span><b>RENTILLA</b><small>ORDERS DASHBOARD</small></span></a>
 <nav class="tabs" aria-label="Admin sections"><a class="on" href="./" aria-current="page">Orders</a><a href="products/">Products</a><a href="../" target="_blank" rel="noopener">View website</a></nav>
@@ -208,21 +215,22 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 <p class="meta" id="lvNote" role="status" hidden></p></section>
 <div class="upg" id="upg" hidden><b>One more step switches on discounts, rent payments, complaints, the orders map and live van tracking:</b> open Supabase → SQL Editor, paste everything from <b>supabase/upgrade.sql</b> and press Run. It takes a minute and is safe to run again.</div>
 <div class="stats" id="stats"></div>
-<div class="vsw" role="tablist" aria-label="Views"><button type="button" role="tab" data-view="list" aria-selected="true">Orders</button><button type="button" role="tab" data-view="map" aria-selected="false">Map</button><button type="button" role="tab" data-view="runs" aria-selected="false">Vans <span id="runN"></span></button></div>
+<div class="vsw" role="tablist" aria-label="Views"><button type="button" role="tab" data-view="list" aria-selected="true">Orders</button><button type="button" role="tab" data-view="map" aria-selected="false">Map</button><button type="button" role="tab" data-view="runs" aria-selected="false">Vans <span id="runN"></span></button><button type="button" role="tab" data-view="rem" aria-selected="false">Reminders</button></div>
 <section id="v-list"><div class="tool"><input id="q" type="search" placeholder="Search name, phone, order no., pincode" aria-label="Search orders"></div>
 <div class="chips2" id="chips" role="group" aria-label="Filter by status"></div><h2 class="vh">Order list</h2><div class="ol" id="list"></div></section>
 <section id="v-map" hidden aria-label="Map of active orders"><div class="mlg" id="legend" role="group" aria-label="Show or hide by status"></div>
 <div class="mtools"><label><input type="checkbox" id="grp" checked> Group nearby pins into area rings</label><span class="meta" id="mapNote"></span></div>
 <div class="pickbar" id="pickbar" hidden><span id="pickTxt"></span><button type="button" class="btn" data-pickx>Cancel</button></div>
 <div id="map" class="omap"></div><h2 style="font-size:22px;margin:18px 0 4px">Where your orders are</h2><p class="meta" style="margin:0">Active orders by area, coloured by status. Tap an area to zoom to it.</p><div class="areas" id="areas"></div></section>
-<section id="v-runs" hidden aria-label="Delivery vans"><div id="runs"></div></section></div></main>
+<section id="v-runs" hidden aria-label="Delivery vans"><div id="runs"></div></section>
+<section id="v-rem" hidden aria-label="Payment reminders"><div id="rem"></div></section></div></main>
 <div class="selbar" id="selbar" hidden><div class="top"><b id="selN"></b><button type="button" class="btn amber" id="runStart">Start delivery run</button><button type="button" class="btn line" id="selClear" style="color:#fff">Clear</button></div>
 <div id="runForm" hidden><div class="row"><input id="rVan" placeholder="Van (e.g. Van 1, DL 1L AB 1234)" aria-label="Van" value="Van 1"><input id="rDrv" placeholder="Driver name" aria-label="Driver name"><input id="rPh" inputmode="tel" placeholder="Driver mobile (for WhatsApp)" aria-label="Driver mobile"></div>
 <button type="button" class="btn amber" id="rGo" style="margin-top:8px;width:100%">Send out and make the driver link</button></div></div>
 <script src="../config.js"></script><script src="../js/supabase.js"></script>
 <script>{
 const RC=window.RENTILLA_CONFIG||{};
-const CFG=Object.assign({"url": "", "key": ""}, RC.supabaseUrl&&RC.supabaseAnonKey?{url:RC.supabaseUrl,key:RC.supabaseAnonKey}:{}), ST=["New", "KYC pending", "KYC verified", "Order in process", "Out for delivery", "Delivered", "Cancelled"];
+const CFG=Object.assign({"url": "", "key": ""}, RC.supabaseUrl&&RC.supabaseAnonKey?{url:RC.supabaseUrl,key:RC.supabaseAnonKey}:{}), ST=["New", "KYC pending", "KYC verified", "Order in process", "Out for delivery", "Delivered", "Returned", "Cancelled"];
 const $=id=>document.getElementById(id),fmt=n=>"₹"+Math.round(n||0).toLocaleString("en-IN");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const live=!!(CFG.url&&CFG.key&&window.supabase);const sb=live?window.supabase.createClient(CFG.url,CFG.key):null;
@@ -231,7 +239,7 @@ const NEAR=/^(110|1210|121101|122|124501|124507|1310|201|203207|250609)/,OK=/^(1
 const zone=p=>!/^[1-9][0-9]{5}$/.test(p||"")?"":NEAR.test(p)?"near":OK.test(p)?"far":"out",isSp=o=>/^SPECIAL REQUEST/.test(o.notes||"");
 /* ---------- operations: founder discounts, rent payments, complaints, delivery runs (needs supabase/upgrade.sql) ---------- */
 const FOUNDER="founder@rentilla.in",DAY=864e5;
-let me="",ops=null,disc={},comps={},pays={},runs=[],sel=new Set(),open1=null,view="list",PINS=null,armed="";
+let me="",ops=null,disc={},comps={},pays={},runs=[],rlog=[],rset={},sel=new Set(),open1=null,view="list",PINS=null,armed="";
 const isF=()=>!live||me===FOUNDER, on=()=>ops===true||!live;
 const isoToday=()=>new Date(Date.now()+198e5).toISOString().slice(0,10), today0=()=>new Date(isoToday()+"T00:00:00+05:30");
 const dd=s=>s?Math.round((new Date(String(s).slice(0,10)+"T00:00:00+05:30")-today0())/DAY):null;
@@ -240,16 +248,16 @@ const dt=t=>t?new Date(t).toLocaleString("en-IN",{day:"numeric",month:"short",ho
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
 const hrs=t=>(Date.now()-new Date(t))/36e5;
 const rentOf=o=>disc[o.id]?disc[o.id].final_rent:o.monthly_rent, depOf=o=>disc[o.id]?disc[o.id].final_deposit:o.deposit;
-const openC=o=>(comps[o.id]||[]).filter(c=>!c.resolved_at), active=o=>o.status!=="Cancelled";
+const openC=o=>(comps[o.id]||[]).filter(c=>!c.resolved_at), active=o=>o.status!=="Cancelled"&&o.status!=="Returned";
 const runOf=o=>o.run_id&&runs.find(r=>r.id===o.run_id), canRun=o=>["New","KYC pending","KYC verified","Order in process"].includes(o.status);
 const SL={complaint:"Complaint open",late:"Late payment",due:"Payment due",out:"Out for delivery",await:"Awaiting delivery",ok:"Paid up"};
 const SC={complaint:"#d93025",late:"#e8710a",due:"#f0b400",out:"#1a73e8",await:"#7b4bb7",ok:"#1e8e3e"},SO=Object.keys(SL);
 function stateOf(o){if(openC(o).length)return"complaint";
- if(o.status==="Delivered"){const d=dd(o.paid_until);return d===null?"due":d<0?"late":d<=2?"due":"ok"}
+ if(o.status==="Delivered"){const d=dd(o.paid_until);return d===null?"due":d<0?"late":d<=3?"due":"ok"}
  return o.status==="Out for delivery"?"out":"await"}
 function payTxt(o){if(o.status!=="Delivered")return"";const d=dd(o.paid_until);
  if(d===null)return"No rent payment recorded yet";if(d<0)return"Rent late by "+(-d)+" day"+(d===-1?"":"s");
- if(d===0)return"Rent due today";if(d<=2)return"Rent due in "+d+" day"+(d>1?"s":"");return"Paid until "+dstr(o.paid_until)}
+ if(d===0)return"Rent due today";if(d<=3)return"Rent due in "+d+" day"+(d>1?"s":"");return"Paid until "+dstr(o.paid_until)}
 /* live visitors: numbers from the visitor_stats() database function, refreshed every 15 seconds */
 const pn=p=>!p||p==="/"?"Home":/^\/rent\/[\w-]+\/?$/.test(p)?"Rent in "+p.split("/")[2].replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase()):p==="/order/"?"Order page":p.replace(/^\/|\/$/g,"").replace(/^\w/,c=>c.toUpperCase());
 let lvT=null;
@@ -281,6 +289,9 @@ function sample(){const d=n=>new Date(Date.now()+198e5+n*DAY).toISOString().slic
 function demoOps(){const now=Date.now();if(runs.length)return;
  disc={"demo-2":{order_id:"demo-2",original_rent:2340,final_rent:2300,final_deposit:4600,note:"Rounded off",approved_by:FOUNDER,approved_at:new Date(now-40*DAY).toISOString()}};
  comps={"demo-5":[{id:"c1",order_id:"demo-5",note:"AC not cooling",opened_at:new Date(now-30*36e5).toISOString(),opened_by:"sales@rentilla.in"}]};
+ rset={key_saved:false,scheduled:true,upi_id:null,upi_name:null,on:false,last_run:null};
+ rlog=[{id:"l1",order_id:"demo-2",kind:"before3",due_date:null,email:"priya@example.com",created_at:new Date(now-2*DAY).toISOString(),status:"sent"},
+  {id:"l2",order_id:"demo-3",kind:"due",due_date:null,email:"rohit@example.com",created_at:new Date(now-5*DAY).toISOString(),status:"failed",error:"The rentilla.in domain is not verified"}];
  pays={"demo-2":[{id:"p1",order_id:"demo-2",paid_on:isoToday(),amount:2300,months:1,kind:"rent",method:"UPI",recorded_by:"sales@rentilla.in"}]};
  runs=[{id:"demo-run-1",token:"00000000-0000-4000-8000-000000000000",van:"Van 1",driver:"Ramesh",driver_phone:"9811111111",created_at:new Date(now-36e5).toISOString(),
   started_at:new Date(now-33e5).toISOString(),seen_at:new Date(now-2e4).toISOString(),lat:28.4721,lng:77.0705,trail:[[28.4592,77.0266],[28.4634,77.0441],[28.4689,77.0597],[28.4721,77.0705]]}]}
@@ -288,25 +299,26 @@ function demoLoad(){let a=[];try{a=JSON.parse(localStorage.getItem("rentilla-dem
 function demoSave(){try{localStorage.setItem("rentilla-demo-orders",JSON.stringify(orders.filter(o=>!/^RNT-DEMO/.test(o.code))))}catch(e){}}
 async function loadOps(){if(!live){demoOps();ops=true;return}
  const q=await Promise.all([sb.from("order_discounts").select("*"),sb.from("order_complaints").select("*").order("opened_at",{ascending:false}).limit(3000),
-  sb.from("order_payments").select("*").order("paid_on",{ascending:false}).limit(5000),sb.from("delivery_runs").select("*").order("created_at",{ascending:false}).limit(60)]);
+  sb.from("order_payments").select("*").order("paid_on",{ascending:false}).limit(5000),sb.from("delivery_runs").select("*").order("created_at",{ascending:false}).limit(60),
+  sb.from("reminder_log").select("*").order("created_at",{ascending:false}).limit(300),sb.rpc("reminder_setup")]);
  const bad=q.find(r=>r.error);
  if(bad){if(bad.status===404||/PGRST20|42P01/.test(bad.error.code||"")||/schema cache|does not exist|relation|Could not find/i.test(bad.error.message||"")){ops=false;$("upg").hidden=false}else if(ops===null)toast("Couldn't load payments and vans: "+bad.error.message);return}
  ops=true;$("upg").hidden=true;disc={};comps={};pays={};
  q[0].data.forEach(d=>disc[d.order_id]=d);q[1].data.forEach(c=>(comps[c.order_id]=comps[c.order_id]||[]).push(c));
- q[2].data.forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));runs=q[3].data}
+ q[2].data.forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));runs=q[3].data;rlog=q[4].data||[];rset=q[5].data||{}}
 async function load(force){if(!live){if(!orders.length)orders=demoLoad();await loadOps();refreshAll([],force);return}
  const {data,error}=await sb.from("orders").select("*").order("created_at",{ascending:false}).limit(1000);
  if(error){toast("Couldn't load orders: "+error.message);return}
  const fresh=data.filter(o=>seen.size&&!seen.has(o.code));orders=data;await loadOps();refreshAll(fresh.map(o=>o.code),force);
  if(fresh.length)toast(fresh.length+" new order"+(fresh.length>1?"s":"")+"!");data.forEach(o=>seen.add(o.code))}
-function refreshAll(fresh=[],force){stats();if(force||!open1||view!=="list")render(fresh);if(view==="runs")renderRuns();if(view==="map")drawMap();
+function refreshAll(fresh=[],force){stats();if(force||!open1||view!=="list")render(fresh);if(view==="runs")renderRuns();if(view==="map")drawMap();if(view==="rem"&&(force||!document.activeElement||!document.activeElement.closest("#rem")))renderRem();
  const n=runs.filter(r=>!r.ended_at).length;$("runN").textContent=n?"("+n+")":""}
 function toast(t){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3500)}
 function stats(){const today=new Date().toDateString();const act=orders.filter(active);
  const s=[[orders.filter(o=>new Date(o.created_at).toDateString()===today).length,"Orders today"],[orders.filter(o=>o.status==="New").length,"New, to call"],
  [orders.filter(o=>o.status==="KYC pending").length,"KYC pending"],[orders.filter(o=>["Order in process","Out for delivery"].includes(o.status)).length,"In process"],
  [orders.filter(o=>o.status==="Delivered").length,"Delivered"],[orders.filter(o=>isSp(o)&&!["Cancelled","Delivered"].includes(o.status)).length,"Special requests open"],[fmt(orders.filter(o=>o.status==="Delivered").reduce((a,o)=>a+(rentOf(o)||0),0)),"Monthly rent, delivered"]];
- if(on())s.push([act.filter(o=>stateOf(o)==="late").length,"Late payments","late"],[act.filter(o=>stateOf(o)==="due").length,"Payment due (2 days)","due"],[act.filter(o=>openC(o).length).length,"Open complaints","complaint"]);
+ if(on())s.push([act.filter(o=>stateOf(o)==="late").length,"Late payments","late"],[act.filter(o=>stateOf(o)==="due").length,"Payment due (3 days)","due"],[act.filter(o=>openC(o).length).length,"Open complaints","complaint"]);
  $("stats").innerHTML=s.map(([b,t,k])=>"<div"+(k?' class="sk" style="--c:'+SC[k]+'"':"")+"><b>"+esc(b)+"</b><span>"+esc(t)+"</span></div>").join("")}
 function badges(o){const z=zone(o.pincode),st=on()&&active(o)?stateOf(o):"",oc=openC(o),run=runOf(o);
  const t=st==="complaint"?"Complaint open · "+ago(oc[0].opened_at):st==="late"||st==="due"||st==="ok"?payTxt(o):st==="out"?"Out for delivery"+(run?" · "+run.van:""):"";
@@ -362,6 +374,7 @@ function panel(o,op){const c=esc(o.code),close='<button type="button" class="btn
   '<div class="acts"><button type="button" class="btn" data-psave="'+c+'">Save payment</button>'+close+'</div>'+
   (P.length?'<ul class="hist">'+P.map(p=>'<li><span>'+esc(dstr(p.paid_on))+' · <b>'+fmt(p.amount)+'</b> · '+esc(p.method)+' · '+esc(p.kind)+(p.months?' · '+esc(p.months)+' mo':'')+(p.note?' · '+esc(p.note):'')+
    ' <span class="meta">by '+esc((p.recorded_by||"").split("@")[0])+'</span></span>'+(isF()?'<button type="button" class="lnk" data-pdel="'+esc(p.id)+'">'+(armed==="p"+p.id?"Tap again to delete":"Delete")+'</button>':'')+'</li>').join("")+'</ul>':'<p class="meta">No payments recorded yet. For customers who were already renting, record their last payment once so the paid-until date is right.</p>')+
+  remHist(o)+
   '<details class="fix"><summary>Correct the dates</summary><div class="row"><label>Rent started (installation day)<input id="pStart" type="date" value="'+esc(o.rent_start||"")+'"></label>'+
   '<label>Paid until<input id="pUntil" type="date" value="'+esc(o.paid_until||"")+'"></label></div><div class="acts"><button type="button" class="btn line" data-pdates="'+c+'">Save dates</button></div></details></div>'}
  if(op==="comp"){const C=comps[o.id]||[];
@@ -439,6 +452,40 @@ function runCard(r){const st=orders.filter(o=>o.run_id===r.id),done=st.filter(o=
 function renderRuns(){const act=runs.filter(r=>!r.ended_at),old=runs.filter(r=>r.ended_at).slice(0,15);
  $("runs").innerHTML=(on()?"":'<p class="meta">Delivery runs switch on after the one-time database step above.</p>')+(act.length?act.map(runCard).join(""):'<p class="meta empty">No van is out right now. In the Orders list, tick “Add to a van” on the orders going out, then press “Start delivery run”. You get a link for the driver’s phone: it shares the van’s location with you and with those customers until the run ends.</p>')+
   (old.length?'<details class="old"><summary>Earlier runs ('+old.length+')</summary>'+old.map(runCard).join("")+'</details>':"")}
+/* ---------- payment reminder emails (sent by the database from sales@rentilla.in) ---------- */
+const KL={before3:"3 days before",due:"On the due date",test:"Test"},RS={sent:["Sent","ok"],queued:["Handing over","wait"],retry:["Retrying","warn"],failed:["Failed","bad"]};
+const firstName=n=>String(n||"").trim().split(/\s+/)[0]||"there";
+const payLink=o=>o.track_id?location.origin+"/track/?t="+o.track_id+"#pay":"";
+function waRem(o){const d=dd(o.paid_until),when=d<0?"was due on "+dstr(o.paid_until):d===0?"is due today":"is due on "+dstr(o.paid_until),l=payLink(o);
+ return "https://wa.me/91"+o.phone+"?text="+encodeURIComponent("Hi "+firstName(o.name)+", a friendly reminder from Rentilla: your rent of "+fmt(rentOf(o))+" for order "+o.code+" "+when+"."+(l?" You can pay here: "+l:"")+" Thank you!")}
+function remState(o,kind){const l=rlog.find(x=>x.order_id===o.id&&x.kind===kind&&String(x.due_date||"").slice(0,10)===String(o.paid_until||"").slice(0,10));return l?RS[l.status]||[l.status,""]:null}
+function remHist(o){const L=rlog.filter(x=>x.order_id===o.id&&x.kind!=="test");if(!L.length)return o.email?"":'<p class="meta">No email address on this order, so no reminder emails: use WhatsApp.</p>';
+ return '<p class="meta" style="margin:0">Reminder emails</p><ul class="hist">'+L.map(x=>'<li><span>'+esc(KL[x.kind])+' · '+esc(dt(x.created_at))+'</span><span class="rs '+(RS[x.status]||["",""])[1]+'">'+esc((RS[x.status]||[x.status])[0])+'</span></li>').join("")+'</ul>'}
+function upcoming(){return orders.filter(o=>o.status==="Delivered"&&o.paid_until&&dd(o.paid_until)>=-7&&dd(o.paid_until)<=3).sort((a,b)=>dd(a.paid_until)-dd(b.paid_until))}
+function renderRem(){const S=rset||{},F=isF();let lr=null;try{lr=JSON.parse(S.last_run||"null")}catch(e){}
+ const it=(ok,t,h)=>'<li class="'+(ok?"y":"n")+'"><span aria-hidden="true">'+(ok?"✓":"!")+'</span><div><b>'+esc(t)+'</b>'+(h&&!ok?'<br><span class="meta">'+h+'</span>':'')+'</div></li>';
+ const up=upcoming(),name=id=>{const o=orders.find(x=>x.id===id);return o?o.name+" · "+o.code:"Order"};
+ $("rem").innerHTML=(on()?"":'<p class="meta">Reminder emails switch on after the one-time database step above.</p>')+
+ '<article class="rcard"><h3>Payment reminder emails</h3><p class="meta">Sent from sales@rentilla.in to every customer with an email address: 3 days before the rent is due and on the due date, with their name, amount, items and a pay-by-UPI link. Customers without an email are listed below with a WhatsApp button.</p>'+
+ '<ul class="chk">'+it(S.key_saved,"Email key from Resend saved","Create it in Resend (your guide shows how), then paste it below.")+it(!!S.upi_id,S.upi_id?"UPI ID: "+S.upi_id:"UPI ID not set yet","Add the UPI ID customers should pay to.")+
+ it(S.scheduled,"Sent every morning, 8:30 to 10:30 am","Turn on Cron in Supabase (Integrations → Cron), then run supabase/upgrade.sql again.")+it(S.on,S.on?"Switched on":"Switched off","Tick “Send reminders automatically” and save.")+'</ul>'+
+ (lr?'<p class="meta">Last run '+esc(dt(lr.at))+': '+esc(lr.queued)+' email'+(lr.queued===1?"":"s")+' sent to Resend</p>':'')+
+ (F?'<h4>Settings <span class="meta">only the founder login can change these</span></h4><div class="row"><label>UPI ID customers pay to<input id="sUpi" value="'+esc(S.upi_id||"")+'" placeholder="rentilla@okicici" autocapitalize="off" spellcheck="false"></label>'+
+  '<label>Name shown in UPI apps<input id="sPayee" value="'+esc(S.upi_name||"")+'" placeholder="Rentilla"></label></div>'+
+  '<label class="pick"><input type="checkbox" id="sOn"'+(S.on?" checked":"")+'> Send reminders automatically</label><div class="acts"><button type="button" class="btn" data-ssave>Save settings</button></div>'+
+  '<details class="fix"'+(S.key_saved?'':' open')+'><summary>'+(S.key_saved?"Replace the email key":"Add the email key from Resend")+'</summary><div class="row"><label>Resend API key<input id="sKey" type="password" autocomplete="off" placeholder="re_…" spellcheck="false"></label></div>'+
+  '<div class="acts"><button type="button" class="btn line" data-skey>Save key</button></div><p class="meta">Stored encrypted in Supabase Vault. Nobody can read it back from the website, including the team.</p></details>'
+  :'<p class="meta">Only the founder login can change the UPI ID and these settings.</p>')+
+ '<h4>Check it works</h4><div class="row"><label>Send a sample reminder to<input id="tTo" type="email" value="'+esc(me||"")+'" placeholder="you@gmail.com"></label></div>'+
+ '<div class="acts"><button type="button" class="btn line" data-stest>Send test email</button><button type="button" class="btn line" data-scheck>Check delivery</button></div></article>'+
+ '<article class="rcard"><h3>Rent due soon</h3>'+(up.length?'<ul class="hist">'+up.map(o=>{const d=dd(o.paid_until),b=remState(o,"before3"),w=remState(o,"due");
+  const em=!o.email?'<span class="meta">No email</span>':d<0?'<span class="meta">Due-date email '+(w?w[0].toLowerCase():"not sent")+'</span>':'<span class="meta">3-day email: '+(b?b[0].toLowerCase():"will send")+' · due-date email: '+(w?w[0].toLowerCase():"will send")+'</span>';
+  return '<li><span><b>'+esc(o.name)+'</b> · '+esc(o.code)+' · '+fmt(rentOf(o))+' · <span class="'+(d<0?"red":"")+'">'+esc(payTxt(o))+'</span><br>'+em+'</span>'+
+   (!o.email||d<0?'<a class="btn line" target="_blank" rel="noopener" href="'+esc(waRem(o))+'">WhatsApp reminder</a>':'')+'</li>'}).join("")+'</ul>':'<p class="meta">No rent is due in the next 3 days, and nobody is more than a week late.</p>')+'</article>'+
+ '<article class="rcard"><h3>Emails sent</h3>'+(rlog.length?'<ul class="hist">'+rlog.slice(0,40).map(x=>'<li><span>'+esc(dt(x.created_at))+' · '+esc(x.kind==="test"?"Test to "+x.email:name(x.order_id))+' · '+esc(KL[x.kind]||x.kind)+
+  (x.status==="failed"&&x.error?'<br><span class="meta red">'+esc(String(x.error).slice(0,160))+'</span>':'')+'</span><span class="rs '+(RS[x.status]||["",""])[1]+'">'+esc((RS[x.status]||[x.status])[0])+'</span></li>').join("")+'</ul>':'<p class="meta">Nothing sent yet.</p>')+'</article>'}
+async function remCall(fn,args,okMsg){if(!live){toast("Works once the database is connected (demo mode)");return false}
+ const {error}=await sb.rpc(fn,args);if(error){toast(error.message);return false}if(okMsg)toast(okMsg);await load(true);return true}
 /* ---------- the map: every active order as a pin coloured by what needs doing ---------- */
 let mapP=null,mapApi=null,hidden=new Set(),pickFor="";
 const jit=c=>{let h=0;for(const ch of c)h=(h*31+ch.charCodeAt(0))>>>0;return[((h%1000)/1000-.5)*.012,(((h/1000|0)%1000)/1000-.5)*.012]};
@@ -470,9 +517,9 @@ async function drawMap(){try{await loadMap()}catch(e){$("mapNote").textContent=e
 function pickDone(code,la,ln){pickFor="";$("pickbar").hidden=true;if(!code)return;patch(code,{lat:+la.toFixed(6),lng:+ln.toFixed(6),loc_source:"team"})}
 function openCard(code){filt="All";$("q").value="";open1=null;render();const el=$("o-"+code);if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.add("new");setTimeout(()=>el.classList.remove("new"),2100)}}
 function pollVans(){if(!live||!ops)return;sb.from("delivery_runs").select("*").is("ended_at",null).then(({data})=>{if(data){runs=runs.filter(r=>r.ended_at).concat(data);if(view==="map")drawMap()}})}
-function showView(v){view=v;["list","map","runs"].forEach(x=>{$("v-"+x).hidden=x!==v;document.querySelector('[data-view="'+x+'"]').setAttribute("aria-selected",x===v)});
+function showView(v){view=v;["list","map","runs","rem"].forEach(x=>{$("v-"+x).hidden=x!==v;document.querySelector('[data-view="'+x+'"]').setAttribute("aria-selected",x===v)});
  try{localStorage.setItem("rentilla-admin-view",v)}catch(e){}
- if(v==="map"){drawMap();pollVans()}if(v==="runs")renderRuns();if(v==="list")render()}
+ if(v==="map"){drawMap();pollVans()}if(v==="runs")renderRuns();if(v==="rem")renderRem();if(v==="list")render()}
 /* ---------- events ---------- */
 document.addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(s){const o=byCode(s.dataset.st),ch={status:s.value};if(on()&&s.value==="Delivered"&&o&&!o.rent_start)ch.rent_start=isoToday();patch(s.dataset.st,ch);return}
  const k=e.target.closest("[data-sel]");if(k){k.checked?sel.add(k.dataset.sel):sel.delete(k.dataset.sel);selBar();return}
@@ -501,6 +548,11 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button,a")
  if(d.area){const codes=mapData().items.filter(i=>i.area===d.area).map(i=>i.code);if(mapApi)mapApi.fit(codes);return}
  if(d.runmap){showView("map");await loadMap().catch(()=>{});if(mapApi)mapApi.fitRun(d.runmap,orders.filter(x=>x.run_id===d.runmap).map(x=>x.code));return}
  if(d.endrun){endRun(d.endrun);return}
+ if("ssave" in d){const on_=$("sOn").checked;if(on_&&!(rset||{}).key_saved)toast("Saved. Reminders start once the Resend key is saved too.");
+  remCall("save_settings",{p_upi:$("sUpi").value,p_payee:$("sPayee").value,p_on:on_},on_?"Saved: reminders are on":"Saved: reminders are off");return}
+ if("skey" in d){const k=$("sKey").value.trim();if(!k){toast("Paste the key from Resend first");return}remCall("save_resend_key",{p_key:k},"Email key saved");return}
+ if("stest" in d){remCall("send_test_reminder",{p_to:$("tTo").value},"Test email handed to Resend. Check that inbox in a minute, then press Check delivery.");return}
+ if("scheck" in d){remCall("check_reminders",{},"Delivery status updated");return}
  if(t.id==="runStart"){$("runForm").hidden=false;$("rVan").focus();return}
  if(t.id==="selClear"){sel.clear();$("runForm").hidden=true;render();return}
  if(t.id==="rGo"){createRun();return}
@@ -515,7 +567,7 @@ $("csv").addEventListener("click",()=>{const cols=["code","created_at","status",
 let pinsP=null;
 function start(){$("lf").hidden=true;$("app").hidden=false;$("sp").hidden=false;
  pinsP=pinsP||fetch("../js/pincodes.json").then(r=>r.json()).then(p=>{PINS=p}).catch(()=>{});
- let v="list";try{v=localStorage.getItem("rentilla-admin-view")||"list"}catch(e){}if(!["list","map","runs"].includes(v))v="list";
+ let v="list";try{v=localStorage.getItem("rentilla-admin-view")||"list"}catch(e){}if(!["list","map","runs","rem"].includes(v))v="list";
  load().then(()=>showView(v));clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState!=="hidden")load()},30000);
  setInterval(()=>{if(view==="map"&&document.visibilityState!=="hidden")pollVans()},10000);
  liveVisitors();clearInterval(lvT);lvT=setInterval(liveVisitors,15000);

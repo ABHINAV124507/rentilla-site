@@ -9,16 +9,18 @@ const dstr=s=>s?new Date(String(s).slice(0,10)+"T00:00:00+05:30").toLocaleDateSt
 const rpc=(fn,body)=>fetch(CFG.url.replace(/\/$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:CFG.key,"Content-Type":"application/json"},body:JSON.stringify(body)})
  .then(async r=>{const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||"Error "+r.status);return j});
 const STEPS=["Order placed","Confirmed","Out for delivery","Delivered"];
-const stepOf=s=>s==="New"?0:["KYC pending","KYC verified","Order in process"].includes(s)?1:s==="Out for delivery"?2:s==="Delivered"?3:-1;
+const stepOf=s=>s==="New"?0:["KYC pending","KYC verified","Order in process"].includes(s)?1:s==="Out for delivery"?2:s==="Delivered"||s==="Returned"?3:-1;
 let data=null,timer=null,tick=null,map=null,vanM=null,homeM=null,mapP=null,fitted=false;
-function demo(){const n=Date.now()/1e3,k=(Math.sin(n/40)+1)/2;
+function demo(){if(T==="demo-pay")return{code:"RNT-DEMO2",status:"Delivered",first_name:"Priya",pincode:"110017",city:"New Delhi",rent:2300,due_amount:2300,
+  paid_until:new Date(Date.now()+198e5+3*864e5).toISOString().slice(0,10),rent_start:"2026-10-12",upi:"rentilla@okicici",payee:"Rentilla",items:[{n:"Double Bed",q:1},{n:"Washing Machine",q:1}]};
+ const n=Date.now()/1e3,k=(Math.sin(n/40)+1)/2;
  return{code:"RNT-DEMO6",status:"Out for delivery",first_name:"Meera",pincode:"122002",city:"Gurugram",rent:1500,placed:new Date(Date.now()-864e5).toISOString(),
   dest:[28.4876,77.0933],van:{lat:28.4592+k*.022,lng:77.0266+k*.055,at:new Date(Date.now()-8e3).toISOString(),van:"Van 1"},van_assigned:true,
   items:[{n:"Queen Bed",q:1},{n:"Dining Set",q:1}]}}
 function showFind(msg){$("find").hidden=false;$("tr").hidden=true;$("ferr").textContent=msg||""}
 async function get(){if(document.visibilityState==="hidden")return;
- if(live&&T!=="demo"&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(T)){showFind("That tracking link looks incomplete. Enter your order number and mobile number instead.");return}
- try{const d=!live||T==="demo"?demo():await rpc("track_order",{p_track:T});
+ if(live&&!/^demo/.test(T)&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(T)){showFind("That tracking link looks incomplete. Enter your order number and mobile number instead.");return}
+ try{const d=!live||/^demo/.test(T)?demo():await rpc("track_order",{p_track:T});
   if(!d){showFind("We couldn’t find that tracking link. Enter your order number and mobile number instead.");stop();return}
   data=d;draw()}
  catch(e){$("msg").textContent=/track_order|schema cache|function/i.test(e.message)?"Live tracking isn’t switched on yet. Please WhatsApp us for an update.":"Couldn’t refresh just now. We’ll keep trying.";$("tr").hidden=false}}
@@ -32,13 +34,31 @@ function draw(){const d=data,s=stepOf(d.status);$("find").hidden=true;$("tr").hi
   d.status==="KYC pending"?"We’re waiting for your ID and address proof. You can send them to us on WhatsApp.":
   s===1?"Your order is confirmed and being prepared for delivery.":
   out?(v?"Your van is on its way. The map updates every few seconds.":"Your order is on the van. You’ll see it on the map as soon as the driver starts sharing the location."):
-  "Delivered and installed. Enjoy your new things!";
+  d.status==="Returned"?"Your rental has ended. Thank you for renting with Rentilla!":"Delivered and installed. Enjoy your new things!";
  const its=(d.items||[]).map(i=>i.q+" × "+i.n).join(", ");
  $("info").innerHTML="";const add=(k,val)=>{if(!val)return;const r=document.createElement("div");r.className="kv";const a=document.createElement("span");a.textContent=k;const b=document.createElement("b");b.textContent=val;r.append(a,b);$("info").append(r)};
  add("Items",its);add("Monthly rent",d.rent?fmt(d.rent)+" a month":"");add("Delivery area",[d.city,d.pincode].filter(Boolean).join(" "));
  if(d.status==="Delivered"){add("Rent started",dstr(d.rent_start));add("Rent paid until",d.paid_until?dstr(d.paid_until):"Pay after installation, as agreed")}
- $("mapc").hidden=!(out&&(v||d.dest));if(!$("mapc").hidden)drawMap();
- clearInterval(timer);if(d.status!=="Delivered"&&d.status!=="Cancelled")timer=setInterval(get,out?15000:60000)}
+ $("mapc").hidden=!(out&&(v||d.dest));if(!$("mapc").hidden)drawMap();payBox(d);
+ clearInterval(timer);if(!["Delivered","Cancelled","Returned"].includes(d.status))timer=setInterval(get,out?15000:60000)}
+/* pay rent: UPI app button, QR code for paying from another phone, UPI ID, and a WhatsApp for the screenshot */
+let qrP=null,jumped=false;
+const loadQr=()=>qrP||(qrP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="../vendor/qrcode.js";s.onload=ok;s.onerror=()=>{qrP=null;no()};document.head.append(s)}));
+function payBox(d){const box=$("pay");if(d.status!=="Delivered"||!d.due_amount){box.hidden=true;return}box.hidden=false;
+ const amt=+d.due_amount,first=!d.paid_until,dl=d.paid_until?Math.round((new Date(d.paid_until+"T00:00:00+05:30")-new Date(new Date(Date.now()+198e5).toISOString().slice(0,10)+"T00:00:00+05:30"))/864e5):null;
+ $("payTxt").textContent=first?"First payment (first month’s rent + deposit): "+fmt(amt):
+  fmt(amt)+(dl<0?" was due on "+dstr(d.paid_until):dl===0?" is due today":" is due on "+dstr(d.paid_until))+".";
+ const u=$("payUpi");u.innerHTML="";
+ if(d.upi&&/^[a-z0-9._-]+@[a-z0-9.-]+$/i.test(d.upi)){const link="upi://pay?pa="+d.upi+"&pn="+encodeURIComponent(d.payee||"Rentilla")+"&am="+amt.toFixed(2)+"&cu=INR&tn="+encodeURIComponent("Rent "+d.code);
+  const a=document.createElement("a");a.className="btn amber big";a.href=link;a.textContent="Pay "+fmt(amt)+" with a UPI app";
+  const q=document.createElement("div");q.className="qr";q.setAttribute("role","img");q.setAttribute("aria-label","QR code to pay "+fmt(amt)+" by UPI");
+  const h=document.createElement("p");h.className="hint";h.textContent="On a computer? Scan this with your phone’s UPI app.";
+  const id=document.createElement("p");id.className="upiid";id.append("UPI ID: ");const b=document.createElement("b");b.textContent=d.upi;id.append(b);
+  const c=document.createElement("button");c.type="button";c.className="btn line";c.textContent="Copy";c.addEventListener("click",()=>{navigator.clipboard&&navigator.clipboard.writeText(d.upi).then(()=>{c.textContent="Copied"})});id.append(" ",c);
+  u.append(a,q,h,id);loadQr().then(()=>{const r=qrcode(0,"M");r.addData(link);r.make();q.innerHTML=r.createSvgTag({cellSize:5,margin:2,scalable:true})}).catch(()=>{q.remove();h.remove()})}
+ else{const p=document.createElement("p");p.textContent="WhatsApp us for the payment details.";u.append(p)}
+ $("paidWa").href="https://wa.me/"+CFG.wa+"?text="+encodeURIComponent("Hi Rentilla, I’ve paid "+fmt(amt)+" rent for order "+d.code+". Here is the screenshot:");
+ if(location.hash==="#pay"&&!jumped){jumped=true;setTimeout(()=>box.scrollIntoView({behavior:"smooth",block:"start"}),150)}}
 function loadMap(){return mapP||(mapP=new Promise((ok,no)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="../vendor/leaflet/leaflet.css";document.head.append(l);
  const s=document.createElement("script");s.src="../vendor/leaflet/leaflet.js";s.onload=ok;s.onerror=()=>{mapP=null;no()};document.head.append(s)}))}
 const vanIcon=()=>L.divIcon({className:"tvan",iconSize:[42,42],iconAnchor:[21,21],html:'<svg width="42" height="42" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" fill="#0d2518" stroke="#fff" stroke-width="2.5"/><path d="M8.5 12.5h11.5v9.5H8.5zM20 15.5h4.3l3.2 3.4v3.1H20z" fill="#fff"/><circle cx="12.5" cy="23.2" r="2.1" fill="#7fd6a0"/><circle cx="23.6" cy="23.2" r="2.1" fill="#7fd6a0"/></svg>'});
