@@ -523,6 +523,86 @@ def card(i, pre, where=""):
             f'<div class="bd"><h3>{E(i["name"])}</h3><div class="price"><span>{rs(i["price"])}</span> <small>{unit} (6-month lock-in)</small></div><ul>{bl}</ul>'
             f'<div class="ctl" data-k="{i["key"]}"><button class="btn" type="button" data-add="{i["key"]}">Add to plan</button></div></div></article>')
 
+# Rex carousel: Rex, the logo dinosaur, in an endless strip between the hero and the category rail (home + city pages).
+# To add a scene: put img/rex/<stem>-640.webp and img/rex/<stem>-<width>.webp in docs/, then add a line below.
+REX_SLIDES = [  # (file stem in img/rex/, full-size width, title, line, alt text)
+    ("rex-free-delivery", 1280, "Free delivery", "Right to your doorstep, at no charge.",
+     "Rex, the Rentilla dinosaur, waving from the delivery truck"),
+    ("rex-free-installation", 1024, "Free installation", "We fit it and set it up, at no charge.",
+     "Rex installing an RO water purifier in a kitchen"),
+    ("rex-pay-after-installation", 1024, "Pay only after installation", "No advance. You pay after delivery and installation.",
+     "Rex on a step ladder drilling to fit a split AC on the wall"),
+    ("rex-easy-monthly-payments", 1024, "Easy monthly payments", "One simple monthly payment. No ownership hassle.",
+     "Rex wheeling a new double-door fridge into a kitchen on a hand trolley"),
+    ("rex-checked-cleaned", 1280, "Checked &amp; cleaned", "Every item is checked and cleaned before delivery.",
+     "Rex loading boxes into a Rentilla delivery truck"),
+]
+REX_RIBBON = ["Free delivery", "Free installation", "Free maintenance &amp; repairs", "No hidden charges",
+              "Pay only after installation", "Checked &amp; cleaned before delivery"]
+REX_CSS = r"""
+.rxb{background:var(--bg);padding:clamp(40px,6vw,76px) 0 0;overflow:hidden}
+.rxh{padding:0 max(5vw,16px)}.rxh h2{margin:0}.rxh p{margin:8px 0 0;max-width:52ch}
+.rxc{position:relative;overflow-x:auto;scrollbar-width:none;padding:clamp(22px,3vw,32px) 0 clamp(30px,4vw,46px)}.rxc::-webkit-scrollbar{display:none}
+.rxc.on{overflow:hidden;touch-action:pan-y;cursor:grab;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.rxc.on.drag{cursor:grabbing}
+.rxt{display:flex;gap:clamp(14px,1.8vw,24px);width:max-content;padding:0 max(5vw,16px)}.rxc.on .rxt{padding:0;will-change:transform}
+.rxs{flex:none;width:min(80vw,480px);margin:0;background:#fff;border-radius:22px;padding:10px;box-shadow:0 1px 2px #0d25180d,0 24px 44px -26px #0d251880}
+.rxs img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:#e9efe9;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.rxs figcaption{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;padding:12px 8px 6px}
+.rxs figcaption::before{content:"\2713";grid-row:span 2;width:34px;height:34px;border-radius:50%;background:var(--mint);color:var(--green);display:grid;place-items:center;font-weight:800}
+.rxs b{font:700 clamp(21px,2.1vw,25px)/1.15 "Playfair Display",Georgia,serif;color:var(--ink)}.rxs span{font-size:14px;line-height:1.4;color:var(--mut)}
+.rxr{background:var(--green);color:#fff;overflow:hidden;padding:11px 0;font:600 14px/1.2 Inter,system-ui,sans-serif}
+.rxr>div{display:flex;width:max-content;animation:rxr 46s linear infinite}
+.rxr span{display:inline-flex;align-items:center;white-space:nowrap}.rxr span::after{content:"\2726";color:var(--amber);margin:0 18px;font-size:12px}
+@keyframes rxr{to{transform:translate3d(-50%,0,0)}}
+@media(prefers-reduced-motion:reduce){.rxr>div{animation:none}}
+"""
+REX_JS = r"""/* Rex carousel: endless, auto-moving, swipe/drag to scroll, pauses on hover */
+(()=>{const c=document.querySelector(".rxc");if(!c)return;
+const t=c.querySelector(".rxt"),base=[...t.children],n=base.length,still=matchMedia("(prefers-reduced-motion: reduce)");
+let W=0,x=0,v=40,fl=0,last=0,hold=0,hover=false,seen=true,raf=0,drag=null;
+c.classList.add("on");
+const add=()=>base.forEach(s=>{const k=s.cloneNode(true);k.setAttribute("aria-hidden","true");k.inert=true;t.append(k)});
+const build=()=>{const old=W;while(t.children.length>n)t.lastElementChild.remove();add();
+ W=t.children[n].offsetLeft-t.children[0].offsetLeft;if(!(W>0)){W=0;return}
+ for(let k=0;k<12&&t.offsetWidth<c.clientWidth+W+4;k++)add();
+ v=Math.max(30,Math.min(64,base[0].offsetWidth/8));
+ x=old?x/old*W:W-(c.clientWidth-base[0].offsetWidth)/2};
+const tick=ts=>{const dt=last?Math.min(.05,(ts-last)/1e3):0;last=ts;
+ if(!drag){if(fl){x+=fl*dt;fl*=Math.exp(-4*dt);if(Math.abs(fl)<8)fl=0}
+  else if(!hover&&!still.matches&&ts>hold)x+=v*dt}
+ if(W){x=(x%W+W)%W;t.style.transform="translate3d("+(-x).toFixed(2)+"px,0,0)"}
+ raf=seen?requestAnimationFrame(tick):0};
+const go=()=>{if(!raf){last=0;raf=requestAnimationFrame(tick)}};
+c.addEventListener("pointerdown",e=>{if(e.button>0)return;fl=0;drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:x,on:false,px:x,pt:performance.now(),vx:0}});
+c.addEventListener("pointermove",e=>{const d=drag;if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.x;
+ if(!d.on){if(Math.abs(dx)<6)return;if(Math.abs(e.clientY-d.y)>Math.abs(dx)){drag=null;return}
+  d.on=true;try{c.setPointerCapture(e.pointerId)}catch(_){}c.classList.add("drag")}
+ x=d.x0-dx;const now=performance.now(),dt=now-d.pt;if(dt>0){d.vx=.8*((x-d.px)/dt*1e3)+.2*d.vx;d.px=x;d.pt=now}});
+const up=e=>{const d=drag;if(!d||e.pointerId!==d.id)return;drag=null;c.classList.remove("drag");
+ if(d.on&&performance.now()-d.pt<90)fl=Math.max(-2600,Math.min(2600,d.vx));hold=performance.now()+1800};
+c.addEventListener("pointerup",up);c.addEventListener("pointercancel",up);
+c.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")hover=true});
+c.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")hover=false});
+build();
+if("ResizeObserver"in window){let w=c.clientWidth;new ResizeObserver(()=>{if(c.clientWidth!==w){w=c.clientWidth;build()}}).observe(c)}
+if("IntersectionObserver"in window)new IntersectionObserver(es=>{seen=es[0].isIntersecting;if(seen)go()}).observe(c);
+document.addEventListener("visibilitychange",()=>{seen=document.visibilityState==="visible";if(seen)go()});
+go()})();
+"""
+
+def rex_band(pre):
+    slides = "".join(
+        f'<figure class="rxs"><img src="{pre}img/rex/{s}-640.webp" srcset="{pre}img/rex/{s}-640.webp 640w, {pre}img/rex/{s}-{w}.webp {w}w" '
+        f'sizes="(max-width:600px) 80vw, 480px" alt="{alt}" width="1280" height="720" decoding="async" draggable="false">'
+        f'<figcaption><b>{t}</b><span>{line}</span></figcaption></figure>' for s, w, t, line, alt in REX_SLIDES)
+    ribbon = "".join(f"<span>{r}</span>" for r in REX_RIBBON) * 4
+    return ('<section class="rxb light" id="rex" aria-labelledby="rxh"><div class="rxh"><div class="wrap">'
+            '<span class="eyebrow">Meet Rex</span><h2 id="rxh">Rent it. <em>Rex does the rest.</em></h2>'
+            '<p class="mut">Free delivery, free installation and free maintenance with every rental. You pay only after installation.</p></div></div>'
+            '<div class="rxc" role="region" aria-roledescription="carousel" aria-label="What every rental includes">'
+            f'<div class="rxt">{slides}</div></div><div class="rxr" aria-hidden="true"><div>{ribbon}</div></div></section>')
+
 def page(city=None):
     C = CONFIG; D = C["domain"]; b = C["brand"]; pre = "../../" if city else ""; home = pre or "./"
     ph1, ph2 = C["phones"]
@@ -656,7 +736,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{D}/img/og.jpg">
 {orders.FONT_PRELOAD}
 {ldj}
-<style>{css()}</style></head><body>
+<style>{css()}{REX_CSS}</style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
 <span>Free delivery · Free maintenance · No hidden charges</span>
 <label>City <select id="city" aria-label="Choose your city"><option value="{home}">All cities</option>{city_opts}</select></label></header>
@@ -672,6 +752,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <div class="chips"><a href="#beds">Beds &amp; Mattresses</a><a href="#study">Study &amp; Chairs</a><a href="#dining">Dining Tables</a><a href="#sofas">Sofas</a><a href="#storage">Wardrobes &amp; Storage</a><a href="#laundry">Appliances</a></div></div>
 <div class="collage" aria-hidden="true"><figure class="a"><img src="{pre}img/real/t/double-bed-with-storage-velvet-1.webp" srcset="{pre}img/real/t/double-bed-with-storage-velvet-1.webp 640w, {pre}img/real/double-bed-with-storage-velvet-1.webp 1200w" sizes="(max-width:900px) 80vw, 420px" alt="" width="640" height="480"></figure><figure class="b"><img src="{pre}img/real/s/lg-single-door-fridge-wine.webp" alt="" width="320" height="240"></figure>
 <figure class="c"><img src="{pre}img/real/s/red-velvet-sofa-3-seater.webp" alt="" width="320" height="240"></figure><figure class="d"><img src="{pre}img/real/s/ro-uv-water-purifier.webp" alt="" width="320" height="240"></figure><img class="badge" src="{pre}img/logo-96.webp" alt="" width="92" height="92"></div></div></section>
+{rex_band(pre)}
 <nav class="rail" aria-label="Categories"><div class="wrap">{rail}</div></nav>
 <div class="band" id="catalogue" style="padding-top:0"><div class="wrap">{secs}</div></div>
 
@@ -781,7 +862,8 @@ $("pinf").addEventListener("submit",e=>{{e.preventDefault();const v=$("pin").val
  m.append(a);render()}});
 render();
 {LIVE_JS.replace("__SRCW__", json.dumps(SRCW)).replace("__SIZES__", SIZES).replace("__PRE__", json.dumps(pre)).replace("__WHERE__", json.dumps(city["name"] if city else "")).replace("__TITLES__", json.dumps(CAT_TITLES, ensure_ascii=False))}
-}}</script></body></html>'''
+}}</script>
+<script>{REX_JS}</script></body></html>'''
 
 def back(slug_, title, desc, h1, body, script=""):
     C = CONFIG; D = C["domain"]; pre = "../"; home = pre; ph1, ph2 = C["phones"]
