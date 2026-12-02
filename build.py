@@ -534,6 +534,10 @@ REX_SLIDES = [  # (file stem in img/rex/, full-size width, title, line, alt text
      "Rex on a step ladder drilling to fit a split AC on the wall"),
     ("rex-easy-monthly-payments", 1024, "Easy monthly payments", "One simple monthly payment. No ownership hassle.",
      "Rex wheeling a new double-door fridge into a kitchen on a hand trolley"),
+    ("rex-free-maintenance", 1024, "Free maintenance &amp; repairs", "We fix it whenever needed, always free.",
+     "Rex connecting the inlet hose of a new front-loading washing machine"),
+    ("rex-no-hidden-charges", 1024, "No hidden charges", "Transparent billing, no surprises.",
+     "Rex carrying a big wooden bed headboard up a flight of stairs"),
     ("rex-checked-cleaned", 1280, "Checked &amp; cleaned", "Every item is checked and cleaned before delivery.",
      "Rex loading boxes into a Rentilla delivery truck"),
 ]
@@ -543,7 +547,7 @@ REX_CSS = r"""
 .rxb{background:var(--bg);padding:clamp(40px,6vw,76px) 0 0;overflow:hidden}
 .rxh{padding:0 max(5vw,16px)}.rxh h2{margin:0}.rxh p{margin:8px 0 0;max-width:52ch}
 .rxc{position:relative;overflow-x:auto;scrollbar-width:none;padding:clamp(22px,3vw,32px) 0 clamp(30px,4vw,46px)}.rxc::-webkit-scrollbar{display:none}
-.rxc.on{overflow:hidden;touch-action:pan-y;cursor:grab;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.rxc.on{overflow:hidden;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
 .rxc.on.drag{cursor:grabbing}
 .rxt{display:flex;gap:clamp(14px,1.8vw,24px);width:max-content;padding:0 max(5vw,16px)}.rxc.on .rxt{padding:0;will-change:transform}
 .rxs{flex:none;width:min(80vw,480px);margin:0;background:#fff;border-radius:22px;padding:10px;box-shadow:0 1px 2px #0d25180d,0 24px 44px -26px #0d251880}
