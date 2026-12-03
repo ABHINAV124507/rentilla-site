@@ -7,6 +7,7 @@ Edit CONFIG / CATS / CITIES and re-run:  python3 build.py
 import json, math, os, html, datetime, shutil, re
 import orders
 import admin_products
+import blog
 
 CONFIG = {
     "domain": "https://rentilla.in",
@@ -670,7 +671,7 @@ def page(city=None):
         many = " many" if len(items) + (1 if promo else 0) > 2 else ""   # more cards than fit on a phone screen
         secs += (f'<section class="sec light{many}" id="{key}"><div class="shead"><div><span class="eyebrow">{E(eb)}</span>'
                  f'<h2>{E(t1)} <em>{E(t2)}</em></h2></div><span class="count">{len(items)} items · from {rs(frm)}</span></div>'
-                 f'<div class="grid">{"".join(card(i, pre, city["name"] if city else "") for i in items)}{promo}</div></section>')
+                 f'{blog.section_links(key, pre, ITEMS)}<div class="grid">{"".join(card(i, pre, city["name"] if city else "") for i in items)}{promo}</div></section>')
     faq_html = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q,a in faqs)
 
     if city:
@@ -740,12 +741,12 @@ All repairs and maintenance are free throughout your rental.</p>
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{D}/img/og.jpg">
 {orders.FONT_PRELOAD}
 {ldj}
-<style>{css()}{REX_CSS}</style></head><body>
+<style>{css()}{REX_CSS}{blog.SITE_CSS}</style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
 <span>Free delivery · Free maintenance · No hidden charges</span>
 <label>City <select id="city" aria-label="Choose your city"><option value="{home}">All cities</option>{city_opts}</select></label></header>
 <nav class="main" aria-label="Main"><div class="wrap">{logo}
-<div class="links"><a href="#catalogue">Furniture</a><a href="#laundry">Appliances</a><a href="#packages">Packages</a><a href="#plan">My plan</a><a href="#cities">Cities</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+<div class="links"><a href="#catalogue">Furniture</a><a href="#laundry">Appliances</a><a href="#packages">Packages</a><a href="#plan">My plan</a><a href="#cities">Cities</a><a href="{pre}blog/">Guides</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
 <a class="btn" href="{pre}order/">Book now</a></div></nav>
 <main>
 <section class="hero band"><div class="wrap"><div>{crumb}
@@ -801,6 +802,7 @@ All repairs and maintenance are free throughout your rental.</p>
 </main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
 <nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
+{blog.footer_nav(pre, ITEMS)}
 <nav class="fcity" aria-label="Cities we deliver to">{fcities}</nav>
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="tel:+91{ph1}">{ph1}</a> · <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="{C["instagram"]}">{C["insta_handle"]}</a></span></div></div></footer>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Actual photos"><button class="lbx" id="lbx" type="button" aria-label="Close photos">×</button>
@@ -895,12 +897,13 @@ def back(slug_, title, desc, h1, body, script=""):
 </style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div><span>Free delivery · Free maintenance · No hidden charges</span></header>
 <nav class="main" aria-label="Main"><div class="wrap">{logo}
-<div class="links"><a href="{home}#catalogue">Catalogue</a><a href="{home}#packages">Packages</a><a href="{pre}about/">About</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a></div>
+<div class="links"><a href="{home}#catalogue">Catalogue</a><a href="{home}#packages">Packages</a><a href="{pre}blog/">Guides</a><a href="{pre}about/">About</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a></div>
 <a class="btn" data-wa href="https://wa.me/{C["whatsapp"]}">Book now</a></div></nav>
 <main><section class="hero band" style="padding-block:clamp(36px,5vw,64px)"><div class="wrap"><div><div class="crumb"><a href="{home}">Home</a> / {E(title.split(" | ")[0])}</div><h1 style="font-size:clamp(34px,5vw,54px)">{h1}</h1></div></div></section>
 <section class="band light"><div class="wrap doc">{body}</div></section></main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
 <nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
+{blog.footer_nav(pre, ITEMS)}
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="mailto:{C["founder"]}">{C["founder"]}</a></span></div></div></footer>
 <aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a></aside>
 <script>{{const WA="{C["whatsapp"]}";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent({json.dumps(hello)}));{script}}}</script>
@@ -1026,10 +1029,15 @@ def main():
     for k,(t,d,h,b,*sc) in bp.items():
         os.makedirs(f"{OUT}/{k}", exist_ok=True)
         open(f"{OUT}/{k}/index.html","w").write(back(k,t,d,h,b,*(sc or [""])))
+    # renting guides (/blog/): prices and photos come from the live catalogue loaded above
+    blog_urls = blog.write_all(OUT, CONFIG, ITEMS, STATIC_ITEMS, CITY, css(), orders.FONT_PRELOAD, orders.TRACK_JS, WA_SVG,
+                               lambda i, pre: isrc(i["thumb"], pre))
+    print("Guides:", max(0, len(blog_urls) - 1))
     today = datetime.date.today().isoformat(); D = CONFIG["domain"]
-    urls = [(D+"/","1.0")] + [(f"{D}/{k}/","0.5") for k in bp] + [(D+"/order/","0.9")] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8") for c in CITY]
+    urls = [(D+"/","1.0",today)] + [(f"{D}/{k}/","0.5",today) for k in bp] + [(D+"/order/","0.9",today)] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8", today) for c in CITY]
+    urls += [(u, "0.7", lm) for u, lm in blog_urls]
     open(f"{OUT}/sitemap.xml","w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p in urls) + "</urlset>\n")
+        + "".join(f"  <url><loc>{u}</loc><lastmod>{lm}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p,lm in urls) + "</urlset>\n")
     open(f"{OUT}/robots.txt","w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /driver/\nDisallow: /track/\nSitemap: {D}/sitemap.xml\n")
     print(len(ITEMS), "items;", len(CITY), "city pages")
 
