@@ -8,6 +8,7 @@ import json, math, os, html, datetime, shutil, re
 import orders
 import admin_products
 import blog
+import citylocal
 
 CONFIG = {
     "domain": "https://rentilla.in",
@@ -623,6 +624,8 @@ def page(city=None):
         h1 = f'Furniture &amp; appliances <em>on</em> rent in {E(c)}.'
         lede = (f"Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep in {c}. "
                 "One simple monthly payment. No ownership hassle.")
+        if citylocal.is_local(city):   # college towns: their own description and hero line
+            desc, lede = citylocal.desc(city), citylocal.lede(city)
     else:
         title = "Furniture & Appliances on Rent in Delhi NCR | Rentilla"; zc = ""
         desc = (f"Furniture & appliances on rent in Delhi NCR and nearby cities from ₹{MIN_PRICE}/month: beds, sofas, fridges, "
@@ -631,7 +634,7 @@ def page(city=None):
         h1 = 'Premium furniture &amp; appliances <em>on</em> rent.'
         lede = ("Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep. "
                 "One simple monthly payment. No ownership hassle.")
-    faqs = faq_for(city)
+    faqs = (citylocal.faqs(city, ITEMS, C["min_order"]) if citylocal.is_local(city) else []) + faq_for(city)
 
     offers = [{"@type":"Offer","priceCurrency":"INR","price":i["price"],
                "itemOffered":{"@type":"Product","name":i["name"],"image":(i["images"][0] if i["images"][0].startswith("https://") else f"{D}/{i['images'][0]}")},
@@ -652,7 +655,8 @@ def page(city=None):
             {"@type":"ListItem","position":1,"name":"Home","item":D+"/"},
             {"@type":"ListItem","position":2,"name":f"Rent in {city['name']}","item":url}]})
         ld.append({"@context":"https://schema.org","@type":"WebPage","url":url,"name":title,"inLanguage":"en-IN",
-            "author":{"@id":D+"/about/#founder","@type":"Person","name":C["founder_name"]},"publisher":{"@id":D+"/#business"}})
+            "author":{"@id":D+"/about/#founder","@type":"Person","name":C["founder_name"]},"publisher":{"@id":D+"/#business"},
+            **({"mentions": citylocal.mentions(city)} if citylocal.is_local(city) else {})})
         ld.append({"@context":"https://schema.org","@type":"Service","serviceType":"Furniture and appliance rental",
             "provider":{"@id":D+"/#business"},"areaServed":{"@type":"City","name":city["name"],"containedInPlace":{"@type":"State","name":city["state"]}}})
     ldj = "\n".join(f'<script type="application/ld+json">{json.dumps(x,ensure_ascii=False)}</script>' for x in ld)
@@ -702,9 +706,11 @@ def page(city=None):
                   f"Need less? Send it as a special request and our team will see what’s possible.")
         also_p = ((f"Around {cn} we also deliver to {E(AROUND[city['name']])}. " if city["name"] in AROUND else "")
                   + (f"We also deliver in {E(', '.join(same))} and the towns around them." if same else f"We also deliver to the towns around {cn}."))
-        seo = f'''<section class="band light"><div class="wrap seo"><h2>Renting in {cn}, <em>made simple</em></h2>
-<p>{intro_p}</p>
-<p>{zone_p}</p>
+        local = (f'<div class="wrap local" id="students">{citylocal.section(city, ITEMS, pre, C["min_order"], {g["slug"] for g in blog.published(ITEMS)})}</div>\n'
+                 if citylocal.is_local(city) else "")
+        intro_html = "" if local else f"<p>{intro_p}</p>\n"
+        seo = f'''<section class="band light">{local}<div class="wrap seo"><h2>Renting in {cn}, <em>made simple</em></h2>
+{intro_html}<p>{zone_p}</p>
 <p>There is one simple monthly plan (6-month lock-in) with a refundable deposit of two months’ rent. No term plans, no confusing tiers.
 All repairs and maintenance are free throughout your rental.</p>
 <p>{also_p} For larger orders we can often go further too. Call or WhatsApp
@@ -741,7 +747,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{D}/img/og.jpg">
 {orders.FONT_PRELOAD}
 {ldj}
-<style>{css()}{REX_CSS}{blog.SITE_CSS}</style></head><body>
+<style>{css()}{REX_CSS}{blog.SITE_CSS}{citylocal.CSS}</style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
 <span>Free delivery · Free maintenance · No hidden charges</span>
 <label>City <select id="city" aria-label="Choose your city"><option value="{home}">All cities</option>{city_opts}</select></label></header>
