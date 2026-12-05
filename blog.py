@@ -116,9 +116,13 @@ def areas(c, thing):
     near = [x for x in sorted(c.cities, key=lambda x: x["km"]) if x["km"] <= c.cfg["near_km"]]
     pick = [x for x in near if x["slug"] in ("delhi", "noida", "gurugram", "ghaziabad", "faridabad", "greater-noida")] or near[:6]
     links = ", ".join(f'<a href="{c.city(x["slug"])}">{E(x["name"])}</a>' for x in pick[:-1]) + f' and <a href="{c.city(pick[-1]["slug"])}">{E(pick[-1]["name"])}</a>'
+    # college towns with their own local pages (citylocal.py), in order of distance from Delhi
+    tw = [x for s in ("rohtak", "meerut", "aligarh", "mathura", "dehradun") for x in c.cities if x["slug"] == s]
+    towns = ("including college towns like " + ", ".join(f'<a href="{c.city(x["slug"])}">{E(x["name"])}</a>' for x in tw[:-1])
+             + f' and <a href="{c.city(tw[-1]["slug"])}">{E(tw[-1]["name"])}</a>') if len(tw) > 1 else "from Agra and Jaipur to Dehradun and Chandigarh"
     return (f"<p>We deliver {thing}s across Delhi NCR with no minimum order, including {links}. "
             f"We also deliver to <a href=\"{c.pre}#cities\">{len(c.cities)} cities</a> up to about {c.cfg['radius_km']} km from Delhi, "
-            f"from Agra and Jaipur to Dehradun and Chandigarh. Outside Delhi NCR the minimum order is {c.min_order} a month in rent; "
+            f"{towns}. Outside Delhi NCR the minimum order is {c.min_order} a month in rent; "
             f"smaller orders can be sent as a special request.</p>")
 
 def min_faq(c, thing):
