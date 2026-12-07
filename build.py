@@ -304,6 +304,10 @@ E = html.escape
 rs = lambda n: f"₹{n:,}"
 CITY = [dict(name=n, state=s, lat=la, lon=lo, slug=slug(n), km=round(km(HUB,(la,lo)))) for n,s,la,lo in CITIES]
 CITY = [c for c in CITY if c["km"] <= CONFIG["radius_km"]]
+# tourist and hill-station pages: kept live for visitors but out of Google, the footer and the sitemap
+NOINDEX_CITIES = {"chail", "kasauli", "chakrata", "morni-hills", "dhanaulti", "mussoorie", "nainital",
+                  "jim-corbett", "lansdowne", "sariska", "mandawa", "fatehpur-sikri"}
+indexed = lambda c: c["slug"] not in NOINDEX_CITIES
 def zone_of(city):
     """near = Delhi NCR core (no minimum order); far = everywhere else (minimum order applies)."""
     return "near" if city["km"] <= CONFIG["near_km"] else "far"
@@ -722,7 +726,7 @@ All repairs and maintenance are free throughout your rental.</p>
     else:
         city_list = "".join(f'<a href="rent/{x["slug"]}/">{E(x["name"])}</a>' for x in sorted(CITY,key=lambda x:x["name"]))
         cities_head = 'Cities we <em>deliver to</em>'; seo = ""; crumb = ""
-    fcities = "".join(f'<a href="{pre}rent/{x["slug"]}/">Rent in {E(x["name"])}</a>' for x in CITY)
+    fcities = "".join(f'<a href="{pre}rent/{x["slug"]}/">Rent in {E(x["name"])}</a>' for x in CITY if indexed(x))
     hello = f"Hi Rentilla, I want to rent furniture/appliances{' in '+city['name'] if city else ''}."
     pdata = {i["key"]:{"n":i["name"],"p":i["price"],"u":i["unit"],"i":isrc(i["thumb"], pre)} for i in ITEMS}
     gal_all = [[f"{pre}img/real/{g}.webp", PHOTOS[g]] for g in GALLERY]
@@ -736,10 +740,11 @@ All repairs and maintenance are free throughout your rental.</p>
                f"No minimum order in {E(city['name'])} · free delivery &amp; installation" if zc == "near" else
                f"Minimum order in {E(city['name'])}: {mo_min}/month · free delivery &amp; installation")
 
+    robots_tags = ('<meta name="robots" content="noindex,follow">' if city and not indexed(city) else
+                   f'<link rel="canonical" href="{url}">\n<meta name="robots" content="index,follow,max-image-preview:large">')
     return f'''<!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{E(title)}</title><meta name="description" content="{E(desc)}"><link rel="canonical" href="{url}">
-<meta name="robots" content="index,follow,max-image-preview:large"><meta name="theme-color" content="#0d2518">
+<title>{E(title)}</title><meta name="description" content="{E(desc)}">{robots_tags}<meta name="theme-color" content="#0d2518">
 <link rel="icon" type="image/png" href="{pre}img/favicon.png"><link rel="apple-touch-icon" href="{pre}img/logo.png">
 <meta name="geo.region" content="IN"><meta name="geo.placename" content="{E(city['name'] if city else 'Delhi')}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="{b}"><meta property="og:title" content="{E(title)}">
@@ -1040,7 +1045,7 @@ def main():
                                lambda i, pre: isrc(i["thumb"], pre))
     print("Guides:", max(0, len(blog_urls) - 1))
     today = datetime.date.today().isoformat(); D = CONFIG["domain"]
-    urls = [(D+"/","1.0",today)] + [(f"{D}/{k}/","0.5",today) for k in bp] + [(D+"/order/","0.9",today)] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8", today) for c in CITY]
+    urls = [(D+"/","1.0",today)] + [(f"{D}/{k}/","0.5",today) for k in bp] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8", today) for c in CITY if indexed(c)]
     urls += [(u, "0.7", lm) for u, lm in blog_urls]
     open(f"{OUT}/sitemap.xml","w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc><lastmod>{lm}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p,lm in urls) + "</urlset>\n")

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Book Furniture &amp; Appliances on Rent | Rentilla</title><meta name="description" content="Pick your furniture and appliances, see your monthly rent, and book in 2 minutes. Free delivery. Pay after installation."><link rel="canonical" href="https://rentilla.in/order/"><meta name="robots" content="index,follow">
+<title>Book Furniture &amp; Appliances on Rent | Rentilla</title><meta name="description" content="Pick your furniture and appliances, see your monthly rent, and book in 2 minutes. Free delivery. Pay after installation."><meta name="robots" content="noindex,follow">
 <meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="../img/favicon.png">
 <meta property="og:title" content="Book Furniture &amp; Appliances on Rent | Rentilla"><meta property="og:description" content="Pick your furniture and appliances, see your monthly rent, and book in 2 minutes. Free delivery. Pay after installation."><meta property="og:image" content="https://rentilla.in/img/og.jpg">
 <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair-italic.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/krona-one.woff2" as="font" type="font/woff2" crossorigin>
@@ -158,7 +158,6 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 .locbox{display:grid;gap:8px}.locbox .btn{justify-self:start;min-height:44px}.pinmap{height:300px;border-radius:14px;overflow:hidden;position:relative;background:#e8ece8}
 .pinmap .leaflet-tile-pane{filter:saturate(.6)}.cross{position:absolute;left:50%;top:50%;z-index:500;pointer-events:none;transform:translate(-50%,-100%)}.cross svg{filter:drop-shadow(0 2px 2px #0006)}
 </style></head><body>
-<div class="demo" id="demo" hidden>Demo mode: not connected to the database yet. Orders are kept in this browser only.</div>
 <header class="oh" id="top"><a class="logo" href="../"><img src="../img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a><h1>Book your rental in <em>2 minutes</em></h1>
 <p>Pick what you need, see your monthly rent, and we’ll deliver and install it free.</p>
 <div class="trust"><span>✓ Pay after installation</span><span>✓ Free delivery &amp; maintenance</span><span>✓ One monthly plan (6-month lock-in)</span></div></header>
@@ -208,7 +207,7 @@ const getSb=()=>sbP||(sbP=new Promise((ok,no)=>{const s=document.createElement("
  s.onload=()=>window.supabase?ok(window.supabase.createClient(CFG.url,CFG.key)):no(new Error("database library missing"));
  s.onerror=()=>{s.remove();no(new Error("connection problem"))};document.head.appendChild(s)}).catch(e=>{sbP=null;throw e}));
 if(live)getSb().catch(()=>{});
-if(!live)$("demo").hidden=false;
+if(!live){const d=document.createElement("div");d.className="demo";d.textContent="Demo mode: not connected to the database yet. Orders are kept in this browser only.";document.body.prepend(d)}
 const qs=new URLSearchParams(location.search), src={};
 for(const k of ["utm_source","utm_medium","utm_campaign","utm_content","fbclid"])if(qs.get(k))src[k]=qs.get(k).slice(0,200);
 const q={};
