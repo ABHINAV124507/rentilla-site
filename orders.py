@@ -27,10 +27,10 @@ def secure(doc):
 SB_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
 STATUSES = ["New", "KYC pending", "KYC verified", "Order in process", "Out for delivery", "Delivered", "Returned", "Cancelled"]
 
-def head(title, desc, pre, css, extra_css, noindex=False, canonical=""):
+def head(title, desc, pre, css, extra_css, noindex=False, canonical="", robots=""):
     return f"""<!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{E(title)}</title><meta name="description" content="{E(desc)}">{'<meta name="robots" content="noindex,nofollow">' if noindex else f'<link rel="canonical" href="{canonical}"><meta name="robots" content="index,follow">'}
+<title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else '<meta name="robots" content="noindex,nofollow">' if noindex else f'<link rel="canonical" href="{canonical}"><meta name="robots" content="index,follow">'}
 <meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="{pre}img/favicon.png">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:image" content="https://rentilla.in/img/og.jpg">
 {FONT_PRELOAD}
@@ -85,7 +85,7 @@ const getSb=()=>sbP||(sbP=new Promise((ok,no)=>{const s=document.createElement("
  s.onload=()=>window.supabase?ok(window.supabase.createClient(CFG.url,CFG.key)):no(new Error("database library missing"));
  s.onerror=()=>{s.remove();no(new Error("connection problem"))};document.head.appendChild(s)}).catch(e=>{sbP=null;throw e}));
 if(live)getSb().catch(()=>{});
-if(!live)$("demo").hidden=false;
+if(!live){const d=document.createElement("div");d.className="demo";d.textContent="Demo mode: not connected to the database yet. Orders are kept in this browser only.";document.body.prepend(d)}
 const qs=new URLSearchParams(location.search), src={};
 for(const k of ["utm_source","utm_medium","utm_campaign","utm_content","fbclid"])if(qs.get(k))src[k]=qs.get(k).slice(0,200);
 const q={};
@@ -212,8 +212,7 @@ def order_page(CONFIG, ITEMS, CATS, css, cities=()):
           .replace("__CITYZ__", json.dumps({s: [n, z] for s, n, z in cities}, ensure_ascii=False)))
     logo = f'<a class="logo" href="{pre}"><img src="{pre}img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>'
     return head("Book Furniture & Appliances on Rent | Rentilla", "Pick your furniture and appliances, see your monthly rent, and book in 2 minutes. Free delivery. Pay after installation.",
-                pre, css, ORDER_CSS + PIN_CSS, canonical=C["domain"] + "/order/") + f"""
-<div class="demo" id="demo" hidden>Demo mode: not connected to the database yet. Orders are kept in this browser only.</div>
+                pre, css, ORDER_CSS + PIN_CSS, robots="noindex,follow") + f"""
 <header class="oh" id="top">{logo}<h1>Book your rental in <em>2 minutes</em></h1>
 <p>Pick what you need, see your monthly rent, and we’ll deliver and install it free.</p>
 <div class="trust"><span>✓ Pay after installation</span><span>✓ Free delivery &amp; maintenance</span><span>✓ One monthly plan (6-month lock-in)</span></div></header>
