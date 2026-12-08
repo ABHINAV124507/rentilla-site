@@ -21,7 +21,7 @@ create policy "team reads settings" on public.site_settings for select to authen
 create table if not exists public.reminder_log (
   id uuid primary key default gen_random_uuid(),
   order_id uuid references public.orders(id) on delete cascade,
-  kind text not null check (kind in ('before3', 'due', 'test')),
+  kind text not null check (kind in ('before3', 'due', 'test', 'ap_predebit', 'ap_invite', 'ap_nudge', 'ap_on', 'ap_receipt', 'ap_failed', 'ap_halted', 'ap_cancelled', 'ap_ended', 'ap_alert')),
   due_date date,
   email text not null,
   created_at timestamptz not null default now(),
@@ -34,6 +34,12 @@ create table if not exists public.reminder_log (
   sent_by text
 );
 create unique index if not exists reminder_log_once on public.reminder_log (order_id, kind, due_date) where kind <> 'test';
+-- autopay emails (src/autopay.sql) share this log: ref names the moment (sent once), meta keeps what's needed to send it again
+alter table public.reminder_log add column if not exists ref text;
+alter table public.reminder_log add column if not exists meta jsonb;
+alter table public.reminder_log drop constraint if exists reminder_log_kind_check;
+alter table public.reminder_log add constraint reminder_log_kind_check check (kind in ('before3', 'due', 'test', 'ap_predebit', 'ap_invite', 'ap_nudge', 'ap_on', 'ap_receipt', 'ap_failed', 'ap_halted', 'ap_cancelled', 'ap_ended', 'ap_alert'));
+create unique index if not exists reminder_log_ref on public.reminder_log (kind, ref) where ref is not null;
 create index if not exists reminder_log_recent on public.reminder_log (created_at desc);
 alter table public.reminder_log enable row level security;
 drop policy if exists "team reads reminders" on public.reminder_log;
@@ -54,7 +60,7 @@ end $$;
 create or replace function public.reminder_email(p_order uuid, p_kind text, p_test boolean default false)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare o public.orders; rent integer; upi text; payee text; first text; due date; items text; link text; amount text;
-        day_txt text; subj text; head text; pay text; html text; txt text; late boolean;
+        day_txt text; subj text; head text; pay text; html text; txt text; late boolean; offer boolean := false;
 begin
   select * into o from public.orders where id = p_order;
   if o.track_id is null then update public.orders set track_id = gen_random_uuid() where id = o.id returning track_id into o.track_id; end if;
@@ -78,6 +84,8 @@ begin
     head := 'This is a friendly reminder that your next month’s rent is due on ' || day_txt || '.';
   end if;
   if p_test then subj := '[Test] ' || subj; end if;
+  -- once autopay is live (a real Razorpay mandate exists), every manual-payment reminder mentions it
+  begin offer := exists (select 1 from public.autopay where mode = 'live'); exception when undefined_table then offer := false; end;
   pay := case when upi is not null then
     '<p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#33423a">Or pay from any UPI app to <b>' || html_esc(upi) || '</b> (' || html_esc(payee) ||
     ') and write <b>' || html_esc(o.code) || '</b> in the note.</p>' else '' end;
@@ -96,6 +104,7 @@ begin
     || '<p style="margin:22px 0"><a href="' || html_esc(link) || '" style="display:inline-block;background:#1d7a45;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 24px;border-radius:10px;font-size:16px">Pay ' || html_esc(amount) || ' by UPI</a></p>'
     || pay
     || '<p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#33423a">Already paid? Thank you, please ignore this email. You can reply with the payment screenshot if you like.</p>'
+    || case when offer then '<p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#33423a">Tired of paying every month? Reply <b>autopay</b> and we’ll send you a secure link to pay automatically by UPI AutoPay, card or bank mandate. It’s free and you can cancel any time.</p>' else '' end
     || '<p style="margin:0;font-size:14px;line-height:1.5;color:#33423a">Questions? Reply to this email or WhatsApp us on __PHONE__.</p>'
     || '</td></tr><tr><td style="padding:14px 24px;background:#f7f9f7;color:#6b7a70;font-size:12px;line-height:1.5">Rentilla · furniture and appliances on rent · <a href="https://rentilla.in" style="color:#1d7a45">rentilla.in</a><br>'
     || 'You are getting this because you rent from Rentilla (order ' || html_esc(o.code) || ').</td></tr></table></td></tr></table></body></html>';
@@ -103,7 +112,9 @@ begin
     || 'Amount: ' || amount || chr(10) || 'Due date: ' || day_txt || chr(10) || 'Order: ' || o.code || chr(10) || 'Items: ' || coalesce(items, '') || chr(10) || chr(10)
     || 'Pay by UPI: ' || link || chr(10)
     || case when upi is not null then 'Or pay from any UPI app to ' || upi || ' (' || payee || ') with ' || o.code || ' in the note.' || chr(10) else '' end
-    || chr(10) || 'Already paid? Thank you, please ignore this email.' || chr(10) || 'Questions? Reply to this email or WhatsApp us on __PHONE__.'
+    || chr(10) || 'Already paid? Thank you, please ignore this email.' || chr(10)
+    || case when offer then 'Tired of paying every month? Reply "autopay" and we’ll send you a secure link to pay automatically. It’s free and you can cancel any time.' || chr(10) else '' end
+    || 'Questions? Reply to this email or WhatsApp us on __PHONE__.'
     || chr(10) || chr(10) || 'Team Rentilla · rentilla.in';
   return jsonb_build_object('to', o.email, 'subject', subj, 'html', html, 'text', txt);
 end $$;
@@ -131,18 +142,26 @@ begin
   select decrypted_secret into k from vault.decrypted_secrets where name = 'resend_api_key';
   if k is null then return json_build_object('ok', false, 'reason', 'No email key saved'); end if;
   for r in
-    select o.id, o.email, o.paid_until, x.kind from public.orders o
-      cross join lateral (select case when o.paid_until between today - 1 and today then 'due'
-                                      when o.paid_until between today + 1 and today + 3 then 'before3' end as kind) x
+    select o.id, o.email, d.due, x.kind, ap.id as ap_id from public.orders o
+      -- autopay customers (src/autopay.sql): the date that matters is Razorpay's next debit
+      left join lateral (select a.id, a.status, (a.next_debit_at at time zone 'Asia/Kolkata')::date as next_on from public.autopay a
+                          where a.order_id = o.id and a.status in ('authenticated', 'active', 'pending') order by a.created_at desc limit 1) ap on true
+      cross join lateral (select case when ap.status is not null then coalesce(ap.next_on, o.paid_until) else o.paid_until end as due) d
+      cross join lateral (select case
+                                   when ap.status = 'pending' then null   -- a debit failed and Razorpay is retrying: no pay link, so nobody pays twice
+                                   when ap.status is not null then case when d.due between today + 1 and today + 3 then 'ap_predebit' end
+                                   when d.due between today - 1 and today then 'due'
+                                   when d.due between today + 1 and today + 3 then 'before3' end as kind) x
      where o.status = 'Delivered' and x.kind is not null and o.email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'
-       and not exists (select 1 from public.reminder_log l where l.order_id = o.id and l.kind = x.kind and l.due_date = o.paid_until
+       and not exists (select 1 from public.reminder_log l where l.order_id = o.id and l.kind = x.kind and l.due_date = d.due
                        and l.status in ('queued', 'sent', 'failed'))
-     order by (x.kind = 'due') desc, o.paid_until
+     order by (x.kind = 'due') desc, d.due
      limit greatest(1, least(coalesce(p_limit, 8), 50))
   loop
-    m := public.reminder_email(r.id, r.kind, false);
-    req := public.resend_post(k, m, 'rentilla/' || r.kind || '/' || r.id || '/' || r.paid_until);
-    insert into public.reminder_log (order_id, kind, due_date, email, request_id, sent_by) values (r.id, r.kind, r.paid_until, r.email, req, 'schedule')
+    m := case when r.kind = 'ap_predebit' then public.autopay_email(r.id, 'ap_predebit', jsonb_build_object('ap', r.ap_id, 'due', r.due))
+              else public.reminder_email(r.id, r.kind, false) end;
+    req := public.resend_post(k, m, 'rentilla/' || r.kind || '/' || r.id || '/' || r.due);
+    insert into public.reminder_log (order_id, kind, due_date, email, request_id, sent_by) values (r.id, r.kind, r.due, r.email, req, 'schedule')
       on conflict (order_id, kind, due_date) where kind <> 'test'
       do update set attempts = public.reminder_log.attempts + 1, request_id = excluded.request_id, status = 'queued', created_at = now(), http_status = null, error = null;
     n := n + 1;

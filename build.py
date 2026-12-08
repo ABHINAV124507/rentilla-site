@@ -22,6 +22,10 @@ CONFIG = {
     "founder": "founder@rentilla.in",
     "founder_name": "Abhinav Gupta",
     "founder_city": "New Delhi",
+    # shown on the contact page (payment partners ask for the business's legal details)
+    "legal_name": "Rentilla",
+    "legal_form": "a registered partnership firm (GST registered)",
+    "office_address": "",             # registered office address, exactly as on the GST certificate
     "radius_km": 350,                 # city pages for places within about 350 km of Delhi
     # Start of every pincode in the usual delivery area (about 350 km by road from Delhi).
     # Pincodes outside it can still send a special order request; the team confirms case by case.
@@ -812,7 +816,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <a class="btn amber" data-wa href="https://wa.me/{C["whatsapp"]}">Book now on WhatsApp</a></div></section>
 </main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
-<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
+<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
 {blog.footer_nav(pre, ITEMS)}
 <nav class="fcity" aria-label="Cities we deliver to">{fcities}</nav>
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="tel:+91{ph1}">{ph1}</a> · <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="{C["instagram"]}">{C["insta_handle"]}</a></span></div></div></footer>
@@ -913,7 +917,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <main><section class="hero band" style="padding-block:clamp(36px,5vw,64px)"><div class="wrap"><div><div class="crumb"><a href="{home}">Home</a> / {E(title.split(" | ")[0])}</div><h1 style="font-size:clamp(34px,5vw,54px)">{h1}</h1></div></div></section>
 <section class="band light"><div class="wrap doc">{body}</div></section></main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
-<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a></nav>
+<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
 {blog.footer_nav(pre, ITEMS)}
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="mailto:{C["founder"]}">{C["founder"]}</a></span></div></div></footer>
 <aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a></aside>
@@ -921,7 +925,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <script src="{pre}config.js"></script><script>{orders.TRACK_JS}</script></body></html>"""
 
 def back_pages():
-    C = CONFIG; ph1, ph2 = C["phones"]
+    C = CONFIG; ph1, ph2 = C["phones"]; pre = "../"    # every page here lives one folder down (/terms/, /autopay/ ...)
     m = lambda e: f'<a href="mailto:{e}">{e}</a>'
     mails = f"""<div class="mail"><div><small>Sales, bookings &amp; packages</small>{m(C["email"])}</div>
 <div><small>Complaints &amp; service issues</small>{m(C["complaints"])}</div>
@@ -944,7 +948,9 @@ def back_pages():
       'Get in <em>touch</em>',
       f"""<p>Our team will build the perfect package for you within hours, not days.</p>
 <div class="mail"><div><small>Call / WhatsApp</small><a href="tel:+91{ph1}">{ph1}</a><br><a href="tel:+91{ph2}">{ph2}</a></div><div><small>Instagram</small><a href="{C["instagram"]}">{C["insta_handle"]}</a></div></div>
-{mails}<p class="mut">We deliver across Delhi NCR and the cities around it, and for larger orders we can often go further.</p>""")
+{mails}<p class="mut">We deliver across Delhi NCR and the cities around it, and for larger orders we can often go further.</p>
+<h2>Business details</h2><p><b>{E(C["legal_name"])}</b>, {E(C["legal_form"])}.{('<br>Registered office: ' + E(C["office_address"])) if C.get("office_address") else ""}</p>
+<p>Policies: <a href="{pre}terms/">Terms &amp; conditions</a> · <a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a> · <a href="{pre}shipping-delivery/">Delivery &amp; installation</a> · <a href="{pre}privacy/">Privacy</a> · <a href="{pre}autopay/">Rent autopay</a></p>""")
     pages["complaints"] = ("Raise a Complaint | Rentilla",
       f"Raise a complaint about a Rentilla delivery, product, repair or billing issue. Email {C['complaints']}.",
       'Raise a <em>complaint</em>',
@@ -968,23 +974,84 @@ document.getElementById("fmsg").textContent="Your email app should open with the
 <h2>Security deposit</h2><ul><li>A refundable deposit equal to two months of your total monthly rent.</li>
 <li>Deposits are refunded when items are returned in good condition, after adjusting any unpaid rent or damage beyond normal wear.</li></ul>
 <h2>Payment</h2><ul><li>No prepayment is required. You pay after the items are delivered, inspected and installed.</li><li>Payment status and due dates are shared with you; reminders are sent before each due date.</li>
+<li>You can pay the monthly rent by UPI each month, or set up <a href="{pre}autopay/">autopay</a> (UPI AutoPay, card or bank mandate). Autopay is optional and free.</li>
 <li>To secure rented items, Rentilla may ask for a UPI mandate authorising deduction of an agreed amount if items are not returned.</li></ul>
+<h2 id="autopay">Autopay (optional)</h2><ul>
+<li>When you set up autopay, you authorise Rentilla, through its payment partner Razorpay, to debit your monthly rent (the fixed amount shown on the approval link) every month on your due date, from the first to the last debit date shown, unless you cancel earlier.</li>
+<li>Your bank or UPI app notifies you at least 24 hours before each debit. You may skip a debit or cancel the mandate at any time through your UPI app, bank or card issuer, or by writing to us. Cancelling autopay doesn’t end the rental: the rent remains payable by UPI.</li>
+<li>If a debit fails, it is retried automatically for up to 3 days. After that, the rent is payable by UPI.</li>
+<li>We cancel the mandate when your rental ends, and if your rent changes we cancel it and send a new link for the new amount. Anything debited after the rental has ended, or debited in error, is refunded as set out in the <a href="{pre}refund-cancellation/">cancellation &amp; refund policy</a>.</li>
+<li>Rentilla charges nothing for autopay.</li></ul>
 <h2>KYC</h2><p>A valid photo ID and address proof are required before delivery.</p>
 <h2>Delivery, maintenance and returns</h2><ul><li>Delivery, assembly and installation are free within our service area (Delhi NCR, the cities listed on our website and the towns around them). For larger orders we may also deliver outside this area; we confirm this with you before accepting the order.</li>
 <li>Outside Delhi NCR the minimum order is {rs(C["min_order"])} a month in rent. Smaller orders can be sent as a special request, which we confirm case by case.</li>
 <li>Repairs and maintenance are free during the tenure. Report issues to {m(C["complaints"])} or call {ph1}.</li>
 <li>Items remain Rentilla’s property. Please don’t sell, sub-let or move them to another address without telling us.</li><li>At the end of the tenure we pick up the items from your address.</li></ul>
+<h2>Cancellation and refunds</h2><p>See the <a href="{pre}refund-cancellation/">cancellation &amp; refund policy</a> and the <a href="{pre}shipping-delivery/">delivery &amp; installation policy</a>.</p>
+<h2>Governing law</h2><p>These terms are governed by the laws of India, and the courts at New Delhi have jurisdiction.</p>
 <h2>Contact</h2>{mails}<p class="note">These terms summarise Rentilla’s rental policy. Your order confirmation and rental agreement may include further details.</p>""")
     pages["privacy"] = ("Privacy Policy | Rentilla",
       "How Rentilla collects, uses and protects your personal information and KYC documents.",
       'Privacy <em>policy</em>',
       f"""<p>Rentilla respects your privacy. This page explains what we collect and why.</p>
 <h2>What we collect</h2><ul><li>Name, phone number, email address and delivery address with pincode.</li><li>KYC documents (photo ID and address proof) for verification.</li><li>Order, payment status and rental history.</li></ul>
-<h2>How we use it</h2><ul><li>To verify your identity, deliver and install items, and manage your rental.</li><li>To send order updates and payment reminders by WhatsApp, SMS or email.</li><li>To handle complaints and service requests.</li></ul>
+<h2>How we use it</h2><ul><li>To verify your identity, deliver and install items, and manage your rental.</li><li>To send order updates, payment reminders and receipts by WhatsApp, SMS or email.</li><li>To handle complaints and service requests.</li></ul>
+<h2>Payments and autopay</h2><ul><li>Online payments and autopay are processed by Razorpay Software Private Limited, our payment partner. You enter your UPI, card or bank details only on Razorpay’s secure page.</li>
+<li>Rentilla never sees or stores your UPI PIN, full card number, CVV or net-banking password.</li>
+<li>From Razorpay we receive the payment status, amount, date, the type of method (UPI, card or bank) and the payment and mandate references, which we keep with your rental record.</li></ul>
 <h2>Visit counting</h2><p>To see how many people use the website, it counts visits anonymously: a random ID kept in your browser, the page you are on, the website or ad that sent you, and whether you are on a phone or a computer. It doesn’t record your name, number or location.</p>
-<h2>What we don’t do</h2><p>We don’t sell your personal information. We share it only with staff and service partners who need it to deliver your order, or where the law requires.</p>
+<h2>What we don’t do</h2><p>We don’t sell your personal information. We share it only with our staff and with the service partners who need it to run your rental: our database host (Supabase), our email service (Resend), our payment partner (Razorpay) and our delivery team. We also share it where the law requires.</p>
+<h2>How long we keep it</h2><p>While you rent from us, and afterwards for as long as tax and accounting laws require us to keep payment and invoice records.</p>
 <h2>Your choices</h2><p>To see, correct or delete your information, or to ask a privacy question, write to {m(C["founder"])}.</p>
+<h2>Grievance officer</h2><p>{E(C["founder_name"])}, Founder, {m(C["founder"])}. We acknowledge every request within 48 hours.</p>
 <h2>Contact</h2>{mails}""")
+    pages["autopay"] = ("Rent Autopay: UPI AutoPay, Card or Bank Mandate | Rentilla",
+      "Pay your Rentilla rent automatically by UPI AutoPay, card or bank mandate. Approve once, get a notice before every debit, cancel any time. Free.",
+      'Rent <em>autopay</em>',
+      f"""<p>Pay your monthly rent automatically with UPI AutoPay, a debit or credit card, or a bank mandate. You approve it once, and after that the rent is debited on your due date every month. Autopay is free and optional: you can always pay by UPI instead.</p>
+<h2>How it works</h2><ol><li>Once your items are installed and your first payment (first month’s rent + deposit) is in, we send you a secure Razorpay link by email or WhatsApp.</li>
+<li>Open it and approve with your UPI app and UPI PIN, a debit or credit card, or net banking. Razorpay may check your account with ₹5, which is refunded automatically.</li>
+<li>From your next due date, the rent is debited every month. After each debit you get a receipt from us.</li></ol>
+<h2>What you approve</h2><ul><li><b>Paid to:</b> Rentilla, through Razorpay, our payment partner.</li><li><b>Amount:</b> your monthly rent, a fixed amount shown on the link.</li>
+<li><b>How often:</b> monthly, on your due date.</li><li><b>From and until:</b> the first and last debit dates are shown on the link (usually 24 months), unless you cancel earlier.</li>
+<li><b>Purpose:</b> monthly rent for your Rentilla order.</li></ul>
+<h2>A notice before every debit</h2><ul><li>Your bank or UPI app notifies you at least 24 hours before each debit, with the amount and date. You can skip that debit or cancel from there.</li>
+<li>We also email you 3 days before each debit.</li><li>After each debit, your bank confirms it and we email you a receipt.</li></ul>
+<h2>Pause or cancel any time</h2><ul><li><b>UPI AutoPay:</b> open your UPI app, go to Autopay (or Mandates), choose Rentilla, then pause or cancel.</li>
+<li><b>Card or bank mandate:</b> through your bank or card issuer, or ask us.</li>
+<li>Or write to {m(C["email"])} or WhatsApp us on {ph1}, and we cancel it the same working day.</li>
+<li>We cancel autopay ourselves when your rental ends. If your rent changes, we cancel the old mandate and send you a new link.</li></ul>
+<h2>Limits</h2><p>Under RBI rules, UPI AutoPay and card mandates can debit up to ₹15,000 at a time without asking you to approve each debit. If your monthly rent is above ₹15,000, use a bank mandate (net banking or debit card) instead.</p>
+<h2>If a debit fails</h2><ul><li>Razorpay tries again automatically, once a day for up to 3 days, and we email you so you can keep the amount in your account. Please don’t pay separately during this time, so you don’t pay twice.</li>
+<li>If every try fails, autopay stops and we ask you to pay by UPI. We can set autopay up again whenever you like.</li></ul>
+<h2>Charges</h2><p>Rentilla charges nothing for autopay or for a failed debit. Your bank may have its own charges for a failed bank-mandate debit.</p>
+<h2>Wrong debit?</h2><p>Write to {m(C["complaints"])} or WhatsApp us. Anything debited in error, or after your rental has ended, is refunded to the same account: we start the refund within 2 working days of confirming it, and banks usually take 5–7 working days to credit it. You can also raise it with your bank.</p>
+<h2>Your details stay with Razorpay</h2><p>You enter your UPI, card or bank details only on Razorpay’s secure page. Rentilla never sees your UPI PIN, full card number, CVV or net-banking password. We receive only the payment status, amount, the type of method and Razorpay’s payment reference.</p>
+<p class="mut">See also our <a href="{pre}terms/#autopay">terms</a>, <a href="{pre}refund-cancellation/">cancellation &amp; refund policy</a> and <a href="{pre}privacy/">privacy policy</a>.</p>{mails}""")
+    pages["refund-cancellation"] = ("Cancellation & Refund Policy | Rentilla",
+      "Rentilla's cancellation and refund policy: free cancellation before delivery, deposit refunds, early returns and refunds of wrong autopay debits.",
+      'Cancellation &amp; <em>refunds</em>',
+      f"""<p>Rentilla rents furniture and appliances by the month. This page explains how to cancel and how refunds work.</p>
+<h2>Cancelling before delivery</h2><p>You can cancel any time before delivery, free of charge. Nothing is taken in advance: you pay only after the items are delivered, inspected and installed.</p>
+<h2>At delivery</h2><p>If an item is damaged, doesn’t work or isn’t what you ordered, you can refuse it at delivery and pay nothing for it. We replace it or remove it from your order.</p>
+<h2>Ending your rental</h2><ul><li>The plan has a 6-month lock-in. After six months you can continue month to month or return the items. To return, tell us at least 7 days before your next due date and we book a free pickup.</li>
+<li>Rent is charged by the month. If you return items partway through a month you’ve paid for, that month’s rent isn’t refunded.</li>
+<li>If you need to end the rental within the lock-in, write to us. Any charge for closing early is confirmed with you in writing before the pickup.</li></ul>
+<h2>Security deposit</h2><p>Your deposit is refunded within 7 working days after pickup, to your bank account or UPI ID, after adjusting any unpaid rent or damage beyond normal wear. If we adjust anything, we tell you what and why before refunding the rest.</p>
+<h2>Autopay refunds</h2><p>Anything debited in error, or after your rental has ended, is refunded to the same account. We start the refund within 2 working days of confirming it, and banks usually take 5–7 working days to credit it. You can cancel autopay any time (see <a href="{pre}autopay/">rent autopay</a>).</p>
+<h2>How to ask</h2><p>Write to {m(C["email"])} with your order number, or WhatsApp us on {ph1}. For complaints, use {m(C["complaints"])}.</p>{mails}""")
+    pages["shipping-delivery"] = ("Delivery & Installation Policy (Shipping) | Rentilla",
+      "How Rentilla delivers: free delivery, assembly and installation by our own team across Delhi NCR and nearby cities, KYC first, pickup at the end.",
+      'Delivery &amp; <em>installation</em>',
+      f"""<p>Rentilla delivers with its own team and vans; we don’t send items by courier.</p>
+<h2>Where we deliver</h2><ul><li>Delhi NCR and the cities listed on our website, and the towns around them.</li>
+<li>Outside Delhi NCR the minimum order is {rs(C["min_order"])} a month in rent. Smaller orders and places further away can be sent as a special request, which we confirm case by case before accepting the order.</li></ul>
+<h2>Before delivery</h2><ul><li>We confirm your order by phone or WhatsApp and check your KYC (photo ID and address proof).</li>
+<li>We then agree the delivery date and time with you. If we can’t make the agreed date, we tell you in advance and agree a new one.</li></ul>
+<h2>On the day</h2><ul><li>Delivery, assembly and installation are free within our service area.</li><li>Please check every item. You pay only after the items are delivered, inspected and installed; anything damaged or not working can be refused (see the <a href="{pre}refund-cancellation/">cancellation &amp; refund policy</a>).</li>
+<li>You can follow the van live on a map from your order’s tracking link.</li></ul>
+<h2>During your rental</h2><ul><li>Repairs and maintenance are free. Report issues to {m(C["complaints"])} or call {ph1}.</li><li>Moving home? Tell us before you move the items.</li></ul>
+<h2>Pickup</h2><p>When your rental ends, we pick up the items from your address, free of charge.</p>{mails}""")
     return pages
 
 def make_webp(root):
@@ -1023,10 +1090,10 @@ def main():
     os.makedirs(f"{OUT}/vendor", exist_ok=True); shutil.copy("vendor/qrcode.js", f"{OUT}/vendor/qrcode.js")  # UPI QR codes (MIT)
     shutil.copy("src/map.js", f"{OUT}/admin/map.js")                                # orders map for the dashboard
     os.makedirs(SQL_DIR, exist_ok=True)
-    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(STATIC_ITEMS) + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG))
+    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(STATIC_ITEMS) + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG) + orders.autopay_sql(CONFIG))
     # for a database that already has orders and products: everything added since (safe to run more than once)
-    open(f"{SQL_DIR}/upgrade.sql","w").write("-- Rentilla upgrade: live visitor counter, founder discounts, rent payments, complaints, live van tracking and payment reminder emails.\n"
-        "-- Run once in Supabase > SQL Editor (paste everything, then Run). Running it again does no harm.\n" + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG))
+    open(f"{SQL_DIR}/upgrade.sql","w").write("-- Rentilla upgrade: live visitor counter, founder discounts, rent payments, complaints, live van tracking, payment reminder emails and rent autopay.\n"
+        "-- Run once in Supabase > SQL Editor (paste everything, then Run). Running it again does no harm.\n" + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG) + orders.autopay_sql(CONFIG))
     if os.path.exists(f"{SQL_DIR}/visitors.sql"): os.remove(f"{SQL_DIR}/visitors.sql")  # now part of upgrade.sql
     os.makedirs(f"{OUT}/js", exist_ok=True)
     shutil.copy("vendor/supabase-2.119.2.js", f"{OUT}/js/supabase.js")  # self-hosted, pinned Supabase client
