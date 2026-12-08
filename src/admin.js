@@ -84,8 +84,8 @@ function demoOps(){const now=Date.now();if(runs.length)return;
    next_debit_at:D(12)+"T03:30:00Z",created_by:"sales@rentilla.in",created_at:new Date(now-25*DAY).toISOString()}],
   "demo-5":[{id:"ap2",order_id:"demo-5",mode:"live",status:"created",amount:1200,total_count:24,paid_count:0,first_debit:D(20),last_debit:addM(D(20),23),link:"https://rzp.io/rzp/DemoLink",
    link_expires_at:new Date(now+6*DAY).toISOString(),next_debit_at:D(20)+"T03:30:00Z",created_by:"founder@rentilla.in",created_at:new Date(now-36e5).toISOString()}]};
- apEv=[{event:"subscription.charged",received_at:new Date(now-18*DAY).toISOString(),order_id:"demo-2",amount:2300,outcome:"rent recorded"},
-  {event:"subscription.authenticated",received_at:new Date(now-24*DAY).toISOString(),order_id:"demo-2",outcome:"approved: queued"}];
+ apEv=[{event:"subscription.charged",received_at:new Date(now-18*DAY).toISOString(),order_id:"demo-2",amount:2300,outcome:"rent recorded · customer emailed"},
+  {event:"subscription.authenticated",received_at:new Date(now-24*DAY).toISOString(),order_id:"demo-2",outcome:"customer emailed"}];
  runs=[{id:"demo-run-1",token:"00000000-0000-4000-8000-000000000000",van:"Van 1",driver:"Ramesh",driver_phone:"9811111111",created_at:new Date(now-36e5).toISOString(),
   started_at:new Date(now-33e5).toISOString(),seen_at:new Date(now-2e4).toISOString(),lat:28.4721,lng:77.0705,trail:[[28.4592,77.0266],[28.4634,77.0441],[28.4689,77.0597],[28.4721,77.0705]]}]}
 function demoLoad(){let a=[];try{a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]")}catch(e){}return a.concat(sample())}
@@ -172,7 +172,7 @@ function apPanel(o){const c=esc(o.code),close='<button type="button" class="btn 
   A.status==="pending"?"Hi "+fn+", your Rentilla rent auto-debit of "+fmt(A.amount)+" didn’t go through. It will be tried again automatically over the next 3 days, so please keep the amount in your account. – Team Rentilla":
   A.status==="halted"||A.status==="paused"?"Hi "+fn+", we couldn’t collect your Rentilla rent of "+fmt(r)+" by autopay. Please pay here: "+payLink(o)+" . Once it’s paid, we’ll help you restart autopay. – Team Rentilla":"";
  return '<div class="pan"><h4>Autopay <span class="bd st" style="--c:'+S[1]+'">'+esc(S[0])+'</span>'+(A.mode==="test"?' <span class="bd sp">Razorpay test mode</span>':'')+'</h4>'+
-  '<p class="calc">'+esc(line)+'</p><p class="meta" style="margin:0">'+fmt(A.amount)+' a month · '+esc(A.total_count)+ debits, '+esc(dy(A.first_debit))+' to '+esc(dy(A.last_debit))+
+  '<p class="calc">'+esc(line)+'</p><p class="meta" style="margin:0">'+fmt(A.amount)+' a month · '+esc(A.total_count)+' debits, '+esc(dy(A.first_debit))+' to '+esc(dy(A.last_debit))+
   ' · set up by '+esc((A.created_by||"team").split("@")[0])+' '+esc(dt(A.created_at))+'</p>'+
   (A.amount!==r&&o.status==="Delivered"?'<p class="calc red">The rent is now '+fmt(r)+' but autopay debits '+fmt(A.amount)+'. Cancel it and set up a new one to change the amount.</p>':'')+
   (A.status==="created"&&A.link?'<input readonly class="lnkbox" aria-label="Autopay link" value="'+esc(A.link)+'">':'')+

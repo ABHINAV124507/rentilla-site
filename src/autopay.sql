@@ -133,6 +133,11 @@ create or replace function public.autopay_method_label(m text) returns text lang
     else 'UPI AutoPay, card or bank account' end;
 $$;
 
+-- what happened to an email, in words the team reads in the order's Autopay panel
+create or replace function public.autopay_mailed(s text) returns text language sql immutable as $$
+  select case s when 'queued' then 'customer emailed' when 'already sent' then 'email already sent' else 'not emailed: ' || coalesce(s, 'unknown') end;
+$$;
+
 -- the email for one autopay moment. p_data: {"ap": autopay id, plus what the moment needs (amount, payment, dates, error)}
 create or replace function public.autopay_email(p_order uuid, p_kind text, p_data jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -453,7 +458,7 @@ begin
   ref_due := coalesce(o.paid_until::text, '');
 
   if ev = 'subscription.authenticated' then
-    outcome_ := 'approved: ' || public.autopay_send(a.order_id, 'ap_on', jsonb_build_object('ap', a.id), 'ap_on:' || a.subscription_id);
+    outcome_ := public.autopay_mailed(public.autopay_send(a.order_id, 'ap_on', jsonb_build_object('ap', a.id), 'ap_on:' || a.subscription_id));
   elsif ev = 'subscription.charged' then
     amt := round(coalesce(nullif(y->>'amount', '')::numeric, 0) / 100)::integer;
     if y is null or coalesce(y->>'id', '') = '' then outcome_ := 'no payment in the event';
@@ -462,9 +467,9 @@ begin
       r := public.autopay_charge(a.id, y->>'id', amt, to_timestamp(coalesce(nullif(y->>'created_at', '')::bigint, extract(epoch from now())::bigint)), y->>'method', 'razorpay');
       if not (r->>'new')::boolean then outcome_ := 'payment already recorded';
       else
-        outcome_ := case when (r->>'ended')::boolean then 'taken after the rental ended: refund needed' when (r->>'full')::boolean then 'rent recorded' else 'less than the rent: recorded without moving the date' end;
-        perform public.autopay_send(a.order_id, 'ap_receipt', jsonb_build_object('ap', a.id, 'amount', amt, 'payment', y->>'id', 'method', y->>'method',
-          'paid_on', r->>'paid_on', 'paid_until', r->>'paid_until'), 'ap_receipt:' || (y->>'id'));
+        outcome_ := case when (r->>'ended')::boolean then 'taken after the rental ended: refund needed' when (r->>'full')::boolean then 'rent recorded' else 'less than the rent: recorded without moving the date' end
+          || ' · ' || public.autopay_mailed(public.autopay_send(a.order_id, 'ap_receipt', jsonb_build_object('ap', a.id, 'amount', amt, 'payment', y->>'id', 'method', y->>'method',
+          'paid_on', r->>'paid_on', 'paid_until', r->>'paid_until'), 'ap_receipt:' || (y->>'id')));
         if (r->>'ended')::boolean then
           perform public.autopay_send(a.order_id, 'ap_alert', jsonb_build_object('ap', a.id, 'amount', amt, 'payment', y->>'id', 'reason', 'refund'), 'ap_alert:' || (y->>'id'));
         end if;
@@ -472,17 +477,17 @@ begin
     end if;
   elsif ev = 'subscription.pending' then
     update public.autopay set last_failed_at = now() where id = a.id;
-    outcome_ := 'debit failed, Razorpay retries: ' || public.autopay_send(a.order_id, 'ap_failed', jsonb_build_object('ap', a.id, 'error', y->>'error_description'),
-      'ap_failed:' || a.subscription_id || ':' || ref_due);
+    outcome_ := 'Razorpay will retry · ' || public.autopay_mailed(public.autopay_send(a.order_id, 'ap_failed', jsonb_build_object('ap', a.id, 'error', y->>'error_description'),
+      'ap_failed:' || a.subscription_id || ':' || ref_due));
   elsif ev = 'subscription.halted' then
     update public.autopay set last_failed_at = now() where id = a.id;
-    outcome_ := 'stopped after failed retries: ' || public.autopay_send(a.order_id, 'ap_halted', jsonb_build_object('ap', a.id), 'ap_halted:' || a.subscription_id || ':' || ref_due);
+    outcome_ := 'collect by UPI · ' || public.autopay_mailed(public.autopay_send(a.order_id, 'ap_halted', jsonb_build_object('ap', a.id), 'ap_halted:' || a.subscription_id || ':' || ref_due));
   elsif ev = 'subscription.cancelled' then
-    outcome_ := 'cancelled: ' || public.autopay_send(a.order_id, 'ap_cancelled', jsonb_build_object('ap', a.id), 'ap_cancelled:' || a.subscription_id);
+    outcome_ := public.autopay_mailed(public.autopay_send(a.order_id, 'ap_cancelled', jsonb_build_object('ap', a.id), 'ap_cancelled:' || a.subscription_id));
   elsif ev = 'subscription.completed' then
-    outcome_ := 'all debits done: ' || public.autopay_send(a.order_id, 'ap_ended', jsonb_build_object('ap', a.id), 'ap_ended:' || a.subscription_id);
+    outcome_ := public.autopay_mailed(public.autopay_send(a.order_id, 'ap_ended', jsonb_build_object('ap', a.id), 'ap_ended:' || a.subscription_id));
   elsif ev in ('subscription.activated', 'subscription.paused', 'subscription.resumed', 'subscription.updated') then
-    outcome_ := 'status ' || a.status;
+    outcome_ := 'now ' || a.status;
   end if;
   update public.autopay_events set outcome = left(outcome_, 200) where event_id = eid;
   return json_build_object('ok', true, 'outcome', outcome_);
