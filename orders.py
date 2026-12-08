@@ -731,10 +731,20 @@ grant execute on function public.van_end(uuid) to anon, authenticated;
 
 -- the customer's tracking page: their own order only, and the van only while it is bringing their order
 create or replace function public.track_order(p_track uuid) returns json language plpgsql stable security definer set search_path = public as $$
-declare o public.orders; r public.delivery_runs; van json; rent integer; dep integer; paying boolean;
+declare o public.orders; r public.delivery_runs; van json; rent integer; dep integer; paying boolean; ap json;
 begin
   select * into o from public.orders where track_id = p_track;
   if not found then return null; end if;
+  -- rent autopay (src/autopay.sql): what the customer approved, and the approval link while it's waiting
+  if to_regclass('public.autopay') is not null then
+    select json_build_object('status', a.status, 'amount', a.amount, 'method', a.method, 'first', a.first_debit, 'last', a.last_debit,
+             'next', (a.next_debit_at at time zone 'Asia/Kolkata')::date,
+             'link', case when a.status = 'created' and a.link_expires_at > now() then a.link end,
+             'link_until', case when a.status = 'created' then a.link_expires_at end)
+      into ap from public.autopay a
+     where a.order_id = o.id and a.status in ('created', 'authenticated', 'active', 'pending', 'halted', 'paused')
+     order by a.created_at desc limit 1;
+  end if;
   if o.run_id is not null and o.status = 'Out for delivery' then
     select * into r from public.delivery_runs where id = o.run_id and ended_at is null;
     if found and r.seen_at > now() - interval '20 minutes' then
@@ -748,7 +758,7 @@ begin
     'upi', case when paying then (select value from public.site_settings where key = 'upi_id') end,
     'payee', case when paying then (select value from public.site_settings where key = 'upi_name') end,
     'pincode', o.pincode, 'city', o.city, 'delivery_date', o.delivery_date, 'rent', rent, 'rent_start', o.rent_start, 'paid_until', o.paid_until,
-    'dest', case when o.lat is not null then json_build_array(o.lat, o.lng) end, 'van', van, 'van_assigned', o.run_id is not null,
+    'dest', case when o.lat is not null then json_build_array(o.lat, o.lng) end, 'van', van, 'van_assigned', o.run_id is not null, 'autopay', ap,
     'items', (select json_agg(json_build_object('n', i ->> 'name', 'q', (i ->> 'qty')::int)) from jsonb_array_elements(o.items) i));
 end $$;
 grant execute on function public.track_order(uuid) to anon, authenticated;
@@ -791,6 +801,7 @@ TRACK_CSS = """
 .locbox{display:grid;gap:8px}.locbox .btn{justify-self:start;min-height:44px}.pinmap{height:300px;border-radius:14px;overflow:hidden;position:relative;background:#e8ece8}
 .pinmap .leaflet-tile-pane{filter:saturate(.6)}.cross{position:absolute;left:50%;top:50%;z-index:500;pointer-events:none;transform:translate(-50%,-100%)}
 .tvan svg,.thome svg,.cross svg{filter:drop-shadow(0 2px 2px #0006)}
+.apb{border-left:5px solid var(--green)}.apb h2{margin-top:0}.apb p{font-size:16px}.apb .lnk{display:inline-block;margin-top:4px;color:var(--green);font-weight:600}.apb .hint{color:var(--mut);font-size:14px;margin:6px 0}
 """
 
 def _logo(pre):
@@ -809,6 +820,7 @@ def track_page(CONFIG, css):
 <div class="err" id="ferr" role="alert"></div><button class="btn amber" type="submit">Show my order</button></form></section>
 <section id="tr" hidden><div class="card2 trc"><p class="mut" id="hi" style="margin:0"></p><div class="code" id="tc"></div><ol class="steps3" id="steps" aria-label="Order progress"></ol><p id="msg" role="status"></p></div>
 <div class="card2" id="mapc" hidden><div class="mhead"><b id="vanTxt"></b><span class="mut" id="seenTxt"></span></div><div id="tmap" class="tmap" role="region" aria-label="Map of the delivery van and your address"></div></div>
+<div class="card2 apb" id="apbox" hidden aria-live="polite"></div>
 <div class="card2 pay" id="pay" hidden><h2>Pay your <em style="color:var(--green)">rent</em></h2><p id="payTxt" style="font-size:17px;font-weight:600;margin:6px 0 12px"></p><div id="payUpi"></div>
 <a class="btn line" id="paidWa" href="#" target="_blank" rel="noopener">Paid? Send us the screenshot on WhatsApp</a></div>
 <div class="card2" id="info"></div></section>
@@ -834,3 +846,7 @@ def driver_page(CONFIG, css):
 # from sales@rentilla.in, 3 days before and on the due date. Off until the founder switches them on.
 def reminders_sql(CONFIG):
     return _src("reminders.sql").replace("__PHONE__", CONFIG["phones"][0])
+
+# Rent autopay through Razorpay (src/autopay.sql + supabase/functions/razorpay-*): mandates, debits, receipts and notices.
+def autopay_sql(CONFIG):
+    return _src("autopay.sql").replace("__PHONE__", CONFIG["phones"][0])

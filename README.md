@@ -8,7 +8,8 @@ Furniture & appliance rental website for Delhi NCR and nearby cities (larger ord
   - `docs/admin/` – orders dashboard · `docs/admin/products/` – products, prices and photos
   - `docs/order/` – online order page (link this from WhatsApp / Instagram ads)
 - `supabase/setup.sql` – a brand-new database, run once in Supabase → SQL Editor (safe to run again)
-- `supabase/upgrade.sql` – for the existing database: visitor counter, founder discounts, rent payments, complaints, order map and live van tracking (run once, safe to run again)
+- `supabase/upgrade.sql` – for the existing database: visitor counter, founder discounts, rent payments, complaints, order map, live van tracking, reminder emails and rent autopay (run once, safe to run again)
+- `supabase/functions/` – the two Razorpay autopay Edge Functions (deployed from the Supabase dashboard)
 - `docs/track/` – customers track their order (status, the van live on a map, rent paid-until) · `docs/driver/?run=…` – the driver's phone shares the van's location
 - `src/` – scripts for the dashboard, orders map, tracking and driver pages · `vendor/leaflet` – map library (Leaflet 1.9.4, BSD-2) · `vendor/pincodes.json` – map position of every delivery-area pincode
 - `.github/workflows/nightly-catalogue.yml` – every night at 3 am India time, rebuilds the pages from the live products (also runnable by hand under Actions)
@@ -30,7 +31,23 @@ Payment reminder emails (Reminders tab): the database itself (pg_cron + pg_net) 
 The email's pay button opens the customer's tracking page, which shows the amount, a UPI app button and a QR code. Source: `src/reminders.sql`.
 After changing `build.py`, rebuild with `RENTILLA_DOMAIN=rentilla.in python3 build.py` (it never overwrites `config.js`).
 
+## Rent autopay (Razorpay)
+Customers can approve a monthly UPI AutoPay, card or bank mandate once; the rent is then debited on the due date and recorded by itself.
+- Set up from an order in the dashboard: **Autopay** → Create autopay link (after delivery, once the first payment is recorded and the next
+  due date is at least 2 days away). The link is emailed and can be sent on WhatsApp; the order's tracking page shows it too.
+- `supabase/functions/razorpay-autopay` – the dashboard's create / refresh / cancel buttons (checks the login is on the team).
+- `supabase/functions/razorpay-webhook` – Razorpay reports approvals, debits, failures and cancellations here (signature checked).
+- `src/autopay.sql` (part of setup.sql / upgrade.sql) – the autopay tables, recording each debit once, and the customer emails:
+  link, reminder after 2 days, confirmation, notice 3 days before each debit, receipt, failed debit, stopped, cancelled, finished.
+- Keys: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` live only in Supabase → Edge Functions → Secrets.
+  They are never in this repository, the database or the website. Test keys (rzp_test_) and live keys (rzp_live_) both work;
+  each autopay remembers which mode made it.
+- Marking an order Returned or Cancelled cancels its autopay. Anything debited after that is flagged to founder@rentilla.in for a refund.
+- Customer-facing rules: rentilla.in/autopay/, /terms/#autopay, /refund-cancellation/, /shipping-delivery/.
+
 ## Security
 - Only the public key goes in `config.js`. Never commit the Supabase secret/service_role key or database password.
 - Only emails listed in the `admins` table (founder@rentilla.in, sales@rentilla.in) can edit products or see orders.
+- Razorpay keys and the webhook secret are Edge Function secrets only. The webhook refuses any request without Razorpay's signature,
+  and the autopay database functions can be run only by the two Edge Functions, never from the website.
 - The admin pages carry a Content Security Policy (only their own scripts, our files and Supabase) and stay blank if another site frames them.
