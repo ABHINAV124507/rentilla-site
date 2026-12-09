@@ -23,9 +23,9 @@ CONFIG = {
     "founder_name": "Abhinav Gupta",
     "founder_city": "New Delhi",
     # shown on the contact page (payment partners ask for the business's legal details)
-    "legal_name": "Rentilla",
+    "legal_name": "M/s Rentilla India",    # as in the partnership deed (11 March 2026); Rentilla is its trading name
     "legal_form": "a registered partnership firm (GST registered)",
-    "office_address": "",             # registered office address, exactly as on the GST certificate
+    "office_address": "House No. 30 & 31, 3rd Floor, Pocket-9, Sector-21, Rohini, Delhi 110086",   # principal place of business in the deed
     "radius_km": 350,                 # city pages for places within about 350 km of Delhi
     # Start of every pincode in the usual delivery area (about 350 km by road from Delhi).
     # Pincodes outside it can still send a special order request; the team confirms case by case.
@@ -949,7 +949,7 @@ def back_pages():
       f"""<p>Our team will build the perfect package for you within hours, not days.</p>
 <div class="mail"><div><small>Call / WhatsApp</small><a href="tel:+91{ph1}">{ph1}</a><br><a href="tel:+91{ph2}">{ph2}</a></div><div><small>Instagram</small><a href="{C["instagram"]}">{C["insta_handle"]}</a></div></div>
 {mails}<p class="mut">We deliver across Delhi NCR and the cities around it, and for larger orders we can often go further.</p>
-<h2>Business details</h2><p><b>{E(C["legal_name"])}</b>, {E(C["legal_form"])}.{('<br>Registered office: ' + E(C["office_address"])) if C.get("office_address") else ""}</p>
+<h2>Business details</h2><p><b>{E(C["legal_name"])}</b>{" (trading as Rentilla)" if C["legal_name"] != "Rentilla" else ""}, {E(C["legal_form"])}.{('<br>Registered office: ' + E(C["office_address"])) if C.get("office_address") else ""}</p>
 <p>Policies: <a href="{pre}terms/">Terms &amp; conditions</a> · <a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a> · <a href="{pre}shipping-delivery/">Delivery &amp; installation</a> · <a href="{pre}privacy/">Privacy</a> · <a href="{pre}autopay/">Rent autopay</a></p>""")
     pages["complaints"] = ("Raise a Complaint | Rentilla",
       f"Raise a complaint about a Rentilla delivery, product, repair or billing issue. Email {C['complaints']}.",
@@ -969,7 +969,7 @@ document.getElementById("fmsg").textContent="Your email app should open with the
     pages["terms"] = ("Terms & Conditions | Rentilla",
       "Rentilla rental terms: tenure, monthly rent, refundable security deposit, delivery, maintenance and returns.",
       'Terms &amp; <em>conditions</em>',
-      f"""<p>These terms apply to every rental from Rentilla. By placing an order you agree to them.</p>
+      f"""<p>These terms apply to every rental from Rentilla, run by {E(C["legal_name"])}, {E(C["legal_form"])}. By placing an order you agree to them.</p>
 <h2>Plan and rent</h2><ul><li>Rentilla has one monthly plan. Rent is charged every month at the price confirmed with your order.</li><li>The plan has a 6-month lock-in period. After six months you may continue month to month or return the items.</li></ul>
 <h2>Security deposit</h2><ul><li>A refundable deposit equal to two months of your total monthly rent.</li>
 <li>Deposits are refunded when items are returned in good condition, after adjusting any unpaid rent or damage beyond normal wear.</li></ul>
@@ -988,12 +988,12 @@ document.getElementById("fmsg").textContent="Your email app should open with the
 <li>Repairs and maintenance are free during the tenure. Report issues to {m(C["complaints"])} or call {ph1}.</li>
 <li>Items remain Rentilla’s property. Please don’t sell, sub-let or move them to another address without telling us.</li><li>At the end of the tenure we pick up the items from your address.</li></ul>
 <h2>Cancellation and refunds</h2><p>See the <a href="{pre}refund-cancellation/">cancellation &amp; refund policy</a> and the <a href="{pre}shipping-delivery/">delivery &amp; installation policy</a>.</p>
-<h2>Governing law</h2><p>These terms are governed by the laws of India, and the courts at New Delhi have jurisdiction.</p>
+<h2>Governing law</h2><p>These terms are governed by the laws of India, and the courts at Delhi have jurisdiction.</p>
 <h2>Contact</h2>{mails}<p class="note">These terms summarise Rentilla’s rental policy. Your order confirmation and rental agreement may include further details.</p>""")
     pages["privacy"] = ("Privacy Policy | Rentilla",
       "How Rentilla collects, uses and protects your personal information and KYC documents.",
       'Privacy <em>policy</em>',
-      f"""<p>Rentilla respects your privacy. This page explains what we collect and why.</p>
+      f"""<p>Rentilla ({E(C["legal_name"])}) respects your privacy. This page explains what we collect and why.</p>
 <h2>What we collect</h2><ul><li>Name, phone number, email address and delivery address with pincode.</li><li>KYC documents (photo ID and address proof) for verification.</li><li>Order, payment status and rental history.</li></ul>
 <h2>How we use it</h2><ul><li>To verify your identity, deliver and install items, and manage your rental.</li><li>To send order updates, payment reminders and receipts by WhatsApp, SMS or email.</li><li>To handle complaints and service requests.</li></ul>
 <h2>Payments and autopay</h2><ul><li>Online payments and autopay are processed by Razorpay Software Private Limited, our payment partner. You enter your UPI, card or bank details only on Razorpay’s secure page.</li>
