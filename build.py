@@ -10,6 +10,7 @@ import admin_products
 import blog
 import citylocal
 import adlp
+import paybadge
 
 CONFIG = {
     "domain": "https://rentilla.in",
@@ -332,7 +333,7 @@ def founder_ld(D):
 FAQ = [
  ("Is there a minimum rental period?", "There is one simple monthly plan: you pay rent every month, with a 6-month lock-in period. After six months you can continue month to month or return the items."),
  ("How much is the security deposit?", "Two months of your total monthly rent. It is refundable when the items come back in good condition."),
- ("Do I have to pay online before delivery?", "No. There is no prepayment. You pay only after the items are delivered, inspected and installed at your home."),
+ ("Do I have to pay online before delivery?", "No. There is no prepayment. You pay only after the items are delivered, inspected and installed at your home. After that, pay the rent by UPI each month, or set up autopay once (UPI, card or net banking) through Razorpay, our secure payment partner."),
  ("Are delivery and maintenance free?", "Yes. Every item is delivered and assembled free, and all repairs and maintenance are covered at no extra cost."),
  ("Do you have 1 BHK, 2 BHK and 3 BHK packages?", f"Yes. Packages start from just ₹{CONFIG['package_from']:,} a month. Students, professionals and families are welcome; our team builds your package within hours."),
  ("Are there hidden charges?", "None. Billing is transparent: you pay the monthly rent and a refundable deposit, nothing else."),
@@ -474,6 +475,9 @@ footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6
 .sec.many .count::after{content:" · swipe →";color:var(--green);font-weight:600}
 .cities{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cities a{padding:10px 12px;font-size:15px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
 @media(prefers-reduced-motion:no-preference){.collage figure{animation:up .8s ease-out both}.collage .b{animation-delay:.1s}.collage .c{animation-delay:.2s}.collage .d{animation-delay:.3s}@keyframes up{from{opacity:0;transform:translateY(20px)}}}
+""" + paybadge.CSS + """
+.sum .rzpl{margin-top:12px}.sum .rzpt{color:#a9bbad;font-size:13px}
+.rzpd{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:18px 0}.rzpd .rzpt{color:var(--ink);font-size:15px}
 """
 
 WA_SVG = '<svg viewBox="0 0 32 32" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M16 3a13 13 0 00-11.2 19.6L3 29l6.6-1.7A13 13 0 1016 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1116 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 01-4.3-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 00-.9.4 3.7 3.7 0 00-1.1 2.7 6.4 6.4 0 001.3 3.4 14.6 14.6 0 005.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 002.2-1.6 2.8 2.8 0 00.2-1.6c-.1-.2-.3-.3-.6-.4z"/></svg>'
@@ -785,7 +789,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <div><b>Free delivery &amp; installation</b><span>We bring it and build it, at no charge.</span></div>
 <div><b>Free maintenance &amp; repairs</b><span>We fix it whenever needed, always free.</span></div>
 <div><b>No hidden charges</b><span>Transparent billing, no surprises.</span></div>
-<div><b>Easy monthly payments</b><span>Flexible, budget-friendly plans. Pay after installation.</span></div></div></div></section>
+<div><b>Easy monthly payments</b><span>Flexible, budget-friendly plans. Pay after installation, then by UPI or Razorpay autopay.</span></div></div></div></section>
 
 <section class="band light" id="packages"><div class="wrap"><span class="eyebrow">Home packages</span><h2>Furnish a whole flat <em>in one go</em></h2>
 <p class="mut">Tell us your home size and budget. Our team builds the perfect package for you within hours, not days.</p>
@@ -802,7 +806,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <a class="btn amber" id="orderPlan" href="{pre}order/">Place order online</a>
 <a class="btn white" id="waPlan" href="https://wa.me/{C["whatsapp"]}" style="background:#ffffff1a;color:#fff">Book on WhatsApp</a>
 <a class="btn line" href="tel:+91{ph1}">Call&nbsp;{ph1}</a>
-<p class="fine">No prepayment. Due after installation = first month’s rent + deposit. Final prices confirmed by our team.</p></aside></div></div></section>
+<p class="fine">No prepayment. Due after installation = first month’s rent + deposit. Final prices confirmed by our team.</p>{paybadge.line(pre, "Then pay monthly by UPI, or set up autopay through Razorpay.")}</aside></div></div></section>
 {seo}
 <section class="band light" id="cities"><div class="wrap"><h2>{cities_head}</h2><p class="mut">We also deliver to the towns around these cities. Further away? For larger orders we can often still deliver, just ask.</p>
 <div class="cities">{city_list}</div></div></section>
@@ -820,6 +824,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
 {blog.footer_nav(pre, ITEMS)}
 <nav class="fcity" aria-label="Cities we deliver to">{fcities}</nav>
+{paybadge.footer_row(pre)}
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="tel:+91{ph1}">{ph1}</a> · <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="{C["instagram"]}">{C["insta_handle"]}</a></span></div></div></footer>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Actual photos"><button class="lbx" id="lbx" type="button" aria-label="Close photos">×</button>
 <button class="lbn p" id="lbp" type="button" aria-label="Previous photo">‹</button><button class="lbn n" id="lbn" type="button" aria-label="Next photo">›</button>
@@ -920,6 +925,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
 <nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
 {blog.footer_nav(pre, ITEMS)}
+{paybadge.footer_row(pre)}
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="mailto:{C["founder"]}">{C["founder"]}</a></span></div></div></footer>
 <aside aria-label="WhatsApp chat"><a class="wa" data-wa href="https://wa.me/{C["whatsapp"]}" aria-label="Chat on WhatsApp">{WA_SVG}</a></aside>
 <script>{{const WA="{C["whatsapp"]}";document.querySelectorAll("[data-wa]").forEach(a=>a.href="https://wa.me/"+WA+"?text="+encodeURIComponent({json.dumps(hello)}));{script}}}</script>
@@ -951,6 +957,7 @@ def back_pages():
 <div class="mail"><div><small>Call / WhatsApp</small><a href="tel:+91{ph1}">{ph1}</a><br><a href="tel:+91{ph2}">{ph2}</a></div><div><small>Instagram</small><a href="{C["instagram"]}">{C["insta_handle"]}</a></div></div>
 {mails}<p class="mut">We deliver across Delhi NCR and the cities around it, and for larger orders we can often go further.</p>
 <h2>Business details</h2><p><b>{E(C["legal_name"])}</b>{" (trading as Rentilla)" if C["legal_name"] != "Rentilla" else ""}, {E(C["legal_form"])}.{('<br>Registered office: ' + E(C["office_address"])) if C.get("office_address") else ""}</p>
+<p>Payment partner: Razorpay ({paybadge.ENTITY}), for <a href="{pre}autopay/">rent autopay</a>.</p>
 <p>Policies: <a href="{pre}terms/">Terms &amp; conditions</a> · <a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a> · <a href="{pre}shipping-delivery/">Delivery &amp; installation</a> · <a href="{pre}privacy/">Privacy</a> · <a href="{pre}autopay/">Rent autopay</a></p>""")
     pages["complaints"] = ("Raise a Complaint | Rentilla",
       f"Raise a complaint about a Rentilla delivery, product, repair or billing issue. Email {C['complaints']}.",
@@ -978,7 +985,7 @@ document.getElementById("fmsg").textContent="Your email app should open with the
 <li>You can pay the monthly rent by UPI each month, or set up <a href="{pre}autopay/">autopay</a> (UPI AutoPay, card or bank mandate). Autopay is optional and free.</li>
 <li>To secure rented items, Rentilla may ask for a UPI mandate authorising deduction of an agreed amount if items are not returned.</li></ul>
 <h2 id="autopay">Autopay (optional)</h2><ul>
-<li>When you set up autopay, you authorise Rentilla, through its payment partner Razorpay, to debit your monthly rent (the fixed amount shown on the approval link) every month on your due date, from the first to the last debit date shown, unless you cancel earlier.</li>
+<li>When you set up autopay, you authorise Rentilla, through its payment partner Razorpay ({paybadge.ENTITY}), to debit your monthly rent (the fixed amount shown on the approval link) every month on your due date, from the first to the last debit date shown, unless you cancel earlier.</li>
 <li>Your bank or UPI app notifies you at least 24 hours before each debit. You may skip a debit or cancel the mandate at any time through your UPI app, bank or card issuer, or by writing to us. Cancelling autopay doesn’t end the rental: the rent remains payable by UPI.</li>
 <li>If a debit fails, it is retried automatically for up to 3 days. After that, the rent is payable by UPI.</li>
 <li>We cancel the mandate when your rental ends, and if your rent changes we cancel it and send a new link for the new amount. Anything debited after the rental has ended, or debited in error, is refunded as set out in the <a href="{pre}refund-cancellation/">cancellation &amp; refund policy</a>.</li>
@@ -997,7 +1004,7 @@ document.getElementById("fmsg").textContent="Your email app should open with the
       f"""<p>Rentilla ({E(C["legal_name"])}) respects your privacy. This page explains what we collect and why.</p>
 <h2>What we collect</h2><ul><li>Name, phone number, email address and delivery address with pincode.</li><li>KYC documents (photo ID and address proof) for verification.</li><li>Order, payment status and rental history.</li></ul>
 <h2>How we use it</h2><ul><li>To verify your identity, deliver and install items, and manage your rental.</li><li>To send order updates, payment reminders and receipts by WhatsApp, SMS or email.</li><li>To handle complaints and service requests.</li></ul>
-<h2>Payments and autopay</h2><ul><li>Online payments and autopay are processed by Razorpay Software Private Limited, our payment partner. You enter your UPI, card or bank details only on Razorpay’s secure page.</li>
+<h2>Payments and autopay</h2><ul><li>Online payments and autopay are processed by Razorpay ({paybadge.ENTITY}), our payment partner. You enter your UPI, card or bank details only on Razorpay’s secure page.</li>
 <li>Rentilla never sees or stores your UPI PIN, full card number, CVV or net-banking password.</li>
 <li>From Razorpay we receive the payment status, amount, date, the type of method (UPI, card or bank) and the payment and mandate references, which we keep with your rental record.</li></ul>
 <h2>Visit counting</h2><p>To see how many people use the website, it counts visits anonymously: a random ID kept in your browser, the page you are on, the website or ad that sent you, and whether you are on a phone or a computer. It doesn’t record your name, number or location.</p>
@@ -1010,6 +1017,7 @@ document.getElementById("fmsg").textContent="Your email app should open with the
       "Pay your Rentilla rent automatically by UPI AutoPay, card or bank mandate. Approve once, get a notice before every debit, cancel any time. Free.",
       'Rent <em>autopay</em>',
       f"""<p>Pay your monthly rent automatically with UPI AutoPay, a debit or credit card, or a bank mandate. You approve it once, and after that the rent is debited on your due date every month. Autopay is free and optional: you can always pay by UPI instead.</p>
+<div class="rzpd rzpl">{paybadge.img(pre, lazy=False)}<p class="rzpt">Autopay is powered by Razorpay ({paybadge.ENTITY}). You approve it on Razorpay’s secure page, and Rentilla never sees your UPI PIN, card or bank details.</p></div>
 <h2>How it works</h2><ol><li>Once your items are installed and your first payment (first month’s rent + deposit) is in, we send you a secure Razorpay link by email or WhatsApp.</li>
 <li>Open it and approve with your UPI app and UPI PIN, a debit or credit card, or net banking. Razorpay may check your account with ₹5, which is refunded automatically.</li>
 <li>From your next due date, the rent is debited every month. After each debit you get a receipt from us.</li></ol>
@@ -1059,7 +1067,8 @@ def make_webp(root):
     """WebP copies of our own photos (about a third smaller than JPEG); originals are kept."""
     from PIL import Image
     made = 0
-    for d, _, files in os.walk(root):
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if x != "razorpay"]   # Razorpay's badge is served exactly as Razorpay made it (paybadge.py)
         for f in files:
             if not f.lower().endswith((".jpg", ".jpeg", ".png")) or f in ("favicon.png", "og.jpg"): continue
             src = os.path.join(d, f); dst = os.path.splitext(src)[0] + ".webp"

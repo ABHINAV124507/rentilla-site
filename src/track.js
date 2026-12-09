@@ -67,6 +67,8 @@ function apBox(d){const box=$("apbox"),A=d.autopay;box.hidden=true;box.textConte
  if(go){const a=el("a","btn amber big","Set up autopay");a.href=go;a.rel="noopener";box.append(a);
   if(A.link_until)box.append(el("p","hint","This link works until "+new Date(A.link_until).toLocaleString("en-IN",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})+"."))}
  if(hide&&A.status!=="pending")box.append(el("p","hint","To skip a month or stop autopay, use the Autopay or Mandates section of your UPI app or your bank, or WhatsApp us."));
+ const rz=el("div","rzpl"),ri=new Image(113,45);ri.className="rzp";ri.src="../img/razorpay/badge-light.png";ri.alt="Payments powered by Razorpay";ri.decoding="async";
+ rz.append(ri,el("p","rzpt",go?"The link opens Razorpay’s secure page. Rentilla never sees your UPI PIN, card or bank details.":"Autopay runs through Razorpay, an RBI-authorised payment aggregator."));box.append(rz);
  const l=el("a","lnk","How autopay works");l.href="../autopay/";box.append(l);box.hidden=false;return hide}
 function payBox(d,auto){const box=$("pay");if(d.status!=="Delivered"||!d.due_amount||auto){box.hidden=true;return}box.hidden=false;
  const amt=+d.due_amount,first=!d.paid_until,dl=d.paid_until?Math.round((new Date(d.paid_until+"T00:00:00+05:30")-new Date(new Date(Date.now()+198e5).toISOString().slice(0,10)+"T00:00:00+05:30"))/864e5):null;

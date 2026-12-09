@@ -3,6 +3,7 @@ Imported by build.py. Uses CONFIG["supabase_url"] and CONFIG["supabase_anon_key"
 are empty, both pages run in demo mode (orders kept only in this browser).
 """
 import json, html, hashlib, base64, re, os
+import paybadge
 E = html.escape
 # every font used above the fold is preloaded so it is ready before the first paint (no text jumping as fonts arrive)
 FONT_PRELOAD = "".join(f'<link rel="preload" href="/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>'
@@ -240,7 +241,7 @@ def order_page(CONFIG, ITEMS, CATS, css, cities=()):
 <label class="chk"><input type="checkbox" id="f_ok"><span>I agree to Rentilla’s <a href="{pre}terms/">rental terms</a>: one monthly plan with a 6-month lock-in, a refundable deposit of 2 months’ rent, and payment after installation.</span></label>
 <div class="minbox" id="minBox" hidden><p id="minTxt"></p><button class="btn line" id="addMore" type="button">Add more items</button></div>
 <div class="err" id="err" role="alert"></div><button class="btn amber" id="submit" type="submit" style="min-height:52px;font-size:17px">Place order</button>
-<p class="hint" style="margin:0">No online payment now. You pay only after delivery, inspection and installation.</p></form></section>
+<p class="hint" style="margin:0">No online payment now. You pay only after delivery, inspection and installation.</p>{paybadge.line(pre, "After installation, pay by UPI each month, or set up autopay (UPI, card or net banking) on Razorpay’s secure page.")}</form></section>
 <section id="s3" hidden><div class="card2 done"><h2 id="dH">Order <em style="color:var(--green)">placed!</em></h2><p class="mut" style="margin:auto">Your order number</p><div class="code" id="dCode"></div>
 <p id="dP" style="margin:12px auto">Our team will call you shortly to confirm delivery and KYC.</p><a class="btn" id="dWa" href="https://wa.me/{C['whatsapp']}">Send order to WhatsApp</a> <a class="btn line" id="dTrack" href="../track/" hidden>Track your order</a></div>
 <div class="card2"><div id="dSum"></div></div></section>
