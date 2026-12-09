@@ -1,7 +1,8 @@
 {
 /* Customer profile page (/profile/): log in with a mobile number and a 6-digit code on WhatsApp, then everything
-   for one order: deposit & discount request, details, documents, address + location + landlord, rent autopay.
-   Database: src/account.sql (my_* functions). ?o=RNT-XXXXXX opens that order, ?demo shows sample data. */
+   for one order: rent and deposit (set by Rentilla, shown as they change), details, documents, address + location +
+   landlord, rent autopay. The page checks for changes every few seconds, so a discount or deposit the founder sets
+   at the door shows up by itself. Database: src/account.sql (my_* functions). ?o=RNT-XXXXXX opens that order, ?demo shows sample data. */
 const RC=window.RENTILLA_CONFIG||{};
 const CFG=Object.assign(__CFG__, RC.supabaseUrl&&RC.supabaseAnonKey?{url:RC.supabaseUrl,key:RC.supabaseAnonKey}:{}), P=__ITEMS__, CATS=__CATS__;
 const MIN=__MIN__,NEAR=__NEAR__,OK=__OK__,RZP=__RZP__;
@@ -12,7 +13,7 @@ const qs=new URLSearchParams(location.search), DEMO=qs.has("demo"), live=!!(CFG.
 const WA="https://wa.me/"+CFG.wa, ten=v=>{const d=String(v||"").replace(/\D/g,"").replace(/^(?:91|0)(?=\d{10}$)/,"");return /^[6-9]\d{9}$/.test(d)?d:""};
 const dstr=d=>d?new Date(String(d).slice(0,10)+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";
 const spaced=p=>String(p).replace(/^(\d{5})(\d{5})$/,"$1 $2");
-let sb=null,A=null,cur=null,openK=null,phone="",tmr=null,pmap=null,PINC=null,pmapP=null;
+let sb=null,A=null,cur=null,openK=null,phone="",tmr=null,pmap=null,PINC=null,pmapP=null,lastKey="",later=false;
 function toast(t){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3800)}
 function says(x){const m=String(x&&x.message||x||"");
  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return"No connection. Please check your internet and try again.";
@@ -44,6 +45,7 @@ function showLogin(){$("acct").hidden=true;$("shop").hidden=true;$("login").hidd
 async function loadAcct(sel){
  if(live){try{A=await rpc("my_account")}catch(x){if(/log in/i.test(x.message)){await sb.auth.signOut();showLogin();return}toast(says(x));return}}
  else A=A||demoAcct();
+ lastKey=JSON.stringify(A);
  if(sel)cur=sel;
  const want=(qs.get("o")||"").toUpperCase();
  if(!A.orders.some(o=>o.code===cur))cur=((want&&A.orders.find(o=>o.code===want))||A.orders[0]||{}).code||null;
@@ -53,27 +55,19 @@ const ON=["created","authenticated","active","pending","halted","paused"],EDIT=[
 const DOCS=[["aadhaar_front","Aadhaar card, front"],["aadhaar_back","Aadhaar card, back"],["pan","PAN card"],["selfie","A selfie","A clear photo of your face"],
  ["address_proof","Rent agreement or electricity bill","Proof of the delivery address"],["office_id","Office ID, college ID or business proof","For a business: visiting card, GST or shop registration"]];
 const rentOf=o=>o.final?o.final.rent:o.monthly_rent, depOf=o=>o.final?o.final.deposit:o.deposit;
-function cards(o,pr){const R=o.request,AP=o.autopay,lock=AP&&ON.includes(AP.status),docs=A.docs||[],dk=k=>docs.find(d=>d.kind===k);
+function cards(o,pr){const AP=o.autopay,docs=A.docs||[],dk=k=>docs.find(d=>d.kind===k);
  const out=[],pill=(t,c)=>[t,c];
  /* 1. the order */
  const items=(o.items||[]).map(i=>'<div><span>'+esc(i.qty)+' × '+esc(i.name)+'</span><span>'+fmt(i.price*i.qty)+'</span></div>').join("");
  out.push({k:"order",t:"Your order",done:true,p:pill(o.status==="New"?"Placed":o.status,"ok"),b:
   '<div class="lines">'+items+'</div><dl class="tot"><dt>Monthly rent <span class="mut">(6-month lock-in)</span></dt><dd class="big">'+fmt(rentOf(o))+(rentOf(o)<o.monthly_rent?' <s class="mut">'+fmt(o.monthly_rent)+'</s>':'')+'</dd>'+
-  '<dt>Refundable deposit</dt><dd>'+fmt(depOf(o))+'</dd><dt>Pay after installation</dt><dd>'+fmt(rentOf(o)+depOf(o))+'</dd></dl>'+
+  (rentOf(o)<o.monthly_rent?'<dt>Discount from Rentilla</dt><dd class="okc">−'+fmt(o.monthly_rent-rentOf(o))+' a month</dd>':'')+
+  '<dt>Refundable deposit'+(depOf(o)===rentOf(o)*2?' <span class="mut">(2 months’ rent)</span>':'')+'</dt><dd>'+fmt(depOf(o))+'</dd><dt>Pay after installation</dt><dd>'+fmt(rentOf(o)+depOf(o))+'</dd></dl>'+
+  '<p class="hint">'+(o.final?'Rent and deposit confirmed by Rentilla.':'Our team confirms the rent and deposit with you at delivery.')+'</p>'+
   '<p class="hint">Order '+esc(o.code)+' · placed '+esc(dstr(o.created_at))+(o.delivery_date?' · delivery '+esc(dstr(o.delivery_date)):'')+(o.paid_until?' · rent paid until '+esc(dstr(o.paid_until)):'')+'</p>'+
   '<div class="acts2">'+(o.track_id?'<a class="btn line" href="../track/?t='+encodeURIComponent(o.track_id)+'">Track your order</a>':'')+
   '<a class="btn line" href="'+WA+'?text='+encodeURIComponent("Hi Rentilla, about my order "+o.code+": ")+'">WhatsApp us to change items</a></div>'});
- /* 2. deposit and discount */
- const m=R?R.deposit_months:2,pct=R?+R.discount_pct:0,st=!R||R.status==="none"?pill("Standard","ok"):R.status==="pending"?pill("Waiting for approval","wait"):
-  R.status==="approved"?pill("Approved","ok"):R.status==="changed"?pill("Approved with changes","ok"):pill("Not approved","bad");
- const dec=R&&R.status!=="none"&&R.status!=="pending"?'<p class="note '+(R.status==="refused"?"bad":"")+'">'+(R.status==="refused"?"Our team couldn’t approve this request.":"Our team approved: rent <b>"+fmt(rentOf(o))+"</b> a month and a deposit of <b>"+fmt(depOf(o))+"</b>.")+(R.note?" "+esc(R.note):"")+'</p>':
-  R&&R.status==="pending"?'<p class="note wait">Sent to our team on '+esc(dstr(R.asked_at))+'. You’ll see the answer here, usually the same day.</p>':'';
- out.push({k:"money",t:"Deposit &amp; discount",done:!R||R.status!=="pending",p:st,b:dec+(lock?'<p class="note">Autopay is set up for this order, so the rent and deposit are fixed. WhatsApp us to change them.</p>':
-  '<fieldset class="opts"><legend>Refundable security deposit</legend>'+[2,1,0].map(n=>'<label class="opt"><input type="radio" name="dep" value="'+n+'"'+(n===m?" checked":"")+'><span><b>'+(n===2?"2 months’ rent":n===1?"1 month’s rent":"No deposit")+' <i data-depamt="'+n+'"></i></b><small>'+(n===2?"Standard: accepted straight away":"Needs approval from our team")+'</small></span></label>').join("")+'</fieldset>'+
-  '<label class="lbl"><span>Discount you’d like <span class="hint">(optional)</span></span><span class="pct"><input id="dPct" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="'+(pct||"")+'" placeholder="0"><span>%</span></span></label>'+
-  '<label class="lbl"><span>Why are you asking? <span class="hint">(needed for a discount: e.g. staying 12 months, referred by a friend, student)</span></span><textarea id="dWhy" maxlength="300">'+esc(R&&R.reason||"")+'</textarea></label>'+
-  '<p class="calc" id="dCalc" aria-live="polite"></p><p class="err" id="eM" role="alert"></p><button type="button" class="btn" data-save="money">Save</button>')});
- /* 3. details */
+ /* 2. details */
  const w=pr.work||"",dDone=!!(pr.name&&w&&(w==="Other"||pr.org_name)&&pr.home_address&&pr.emergency_name&&pr.emergency_phone);
  const f=(id,label,val,x)=>'<label class="lbl"'+(x&&x.w?' data-w="'+x.w+'"':'')+'><span>'+label+(x&&x.opt?' <span class="hint">(optional)</span>':'')+'</span>'+
   (x&&x.area?'<textarea id="'+id+'" maxlength="'+(x.max||400)+'">'+esc(val||"")+'</textarea>':'<input id="'+id+'" value="'+esc(val||"")+'"'+(x&&x.tel?' type="tel" inputmode="tel" maxlength="14" placeholder="10-digit mobile"':' maxlength="'+(x&&x.max||100)+'"')+(x&&x.ac?' autocomplete="'+x.ac+'"':'')+(x&&x.email?' type="email" inputmode="email"':'')+'>')+'</label>';
@@ -88,7 +82,7 @@ function cards(o,pr){const R=o.request,AP=o.autopay,lock=AP&&ON.includes(AP.stat
   '<p class="sub">Emergency contact <span class="hint">(a family member or friend we can call if we can’t reach you)</span></p>'+
   '<div class="two">'+f("pEmN","Name",pr.emergency_name)+f("pEmR","Relation",pr.emergency_relation,{opt:1,max:50})+'</div>'+f("pEmP","Their mobile number",pr.emergency_phone,{tel:1})+
   '<p class="err" id="eD" role="alert"></p><button type="button" class="btn" data-save="details">Save details</button></div>'});
- /* 4. documents */
+ /* 3. documents */
  const need=DOCS.filter(([k])=>k!=="office_id"||w!=="Other"),have=need.filter(([k])=>dk(k)&&dk(k).checked!=="redo").length,redo=docs.some(d=>d.checked==="redo");
  out.push({k:"docs",t:"Documents",done:have===need.length,p:redo?pill("Upload again","bad"):have===need.length?pill("Done","ok"):pill(have+" of "+need.length,"todo"),b:
   '<p class="hint">Photos or PDFs, up to 8 MB each. They’re stored privately and seen only by the Rentilla team.</p>'+DOCS.map(([k,n,h])=>{const d=dk(k);
@@ -97,7 +91,7 @@ function cards(o,pr){const R=o.request,AP=o.autopay,lock=AP&&ON.includes(AP.stat
    return '<div class="doc'+(d&&d.checked!=="redo"?" has":"")+'"><span class="di" aria-hidden="true">'+(d&&d.checked!=="redo"?"✓":"")+'</span><div class="dt"><b>'+esc(n)+(k==="office_id"&&w==="Other"?' <span class="hint">(optional)</span>':'')+'</b>'+s+'</div>'+
     (d?'<button type="button" class="lnk" data-view="'+esc(d.path)+'">View</button>':'')+
     '<label class="btn line up"><span>'+(d?"Replace":"Upload")+'</span><input type="file" data-doc="'+k+'" accept="'+(k==="selfie"?'image/*" capture="user':'image/*,application/pdf')+'"></label></div>'}).join("")});
- /* 5. address, location and landlord */
+ /* 4. address, location and landlord */
  const ed=EDIT.includes(o.status),hDone=o.lat!=null&&(pr.owns_home||!!(pr.landlord_name&&pr.landlord_phone));
  out.push({k:"home",t:"Address, location &amp; landlord",done:hDone,p:hDone?pill("Done","ok"):pill("To do","todo"),b:'<div class="fm">'+
   (ed?'<label class="lbl"><span>Delivery address</span><textarea id="hAddr" maxlength="500">'+esc(o.address)+'</textarea></label><div class="two"><label class="lbl"><span>Pincode</span><input id="hPin" inputmode="numeric" maxlength="6" value="'+esc(o.pincode)+'"></label><label class="lbl"><span>City</span><input id="hCity" maxlength="80" value="'+esc(o.city||"")+'"></label></div>'
@@ -108,13 +102,12 @@ function cards(o,pr){const R=o.request,AP=o.autopay,lock=AP&&ON.includes(AP.stat
   '<p class="sub">Landlord</p><label class="chk"><input type="checkbox" id="hOwn"'+(pr.owns_home?" checked":"")+'><span>I own this home (no landlord)</span></label>'+
   '<div class="two" id="llBox"'+(pr.owns_home?" hidden":"")+'>'+f("hLN","Landlord’s name",pr.landlord_name)+f("hLP","Landlord’s mobile number",pr.landlord_phone,{tel:1})+'</div>'+
   '<p class="err" id="eH" role="alert"></p><button type="button" class="btn" data-save="home">Save</button></div>'});
- /* 6. rent autopay */
+ /* 5. rent autopay */
  const a=AP&&!["cancelled","completed","expired"].includes(AP.status)?AP:null,how={upi:"UPI AutoPay",card:"card",emandate:"bank mandate",nach:"bank mandate"}[a&&a.method]||"";
  let ap,ab;
  if(a&&["authenticated","active"].includes(a.status)){ap=pill("On","ok");ab='<p class="note">Autopay is on'+(how?" ("+how+")":"")+': <b>'+fmt(a.amount)+'</b> is debited on your due date every month'+(a.next_debit_at?", next on "+esc(dstr(a.next_debit_at)):(a.first_debit?", first on "+esc(dstr(a.first_debit)):""))+'. Your bank or UPI app tells you a day before each debit.</p>'}
  else if(a&&a.status==="created"){ap=pill("Approve it","wait");ab=a.link?'<p>Your autopay link is ready: approve <b>'+fmt(a.amount)+'</b> a month with your UPI app, a debit or credit card, or net banking.</p><a class="btn amber" href="'+esc(a.link)+'">Approve autopay on Razorpay</a>':'<p class="note wait">Your autopay link has expired. Please WhatsApp us for a new one.</p>'}
  else if(a){ap=pill("Needs attention","bad");ab='<p class="note bad">A rent debit didn’t go through. Please keep enough money in your account, or WhatsApp us.</p>'}
- else if(R&&R.status==="pending"){ap=pill("Waiting","wait");ab='<p>Once our team decides on your deposit and discount request, you can start autopay here.</p>'}
  else if(o.status!=="Delivered"){ap=pill("At delivery","todo");ab='<p>On delivery day, after installation, our team records your first payment (first month’s rent + deposit). Then tap <b>Set up autopay</b> here: it takes a minute.</p>'}
  else if(!o.paid_until){ap=pill("After first payment","todo");ab='<p>Our team is recording your first payment. When it’s done, the button appears here.</p><button type="button" class="btn line" data-reload>Check again</button>'}
  else{ap=pill("Set it up","todo");ab='<p>Approve <b>'+fmt(rentOf(o))+'</b> a month once, with your UPI app, a debit or credit card, or net banking. It’s debited on your due date, starting '+esc(dstr(o.paid_until))+'.</p><p class="err" id="eA" role="alert"></p><button type="button" class="btn amber" data-autopay>Set up autopay</button>'}
@@ -128,24 +121,16 @@ function render(){const pr=A.profile||{},os=A.orders;
  $("prog").innerHTML='<b>'+(n===C.length?"All done. Thank you!":n+" of "+C.length+" done")+'</b><span class="hint">'+(n===C.length?"":"Please finish the steps below before delivery.")+'</span><div class="pbar"><i style="width:'+Math.round(n/C.length*100)+'%"></i></div>';
  if(!openK||!C.some(c=>c.k===openK))openK=(C.find(c=>!c.done)||{}).k||null;
  pmap=null;$("cards").innerHTML=C.map((c,i)=>'<article class="pc'+(c.done?" fin":"")+(c.k===openK?" open":"")+'" id="c-'+c.k+'"><button type="button" class="ph2" data-card="'+c.k+'" aria-expanded="'+(c.k===openK)+'"><span class="n">'+(c.done?"✓":i+1)+'</span><span class="tt">'+c.t+'</span><span class="tag2 '+c.p[1]+'">'+esc(c.p[0])+'</span></button><div class="pb">'+c.b+'</div></article>').join("");
- workUI();depUI()}
+ workUI()}
 function workUI(){const s=$("pWork");if(!s)return;const w=s.value,k={Salaried:"S",Business:"B",Student:"T"}[w]||"";
  document.querySelectorAll("[data-w]").forEach(e=>e.hidden=!k||!e.dataset.w.includes(k));
  const L={S:["Company name","Office address"],B:["Business name","Business address"],T:["College or school","College address"]}[k]||["",""];
  document.querySelectorAll('[data-l="org"]').forEach(e=>e.textContent=L[0]);document.querySelectorAll('[data-l="off"]').forEach(e=>e.textContent=L[1])}
-function depUI(){if(!$("dCalc"))return;const o=cur&&A.orders.find(x=>x.code===cur);const pct=Math.min(50,Math.max(0,Math.round((+$("dPct").value||0)*2)/2)),r=Math.max(1,Math.round(o.monthly_rent*(1-pct/100)));
- const m=+((document.querySelector('input[name="dep"]:checked')||{}).value??2);
- document.querySelectorAll("[data-depamt]").forEach(e=>e.textContent="· "+fmt(r*+e.dataset.depamt));
- $("dCalc").textContent=pct||m<2?"You’re asking for "+(pct?fmt(r)+" a month ("+pct+"% off "+fmt(o.monthly_rent)+")":"the full rent of "+fmt(r)+" a month")+" and a deposit of "+fmt(r*m)+". Our team will confirm.":"Standard plan: "+fmt(o.monthly_rent)+" a month and a deposit of "+fmt(o.monthly_rent*2)+"."}
 
 /* ---------------- saving ---------------- */
 async function save(k,btn){const o=A.orders.find(x=>x.code===cur),v=id=>($(id)?$(id).value.trim():"");
- const err={money:"eM",details:"eD",home:"eH"}[k];$(err).textContent="";btn.disabled=true;const was=btn.textContent;btn.textContent="Saving…";
+ const err={details:"eD",home:"eH"}[k];$(err).textContent="";btn.disabled=true;const was=btn.textContent;btn.textContent="Saving…";
  try{
-  if(k==="money"){const m=+document.querySelector('input[name="dep"]:checked').value,pct=+$("dPct").value||0,why=v("dWhy");
-   if(pct<0||pct>50)throw new Error("Ask for a discount between 0 and 50%");if(pct>0&&why.length<3)throw new Error("Please tell us why you’re asking for a discount");
-   const r=live?await rpc("my_request",{p_code:cur,p_months:m,p_pct:pct,p_reason:why||null}):demoReq(o,m,pct,why);
-   toast(r.status==="pending"?"Sent to our team for approval":r.status==="none"?"Saved: standard deposit":"Saved")}
   if(k==="details"){const p={name:v("pName"),email:v("pEmail"),alt_phone:v("pAlt"),work:v("pWork"),org_name:v("pOrg"),designation:v("pDes"),office_address:v("pOff"),
     business_details:v("pBiz"),home_address:v("pHome"),emergency_name:v("pEmN"),emergency_relation:v("pEmR"),emergency_phone:v("pEmP")};
    if(p.name.length<2)throw new Error("Please enter your full name");if(!p.work)throw new Error("Please choose what you do");
@@ -242,9 +227,9 @@ document.addEventListener("click",e=>{const t=e.target;
  if(t.closest("#pinUse")&&pmap){const m=pmap.getCenter();savePin(m.lat,m.lng,"on the map");return}
  const d=t.closest("button[data-d]");if(d){const k=d.dataset.k;q[k]=Math.max(0,(q[k]||0)+ +d.dataset.d);if(!q[k])delete q[k];renderList();return}
  const ct=t.closest("button[data-c]");if(ct){cat=ct.dataset.c;renderList()}});
-document.addEventListener("change",e=>{const t=e.target;if(t.matches("input[data-doc]"))upload(t.dataset.doc,t);if(t.id==="pWork")workUI();if(t.name==="dep")depUI();
+document.addEventListener("change",e=>{const t=e.target;if(t.matches("input[data-doc]"))upload(t.dataset.doc,t);if(t.id==="pWork")workUI();
  if(t.id==="hOwn")$("llBox").hidden=t.checked});
-document.addEventListener("input",e=>{if(e.target.id==="dPct")depUI();if(e.target.id==="oPin")pinNote();
+document.addEventListener("input",e=>{if(e.target.id==="oPin")pinNote();
  if(e.target.id==="otp"&&e.target.value.replace(/\D/g,"").length===6)verify()});
 $("f1").addEventListener("submit",e=>{e.preventDefault();sendCode(false)});$("f2").addEventListener("submit",e=>{e.preventDefault();verify()});
 $("resend").addEventListener("click",()=>sendCode(true));$("chg").addEventListener("click",()=>{$("f2").hidden=true;$("f1").hidden=false;$("ph").focus()});
@@ -270,8 +255,16 @@ function demoAcct(){const t=new Date(),d=n=>{const x=new Date(t);x.setDate(x.get
   docs:[{kind:"aadhaar_front",path:"p/9876543210/aadhaar_front-1.jpg",at:d(-1),checked:"ok"},{kind:"aadhaar_back",path:"p/9876543210/aadhaar_back-1.jpg",at:d(-1),checked:"ok"},{kind:"pan",path:"p/9876543210/pan-1.jpg",at:d(-1),checked:"redo",note:"the photo is blurred"}],
   orders:[{code:"RNT-DEMO42",created_at:d(-3),status:"Delivered",items:[{name:"Double bed with storage",price:550,qty:1},{name:"3-seater sofa",price:450,qty:1},{name:"Study table",price:200,qty:1}],
    monthly_rent:1200,deposit:2400,due_on_delivery:3600,address:"Flat 12, Tower B, Sector 62",pincode:"201301",city:"Noida",delivery_date:d(0),lat:null,lng:null,track_id:"demo",paid_until:d(30),
-   request:{deposit_months:1,discount_pct:5,reason:"Staying for 12 months",status:"pending",asked_at:d(0)},final:null,autopay:null}]}}
-function demoReq(o,m,pct,why){const st=m===2&&!pct?"none":"pending";o.request={deposit_months:m,discount_pct:pct,reason:why,status:st,asked_at:new Date().toISOString()};return{status:st}}
+   final:{rent:1100,deposit:2200},autopay:null}]}}
+
+/* ---------------- live: a change made by the team (discount, deposit, first payment, autopay) shows up by itself ---------------- */
+const busyHere=()=>{const e=document.activeElement;return !!pmap||!!(e&&e.closest&&e.closest("#cards")&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))};
+async function refresh(){if(!live||!A||document.hidden||$("acct").hidden)return;let n;try{n=await rpc("my_account")}catch(x){return}
+ const k=JSON.stringify(n);if(k===lastKey)return;const was=A.orders.find(x=>x.code===cur);A=n;lastKey=k;const now=A.orders.find(x=>x.code===cur);
+ if(was&&now&&(rentOf(was)!==rentOf(now)||depOf(was)!==depOf(now)))toast("Rentilla updated your rent and deposit: "+fmt(rentOf(now))+" a month, deposit "+fmt(depOf(now)));
+ if(busyHere())later=true;else render()}
+setInterval(refresh,8000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+document.addEventListener("focusout",()=>setTimeout(()=>{if(later&&!busyHere()){later=false;render()}},50));
 
 /* ---------------- start ---------------- */
 if(DEMO){const b=$("demoBar");b.hidden=false;enter()}

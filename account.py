@@ -47,7 +47,7 @@ PROFILE_CSS = """
 .calc{font-size:14px;color:var(--ink);background:#f6f8f6;border-radius:10px;padding:8px 12px;margin:0}.calc:empty{display:none}
 .pb>.btn,.pb .fm>.btn,.pb>p+.btn{width:100%;margin-top:12px}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--forest);color:#fff;padding:12px 18px;border-radius:12px;z-index:99;font-size:15px;box-shadow:0 8px 24px #0005;max-width:92vw;text-align:center}
-.red{color:#b3261e}.mut{color:var(--mut)}#shop h2{margin:28px 0 4px}#newBtn{width:100%;margin:14px 0 6px}
+.red{color:#b3261e}.mut{color:var(--mut)}.tot dd.okc{color:var(--green);font-weight:700}#shop h2{margin:28px 0 4px}#newBtn{width:100%;margin:14px 0 6px}
 """
 
 

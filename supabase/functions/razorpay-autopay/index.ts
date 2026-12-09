@@ -40,7 +40,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
 
   // Supabase checks the login. The team (public.is_admin(): the email is in public.admins) may do everything below.
   // A customer logged in on rentilla.in/profile/ with their mobile number may only start autopay on their own order,
-  // and only once public.my_autopay_check() agrees: delivered, first payment recorded, no deposit/discount request waiting.
+  // and only once public.my_autopay_check() agrees: the order is delivered and its first payment is recorded.
   const me = await rpc(url, "is_admin", {}, pub, jwt);
   if (me.status === 401) return out({ error: "Please log in again" }, 401);
   if (me.error) return out({ error: "Couldn't check the login (" + me.error + ")" }, 503);

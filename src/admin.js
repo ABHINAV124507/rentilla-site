@@ -116,14 +116,14 @@ function stats(){const today=new Date().toDateString();const act=orders.filter(a
 function badges0(o){const z=zone(o.pincode),st=on()&&active(o)?stateOf(o):"",oc=openC(o),run=runOf(o);
  const t=st==="complaint"?"Complaint open · "+ago(oc[0].opened_at):st==="late"||st==="due"||st==="ok"?payTxt(o):st==="out"?"Out for delivery"+(run?" · "+run.van:""):"";
  return (z?'<span class="bd z-'+z+'">'+ZL[z]+'</span>':"")+(isSp(o)?'<span class="bd sp">Special request</span>':"")+
-  (t?'<span class="bd st" style="--c:'+SC[st]+'">'+esc(t)+'</span>':"")+(disc[o.id]?'<span class="bd disc">Founder discount</span>':"")+(on()&&apOf(o)?'<span class="bd st" style="--c:'+APS[apOf(o).status][1]+'">'+esc(APS[apOf(o).status][0])+'</span>':"")+
+  (t?'<span class="bd st" style="--c:'+SC[st]+'">'+esc(t)+'</span>':"")+(disc[o.id]?'<span class="bd disc">'+(disc[o.id].final_rent<o.monthly_rent?"Founder discount":"")+(disc[o.id].final_rent<o.monthly_rent&&disc[o.id].final_deposit!==disc[o.id].final_rent*2?" · ":"")+(disc[o.id].final_deposit!==disc[o.id].final_rent*2?"Deposit "+fmt(disc[o.id].final_deposit):"")+'</span>':"")+(on()&&apOf(o)?'<span class="bd st" style="--c:'+APS[apOf(o).status][1]+'">'+esc(APS[apOf(o).status][0])+'</span>':"")+
   (on()&&o.lat!=null?'<span class="bd loc">📍 '+(o.loc_source==="customer"?"Customer pinned":"Location set")+'</span>':"")}
 function money(o){const D=disc[o.id];
- return D?'Rent <s>'+fmt(o.monthly_rent)+'</s> <b>'+fmt(D.final_rent)+'/mo</b> · deposit '+fmt(D.final_deposit)+'<br>Due after installation: '+fmt(D.final_rent+D.final_deposit)+
-  '<br><span class="meta">Founder discount signed off '+esc(dt(D.approved_at))+(D.note?' · '+esc(D.note):"")+'</span>'
+ return D?'Rent '+(D.final_rent<o.monthly_rent?'<s>'+fmt(o.monthly_rent)+'</s> ':'')+'<b>'+fmt(D.final_rent)+'/mo</b> · deposit '+fmt(D.final_deposit)+(D.final_deposit!==D.final_rent*2?' <span class="meta">(not 2 months)</span>':'')+'<br>Due after installation: '+fmt(D.final_rent+D.final_deposit)+
+  '<br><span class="meta">Set by the founder '+esc(dt(D.approved_at))+(D.note?' · '+esc(D.note):"")+'</span>'
   :'Rent <b>'+fmt(o.monthly_rent)+'/mo</b> · deposit '+fmt(o.deposit)+'<br>Due after installation: '+fmt(o.due_on_delivery)}
 function opsRow(o){if(!on())return"";const c=esc(o.code),b=(op,t,x)=>'<button type="button" class="btn line'+(x||"")+'" data-op="'+op+'" data-code="'+c+'" aria-expanded="'+(open1&&open1.code===o.code&&open1.op===op)+'">'+t+'</button>';
- return '<div class="acts ops">'+b("prof","Customer profile")+b("pay","₹ Payments")+b("ap","Autopay")+b("comp","Complaint")+b("trk","Tracking link")+b("loc","Location")+(isF()?b("disc","Discount"," fd"):"")+'</div>'+
+ return '<div class="acts ops">'+b("prof","Customer profile")+b("pay","₹ Payments")+b("ap","Autopay")+b("comp","Complaint")+b("trk","Tracking link")+b("loc","Location")+(isF()?b("disc","Discount &amp; deposit"," fd"):"")+'</div>'+
   (canRun(o)?'<label class="pick"><input type="checkbox" data-sel="'+c+'"'+(sel.has(o.code)?" checked":"")+'> Add to a van</label>':"")}
 function render(fresh=[]){const q=$("q").value.trim().toLowerCase();
  $("chips").innerHTML=["All",...ST,"Special requests"].map(s=>'<button type="button" data-f="'+esc(s)+'" aria-pressed="'+(s===filt)+'">'+esc(s)+" ("+(s==="All"?orders.length:s==="Special requests"?orders.filter(isSp).length:orders.filter(o=>o.status===s).length)+")</button>").join("");
@@ -196,14 +196,16 @@ function roundOpts(r){const out=[];for(const s of [50,100,500,1000]){const v=Mat
 const pct=(a,r)=>Math.round((r-a)/r*1000)/10;
 function panel(o,op){const c=esc(o.code),close='<button type="button" class="btn line" data-close>Close</button>';
  if(op==="prof")return profPanel(o,close);
- if(op==="disc"){if(!isF())return"";const D=disc[o.id],r=o.monthly_rent,ro=roundOpts(r),v=D?D.final_rent:(ro[0]||r);
-  return '<div class="pan"><h4>Founder discount <span class="meta">only the founder login can sign this off</span></h4>'+
-  '<p class="meta">List rent '+fmt(r)+'/month · deposit '+fmt(o.deposit)+'. Round it off:</p>'+
+ if(op==="disc"){if(!isF())return"";const D=disc[o.id],r=o.monthly_rent,ro=roundOpts(r),v=D?D.final_rent:r,dp=D?D.final_deposit:v*2;
+  return '<div class="pan"><h4>Rent &amp; deposit <span class="meta">only the founder login can change these · the customer’s profile page shows them within seconds</span></h4>'+
+  '<p class="meta">List rent '+fmt(r)+'/month · standard deposit 2 months’ rent. Offer a discount by rounding the rent off:</p>'+
   '<div class="rch">'+ro.map(x=>'<button type="button" class="rnd" data-round="'+x+'" aria-pressed="'+(x===v)+'">'+fmt(x)+'<small>−'+fmt(r-x)+' · '+pct(x,r)+'%</small></button>').join("")+'</div>'+
   '<div class="row"><label>Final rent, ₹ a month<input id="dAmt" type="number" inputmode="numeric" min="1" max="'+r+'" value="'+v+'" data-of="'+c+'"></label>'+
+  '<label><span>Deposit, ₹ <span class="meta">(refundable)</span></span><input id="dDep" type="number" inputmode="numeric" min="0" value="'+dp+'"'+(D&&dp!==v*2?' data-touched="1"':'')+'></label></div>'+
+  '<div class="rch">'+[2,1,0].map(n=>'<button type="button" class="rnd" data-depm="'+n+'" aria-pressed="'+(dp===v*n)+'">'+(n?n+" month"+(n>1?"s’":"’s")+" rent":"No deposit")+'</button>').join("")+'</div><div class="row">'+
   '<label><span>Note <span class="meta">(optional)</span></span><input id="dNote" maxlength="300" value="'+esc(D&&D.note||"")+'" placeholder="e.g. repeat customer"></label></div>'+
-  '<p class="calc" id="dCalc" aria-live="polite">'+discCalc(o,v)+'</p><div class="acts"><button type="button" class="btn" id="dSave" data-dsave="'+c+'">Sign off '+fmt(v)+'/month</button>'+
-  (D?'<button type="button" class="btn line" data-ddel="'+c+'">Remove discount</button>':"")+close+'</div></div>'}
+  '<p class="calc" id="dCalc" aria-live="polite">'+discCalc(o,v,dp)+'</p><div class="acts"><button type="button" class="btn" id="dSave" data-dsave="'+c+'">Save '+fmt(v)+'/month, deposit '+fmt(dp)+'</button>'+
+  (D?'<button type="button" class="btn line" data-ddel="'+c+'">Back to list rent and 2-month deposit</button>':"")+close+'</div></div>'}
  if(op==="ap")return apPanel(o);
  if(op==="pay"){const P=pays[o.id]||[],first=!P.length&&!o.paid_until,r=rentOf(o),A=apOn(o);
   return '<div class="pan"><h4>Rent payments <span class="meta">'+esc(payTxt(o)||"Rent starts on the installation day")+'</span></h4>'+
@@ -237,22 +239,23 @@ function panel(o,op){const c=esc(o.code),close='<button type="button" class="btn
    '<div class="row"><label><span>Or paste coordinates <span class="meta">(from a WhatsApp location or Google Maps, like 28.4595, 77.0266)</span></span><input id="lPaste" inputmode="decimal" placeholder="28.4595, 77.0266"></label></div>'+
    '<div class="acts"><button type="button" class="btn line" data-lsave="'+c+'">Save location</button>'+close+'</div></div>'}
  return""}
-function discCalc(o,v){const r=o.monthly_rent;if(!(v>0))return"Enter the final rent.";if(v>r)return"The final rent can’t be more than the list rent ("+fmt(r)+").";if(v===r)return"That’s the full rent: no discount.";
- return "Discount "+fmt(r-v)+" a month ("+pct(v,r)+"%) · new deposit "+fmt(v*2)+" · due after installation "+fmt(v*3)+(pct(v,r)>20?" · ⚠ more than 20% off, please double-check":"")}
+function discCalc(o,v,dp){const r=o.monthly_rent;if(!(v>0))return"Enter the final rent.";if(v>r)return"The final rent can’t be more than the list rent ("+fmt(r)+").";if(!(dp>=0))return"Enter the deposit (0 for none).";
+ return (v===r?"No discount":"Discount "+fmt(r-v)+" a month ("+pct(v,r)+"%)")+" · deposit "+fmt(dp)+(dp===v*2?" (2 months)":dp===v?" (1 month)":dp===0?" (none)":"")+" · due after installation "+fmt(v+dp)+(pct(v,r)>20?" · ⚠ more than 20% off, please double-check":"")}
 function selBar(){const n=sel.size;$("selbar").hidden=!n;if(!n)return;$("selN").textContent=n+" order"+(n>1?"s":"")+" for the van"}
 /* ---------- saving ---------- */
 const byCode=c=>orders.find(x=>x.code===c);
 async function patch(code,ch){const o=byCode(code);Object.assign(o,ch);
  if(live){const {error}=await sb.from("orders").update({...ch,updated_at:new Date().toISOString()}).eq("code",code);if(error){toast("Save failed: "+error.message);return load()}}else demoSave();
  toast("Saved");stats();render();if(view==="map")drawMap();if(view==="runs")renderRuns()}
-async function saveDisc(o){const v=Math.round(+$("dAmt").value),r=o.monthly_rent;
- if(!(v>0&&v<r)){toast(v===r?"That’s the full rent: no discount to sign off":"Enter a final rent between ₹1 and "+fmt(r-1));return}
- const row={order_id:o.id,final_rent:v,final_deposit:v*2,note:$("dNote").value.trim()||null};
+async function saveDisc(o){const v=Math.round(+$("dAmt").value),dp=Math.round(+$("dDep").value),r=o.monthly_rent;
+ if(!(v>0&&v<=r)){toast("Enter a final rent between ₹1 and "+fmt(r));return}if(!(dp>=0)){toast("Enter the deposit (0 for none)");return}
+ if(v===r&&dp===r*2){if(disc[o.id])delDisc(o);else toast("That’s the list rent and the standard deposit: nothing to change");return}
+ const row={order_id:o.id,final_rent:v,final_deposit:dp,note:$("dNote").value.trim()||null};
  if(live){const {error}=await sb.from("order_discounts").upsert(row,{onConflict:"order_id"});if(error){toast("Not saved: "+error.message);return}}
  else disc[o.id]=Object.assign(row,{original_rent:r,approved_by:FOUNDER,approved_at:new Date().toISOString()});
- open1=null;toast("Signed off: "+fmt(v)+" a month for "+o.code);await load(true)}
+ open1=null;toast("Saved: "+fmt(v)+" a month, deposit "+fmt(dp)+" for "+o.code+". The customer’s page updates by itself.");await load(true)}
 async function delDisc(o){if(live){const {error}=await sb.from("order_discounts").delete().eq("order_id",o.id);if(error){toast("Not removed: "+error.message);return}}else delete disc[o.id];
- open1=null;toast("Discount removed");await load(true)}
+ open1=null;toast("Back to the list rent and the 2-month deposit");await load(true)}
 async function savePay(o){const amt=Math.round(+$("pAmt").value),mo=+$("pMon").value;
  if(!(amt>0)){toast("Enter the amount paid");return}
  const a={p_code:o.code,p_amount:amt,p_months:mo,p_kind:$("pKind").value,p_method:$("pMeth").value,p_note:$("pNote").value.trim()||null,p_paid_on:$("pDate").value||null};
@@ -376,26 +379,26 @@ function showView(v){view=v;["list","map","runs","rem"].forEach(x=>{$("v-"+x).hi
  try{localStorage.setItem("rentilla-admin-view",v)}catch(e){}
  if(v==="map"){drawMap();pollVans()}if(v==="runs")renderRuns();if(v==="rem")renderRem();if(v==="list")render()}
 /* ---------- customer profile (rentilla.in/profile/): details, documents, deposit/discount requests, login codes ---------- */
-let profs={},docsBy={},reqs={},profReady=null,waSet=null;
+let profs={},docsBy={},profReady=null,waSet=null;
 const DOCN={aadhaar_front:"Aadhaar, front",aadhaar_back:"Aadhaar, back",pan:"PAN card",selfie:"Selfie",address_proof:"Address proof",office_id:"Office / college / business ID"};
 async function loadProf(){if(!live)return;
- const r=await Promise.all([sb.from("customer_profiles").select("*"),sb.from("customer_docs").select("*"),sb.from("order_requests").select("*"),sb.rpc("wa_setup")]);
- if(r.slice(0,3).some(x=>x.error)){profReady=false;return}profReady=true;profs={};docsBy={};reqs={};
- r[0].data.forEach(p=>profs[p.phone]=p);r[1].data.forEach(d=>(docsBy[d.phone]=docsBy[d.phone]||[]).push(d));r[2].data.forEach(q=>reqs[q.order_id]=q);waSet=r[3].error?null:r[3].data}
-const askTxt=R=>[R.deposit_months<2?(R.deposit_months?"1-month":"no")+" deposit":"",R.discount_pct>0?R.discount_pct+"% off":""].filter(Boolean).join(", ");
-function profScore(o){const P=profs[o.phone],D=docsBy[o.phone]||[];if(!P&&!D.length&&!reqs[o.id])return null;const Q=P||{};
+ const r=await Promise.all([sb.from("customer_profiles").select("*"),sb.from("customer_docs").select("*"),sb.rpc("wa_setup")]);
+ if(r.slice(0,2).some(x=>x.error)){profReady=false;return}profReady=true;profs={};docsBy={};
+ r[0].data.forEach(p=>profs[p.phone]=p);r[1].data.forEach(d=>(docsBy[d.phone]=docsBy[d.phone]||[]).push(d));waSet=r[2].error?null:r[2].data}
+function profScore(o){const P=profs[o.phone],D=docsBy[o.phone]||[];if(!P&&!D.length)return null;const Q=P||{};
  const det=!!(Q.name&&Q.work&&(Q.work==="Other"||Q.org_name)&&Q.home_address&&Q.emergency_name&&Q.emergency_phone),docs=D.filter(d=>d.checked!=="redo").length;
  const home=o.lat!=null&&(Q.owns_home||!!(Q.landlord_name&&Q.landlord_phone));return {det,docs,home}}
-function badges(o){const R=reqs[o.id],S=profReady?profScore(o):null;
- return badges0(o)+(R&&R.status==="pending"?'<span class="bd st" style="--c:#b7791f">Asks: '+esc(askTxt(R))+'</span>':"")+
+function badges(o){const S=profReady?profScore(o):null;
+ return badges0(o)+
   (S?'<span class="bd prof">Profile: '+(S.det?"details ✓":"no details")+' · '+S.docs+'/6 documents'+(S.home?" · landlord ✓":"")+'</span>':"")}
-function profPanel(o,close){const P=profs[o.phone]||{},D=docsBy[o.phone]||[],R=reqs[o.id],u=location.origin+"/profile/?o="+o.code,c=esc(o.code);
+function profPanel(o,close){const P=profs[o.phone]||{},D=docsBy[o.phone]||[],u=location.origin+"/profile/?o="+o.code,c=esc(o.code);
  const wa="https://wa.me/91"+o.phone+"?text="+encodeURIComponent("Hi "+firstName(o.name)+", please open your Rentilla profile to add your details and documents and set up rent autopay for order "+o.code+": "+u+" (log in with this mobile number, the code comes on WhatsApp).");
  const row=(k,v)=>v?'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>':"";
  return '<div class="pan"><h4>Customer profile <span class="meta">what the customer filled in on rentilla.in/profile/</span></h4>'+
   '<p class="meta">At delivery, send this link. The customer logs in with '+esc(o.phone)+' and a code on WhatsApp, then adds details, documents and location, and starts autopay.</p>'+
   '<input readonly class="lnkbox" aria-label="Profile link" value="'+esc(u)+'"><div class="acts"><button type="button" class="btn" data-copy="'+esc(u)+'">Copy link</button><a class="btn line" target="_blank" rel="noopener" href="'+esc(wa)+'">Send on WhatsApp</a></div>'+
-  reqBlock(o,R)+
+  '<h5>Rent &amp; deposit <span class="meta">the customer sees these on their page</span></h5><p class="money" style="margin:4px 0">'+money(o)+'</p>'+
+  (isF()?'<div class="acts"><button type="button" class="btn line" data-op="disc" data-code="'+c+'">Change discount or deposit</button></div>':'<p class="meta">Only the founder login can change the rent or deposit.</p>')+
   '<h5>Details</h5>'+(profs[o.phone]?'<dl class="kv">'+row("Name",P.name)+row("Email",P.email)+row("Other mobile",P.alt_phone)+row("Work",[P.work,P.org_name,P.designation].filter(Boolean).join(" · "))+
    row(P.work==="Business"?"Business address":P.work==="Student"?"College address":"Office address",P.office_address)+row("About the business",P.business_details)+row("Permanent address",P.home_address)+
    row("Emergency contact",[P.emergency_name,P.emergency_relation,P.emergency_phone].filter(Boolean).join(" · "))+row("Landlord",P.owns_home?"Owns the home":[P.landlord_name,P.landlord_phone].filter(Boolean).join(" · "))+'</dl>'
@@ -405,21 +408,6 @@ function profPanel(o,close){const P=profs[o.phone]||{},D=docsBy[o.phone]||[],R=r
     (d?'<span class="res"><button type="button" class="btn line" data-kyc="'+esc(d.path)+'">View</button>'+(d.checked!=="ok"?'<button type="button" class="lnk" style="color:var(--green)" data-dok="'+key+'">Looks right</button>':'')+'<button type="button" class="lnk" data-dredo="'+key+'">Ask again</button></span>':'')+'</li>'}).join("")+'</ul>'+
   (D.length?'<div class="row"><label><span>Note for “Ask again” <span class="meta">(the customer sees it)</span></span><input id="docNote" maxlength="300" placeholder="e.g. the PAN photo is blurred"></label></div>':'')+
   '<div class="acts">'+close+'</div></div>'}
-function reqBlock(o,R){if(!R||R.status==="none")return '<h5>Deposit &amp; discount</h5><p class="meta">'+(R?"Standard: 2-month deposit, no discount asked.":"Nothing asked (standard plan).")+'</p>';
- const ask=Math.max(1,Math.round(o.monthly_rent*(1-R.discount_pct/100))),askD=ask*R.deposit_months,D=disc[o.id];
- const st={pending:"waiting for your decision",approved:"approved",changed:"approved with changes",refused:"refused"}[R.status]||R.status;
- return '<h5>Deposit &amp; discount <span class="meta">'+esc(st)+'</span></h5><p style="margin:4px 0">Asked '+esc(dt(R.asked_at))+': <b>'+esc(askTxt(R))+'</b> → rent '+fmt(ask)+'/month (list '+fmt(o.monthly_rent)+'), deposit '+fmt(askD)+
-  (R.reason?'<br><span class="meta">Reason: '+esc(R.reason)+'</span>':'')+'</p>'+
-  (R.decided_at?'<p class="meta">Decided '+esc(dt(R.decided_at))+' by '+esc((R.decided_by||"").split("@")[0])+(R.decision_note?': '+esc(R.decision_note):'')+'</p>':'')+
-  (isF()?'<div class="row"><label>Final rent, ₹ a month<input id="rqRent" type="number" inputmode="numeric" min="1" max="'+o.monthly_rent+'" value="'+(R.status!=="pending"&&D?D.final_rent:ask)+'"></label>'+
-   '<label>Deposit, ₹<input id="rqDep" type="number" inputmode="numeric" min="0" value="'+(R.status!=="pending"&&D?D.final_deposit:askD)+'"></label>'+
-   '<label><span>Note to the customer <span class="meta">(optional)</span></span><input id="rqNote" maxlength="300"></label></div>'+
-   '<div class="acts"><button type="button" class="btn" data-rq="approve" data-code="'+esc(o.code)+'">Approve</button><button type="button" class="btn line" data-rq="refuse" data-code="'+esc(o.code)+'">Refuse</button></div>'
-   :'<p class="meta">Only the founder login can approve or refuse.</p>')}
-async function decide(o,d,btn){if(!live){toast("Works once the database is connected (demo mode)");return}
- const a={p_code:o.code,p_decision:d,p_note:$("rqNote").value.trim()||null};if(d==="approve"){a.p_rent=Math.round(+$("rqRent").value);a.p_deposit=Math.round(+$("rqDep").value)}
- btn.disabled=true;const {data,error}=await sb.rpc("decide_request",a);btn.disabled=false;if(error){toast("Not saved: "+error.message);return}
- toast(d==="refuse"?"Refused: the customer sees it on their profile":"Signed off: "+fmt(data.rent)+" a month, deposit "+fmt(data.deposit));await load(true)}
 async function checkDoc(key,ok){if(!live){toast("Works once the database is connected (demo mode)");return}const [ph,kind]=key.split("|"),note=ok?null:(($("docNote")||{}).value||"").trim()||null;
  if(!ok&&!note){toast("Write what’s wrong in the note box first, so the customer knows");return}
  const {error}=await sb.rpc("check_doc",{p_phone:ph,p_kind:kind,p_ok:ok,p_note:note});if(error){toast(error.message);return}toast(ok?"Marked as checked":"The customer will be asked to upload it again");await load(true)}
@@ -444,8 +432,10 @@ document.addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(
   if(o&&["Returned","Cancelled"].includes(s.value)&&apOf(o))apCall("cancel",{code:o.code,reason:"Rental ended ("+s.value+")"},"Autopay cancelled too, so "+firstName(o.name)+" isn’t debited again");return}
  const k=e.target.closest("[data-sel]");if(k){k.checked?sel.add(k.dataset.sel):sel.delete(k.dataset.sel);selBar();return}
  if(e.target.id==="grp")drawMap()});
-document.addEventListener("input",e=>{if(e.target.id==="dAmt"){const o=byCode(e.target.dataset.of),v=Math.round(+e.target.value);$("dCalc").textContent=discCalc(o,v);$("dSave").textContent="Sign off "+fmt(v)+"/month";
- document.querySelectorAll("[data-round]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.round===v))}});
+document.addEventListener("input",e=>{const id=e.target.id;if(id==="dAmt"||id==="dDep"){const o=byCode($("dAmt").dataset.of),v=Math.round(+$("dAmt").value);
+ if(id==="dDep")$("dDep").dataset.touched="1";else if(!$("dDep").dataset.touched)$("dDep").value=v*2;const dp=Math.round(+$("dDep").value);
+ $("dCalc").textContent=discCalc(o,v,dp);$("dSave").textContent="Save "+fmt(v)+"/month, deposit "+fmt(dp);
+ document.querySelectorAll("[data-round]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.round===v));document.querySelectorAll("[data-depm]").forEach(b=>b.setAttribute("aria-pressed",dp===v*+b.dataset.depm))}});
 document.addEventListener("focusout",e=>{const n=e.target.closest("[data-note]");if(n){const o=byCode(n.dataset.note);if(o&&(o.admin_note||"")!==n.value)patch(n.dataset.note,{admin_note:n.value})}});
 document.addEventListener("click",async e=>{const t=e.target.closest("button,a");if(!t)return;const d=t.dataset,o=d.code?byCode(d.code):null;
  if(d.f){filt=d.f;render();return}
@@ -453,6 +443,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button,a")
  if(d.op){open1=open1&&open1.code===d.code&&open1.op===d.op?null:{code:d.code,op:d.op};armed="";render();const p=document.querySelector(".pan input,.pan select");if(p&&open1)p.focus({preventScroll:true});return}
  if("close" in d){open1=null;render();return}
  if(d.round){$("dAmt").value=d.round;$("dAmt").dispatchEvent(new Event("input",{bubbles:true}));return}
+ if("depm" in d){$("dDep").value=Math.round(+$("dAmt").value)*+d.depm;$("dDep").dispatchEvent(new Event("input",{bubbles:true}));return}
  if(d.dsave){saveDisc(byCode(d.dsave));return}if(d.ddel){delDisc(byCode(d.ddel));return}
  if(d.psave){savePay(byCode(d.psave));return}if(d.pdel){delPay(d.pdel);return}
  if(d.pdates){const s=$("pStart").value||null,u=$("pUntil").value||null;open1=null;patch(d.pdates,{rent_start:s,paid_until:u});return}
@@ -463,7 +454,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button,a")
  if(d.apref){const r=await apCall("refresh",{code:d.apref});if(r&&r.ok)toast("Up to date with Razorpay"+(r.recorded?": "+r.recorded+" missed debit"+(r.recorded>1?"s":"")+" recorded":""));return}
  if(d.apsend){remCall("autopay_resend_invite",{p_id:d.apsend},"Link emailed again");return}
  if("apstat" in d){apConn={checking:true};renderRem();const r=await apCall("status",{},"",false);apConn=r||{failed:true};renderRem();return}
- if(d.rq){decide(o,d.rq,t);return}if(d.dok){checkDoc(d.dok,true);return}if(d.dredo){checkDoc(d.dredo,false);return}
+ if(d.dok){checkDoc(d.dok,true);return}if(d.dredo){checkDoc(d.dredo,false);return}
  if("wasave" in d){const a={p_phone_id:$("waPid").value,p_template:$("waTpl").value,p_lang:$("waLang").value,p_token:$("waTok").value.trim()||null};
   remCall("save_whatsapp",a,"WhatsApp settings saved"+(a.p_token?" (token stored in Vault)":""));return}
  if("watest" in d){remCall("wa_test",{p_to:$("waTo").value},"Test code handed to WhatsApp. Press Check delivery in a few seconds.");return}
@@ -504,7 +495,7 @@ function start(){$("lf").hidden=true;$("app").hidden=false;$("sp").hidden=false;
  setInterval(()=>{if(view==="map"&&document.visibilityState!=="hidden")pollVans()},10000);
  liveVisitors();clearInterval(lvT);lvT=setInterval(liveVisitors,15000);
  if(live)sb.channel("orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},()=>load())
-  .on("postgres_changes",{event:"*",schema:"public",table:"order_requests"},()=>load()).on("postgres_changes",{event:"*",schema:"public",table:"customer_docs"},()=>load())
+  .on("postgres_changes",{event:"*",schema:"public",table:"customer_docs"},()=>load())
   .on("postgres_changes",{event:"*",schema:"public",table:"customer_profiles"},()=>load()).subscribe()}
 if(!live){$("demo").hidden=false;$("logout").hidden=true;start()}
 else{sb.auth.getSession().then(({data})=>{if(data.session){me=(data.session.user.email||"").toLowerCase();start()}else $("lf").hidden=false});
