@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-IN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QeH37S0TifbavGs7vNif8aEELx0/3rm0lOwSLM/D1bI=' 'sha256-wIOtMU0BZJosjHnYbzYWBft2EK9cnS4dh4hqfq6HXZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><style id="fb">html{display:none!important}</style><script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en-IN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1DQerRMyotnP4yk4vfqZ75sB4ctmSzI7qh0fD1pO03I=' 'sha256-wIOtMU0BZJosjHnYbzYWBft2EK9cnS4dh4hqfq6HXZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><style id="fb">html{display:none!important}</style><script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Orders | Rentilla admin</title><meta name="description" content="Rentilla order dashboard"><meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="../img/favicon.png">
 <meta property="og:title" content="Orders | Rentilla admin"><meta property="og:description" content="Rentilla order dashboard"><meta property="og:image" content="https://rentilla.in/img/og.jpg">
@@ -250,13 +250,28 @@ const hrs=t=>(Date.now()-new Date(t))/36e5;
 const rentOf=o=>disc[o.id]?disc[o.id].final_rent:o.monthly_rent, depOf=o=>disc[o.id]?disc[o.id].final_deposit:o.deposit;
 const openC=o=>(comps[o.id]||[]).filter(c=>!c.resolved_at), active=o=>o.status!=="Cancelled"&&o.status!=="Returned";
 const runOf=o=>o.run_id&&runs.find(r=>r.id===o.run_id), canRun=o=>["New","KYC pending","KYC verified","Order in process"].includes(o.status);
+/* ---------- rent autopay through Razorpay (supabase/upgrade.sql + the two Edge Functions in supabase/functions) ---------- */
+let aps={},apEv=[],apReady=null,apConn=null;
+const LIVE_AP=["created","authenticated","active","pending","halted","paused"];
+const apOf=o=>(aps[o.id]||[]).find(a=>LIVE_AP.includes(a.status)),apOn=o=>{const a=apOf(o);return a&&["authenticated","active","pending"].includes(a.status)?a:null};
+const APS={created:["Autopay link sent","#7b4bb7"],authenticated:["Autopay approved","#1e8e3e"],active:["Autopay on","#1e8e3e"],pending:["Autopay failed: retrying","#e8710a"],
+ halted:["Autopay stopped","#d93025"],paused:["Autopay paused","#e8710a"],cancelled:["Cancelled","#6b7a70"],completed:["Finished","#6b7a70"],expired:["Link expired","#6b7a70"]};
+const APM={upi:"UPI AutoPay",card:"Card",emandate:"Bank mandate",nach:"Bank mandate (NACH)"};
+const EVN={"subscription.authenticated":"Approved by the customer","subscription.activated":"Started","subscription.charged":"Debited","subscription.pending":"Debit failed",
+ "subscription.halted":"Stopped after retries","subscription.cancelled":"Cancelled","subscription.completed":"All debits done","subscription.paused":"Paused by the customer",
+ "subscription.resumed":"Resumed by the customer","subscription.updated":"Updated"};
+const addM=(s,n)=>{const d=new Date(String(s).slice(0,10)+"T00:00:00Z"),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);
+ d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));return d.toISOString().slice(0,10)};
+const dy=s=>s?new Date(String(s).slice(0,10)+"T00:00:00+05:30").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"}):"";
+const apNext=a=>a.next_debit_at?dstr(new Date(new Date(a.next_debit_at).getTime()+198e5).toISOString()):dstr(a.first_debit);
 const SL={complaint:"Complaint open",late:"Late payment",due:"Payment due",out:"Out for delivery",await:"Awaiting delivery",ok:"Paid up"};
 const SC={complaint:"#d93025",late:"#e8710a",due:"#f0b400",out:"#1a73e8",await:"#7b4bb7",ok:"#1e8e3e"},SO=Object.keys(SL);
 function stateOf(o){if(openC(o).length)return"complaint";
- if(o.status==="Delivered"){const d=dd(o.paid_until);return d===null?"due":d<0?"late":d<=3?"due":"ok"}
+ if(o.status==="Delivered"){const d=dd(o.paid_until),auto=!!apOn(o);return d===null?"due":d<0?(auto&&d>=-4?"due":"late"):d<=3?"due":"ok"}
  return o.status==="Out for delivery"?"out":"await"}
-function payTxt(o){if(o.status!=="Delivered")return"";const d=dd(o.paid_until);
- if(d===null)return"No rent payment recorded yet";if(d<0)return"Rent late by "+(-d)+" day"+(d===-1?"":"s");
+function payTxt(o){if(o.status!=="Delivered")return"";const d=dd(o.paid_until),A=apOn(o);
+ if(d===null)return"No rent payment recorded yet";
+ if(A&&d>=-4&&d<=3)return d<0?"Auto-debit in progress":"Auto-debit "+(d===0?"today":"in "+d+" day"+(d>1?"s":""));if(d<0)return"Rent late by "+(-d)+" day"+(d===-1?"":"s");
  if(d===0)return"Rent due today";if(d<=3)return"Rent due in "+d+" day"+(d>1?"s":"");return"Paid until "+dstr(o.paid_until)}
 /* live visitors: numbers from the visitor_stats() database function, refreshed every 15 seconds */
 const pn=p=>!p||p==="/"?"Home":/^\/rent\/[\w-]+\/?$/.test(p)?"Rent in "+p.split("/")[2].replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase()):p==="/order/"?"Order page":p.replace(/^\/|\/$/g,"").replace(/^\w/,c=>c.toUpperCase());
@@ -292,7 +307,15 @@ function demoOps(){const now=Date.now();if(runs.length)return;
  rset={key_saved:false,scheduled:true,upi_id:null,upi_name:null,on:false,last_run:null};
  rlog=[{id:"l1",order_id:"demo-2",kind:"before3",due_date:null,email:"priya@example.com",created_at:new Date(now-2*DAY).toISOString(),status:"sent"},
   {id:"l2",order_id:"demo-3",kind:"due",due_date:null,email:"rohit@example.com",created_at:new Date(now-5*DAY).toISOString(),status:"failed",error:"The rentilla.in domain is not verified"}];
- pays={"demo-2":[{id:"p1",order_id:"demo-2",paid_on:isoToday(),amount:2300,months:1,kind:"rent",method:"UPI",recorded_by:"sales@rentilla.in"}]};
+ pays={"demo-2":[{id:"p2",order_id:"demo-2",paid_on:isoToday(),amount:2300,months:1,kind:"rent",method:"Autopay",note:"Razorpay pay_DemoA1b2C3 · upi",recorded_by:"razorpay"},
+  {id:"p1",order_id:"demo-2",paid_on:new Date(now+198e5-48*DAY).toISOString().slice(0,10),amount:6900,months:1,kind:"rent+deposit",method:"UPI",recorded_by:"sales@rentilla.in"}]};
+ const D=n=>new Date(now+198e5+n*DAY).toISOString().slice(0,10);apReady=true;
+ aps={"demo-2":[{id:"ap1",order_id:"demo-2",mode:"live",status:"active",method:"upi",amount:2300,total_count:24,paid_count:1,first_debit:D(-18),last_debit:addM(D(-18),23),
+   next_debit_at:D(12)+"T03:30:00Z",created_by:"sales@rentilla.in",created_at:new Date(now-25*DAY).toISOString()}],
+  "demo-5":[{id:"ap2",order_id:"demo-5",mode:"live",status:"created",amount:1200,total_count:24,paid_count:0,first_debit:D(20),last_debit:addM(D(20),23),link:"https://rzp.io/rzp/DemoLink",
+   link_expires_at:new Date(now+6*DAY).toISOString(),next_debit_at:D(20)+"T03:30:00Z",created_by:"founder@rentilla.in",created_at:new Date(now-36e5).toISOString()}]};
+ apEv=[{event:"subscription.charged",received_at:new Date(now-18*DAY).toISOString(),order_id:"demo-2",amount:2300,outcome:"rent recorded · customer emailed"},
+  {event:"subscription.authenticated",received_at:new Date(now-24*DAY).toISOString(),order_id:"demo-2",outcome:"customer emailed"}];
  runs=[{id:"demo-run-1",token:"00000000-0000-4000-8000-000000000000",van:"Van 1",driver:"Ramesh",driver_phone:"9811111111",created_at:new Date(now-36e5).toISOString(),
   started_at:new Date(now-33e5).toISOString(),seen_at:new Date(now-2e4).toISOString(),lat:28.4721,lng:77.0705,trail:[[28.4592,77.0266],[28.4634,77.0441],[28.4689,77.0597],[28.4721,77.0705]]}]}
 function demoLoad(){let a=[];try{a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]")}catch(e){}return a.concat(sample())}
@@ -305,7 +328,7 @@ async function loadOps(){if(!live){demoOps();ops=true;return}
  if(bad){if(bad.status===404||/PGRST20|42P01/.test(bad.error.code||"")||/schema cache|does not exist|relation|Could not find/i.test(bad.error.message||"")){ops=false;$("upg").hidden=false}else if(ops===null)toast("Couldn't load payments and vans: "+bad.error.message);return}
  ops=true;$("upg").hidden=true;disc={};comps={};pays={};
  q[0].data.forEach(d=>disc[d.order_id]=d);q[1].data.forEach(c=>(comps[c.order_id]=comps[c.order_id]||[]).push(c));
- q[2].data.forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));runs=q[3].data;rlog=q[4].data||[];rset=q[5].data||{}}
+ q[2].data.forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));runs=q[3].data;rlog=q[4].data||[];rset=q[5].data||{};await loadAp()}
 async function load(force){if(!live){if(!orders.length)orders=demoLoad();await loadOps();refreshAll([],force);return}
  const {data,error}=await sb.from("orders").select("*").order("created_at",{ascending:false}).limit(1000);
  if(error){toast("Couldn't load orders: "+error.message);return}
@@ -323,14 +346,14 @@ function stats(){const today=new Date().toDateString();const act=orders.filter(a
 function badges(o){const z=zone(o.pincode),st=on()&&active(o)?stateOf(o):"",oc=openC(o),run=runOf(o);
  const t=st==="complaint"?"Complaint open · "+ago(oc[0].opened_at):st==="late"||st==="due"||st==="ok"?payTxt(o):st==="out"?"Out for delivery"+(run?" · "+run.van:""):"";
  return (z?'<span class="bd z-'+z+'">'+ZL[z]+'</span>':"")+(isSp(o)?'<span class="bd sp">Special request</span>':"")+
-  (t?'<span class="bd st" style="--c:'+SC[st]+'">'+esc(t)+'</span>':"")+(disc[o.id]?'<span class="bd disc">Founder discount</span>':"")+
+  (t?'<span class="bd st" style="--c:'+SC[st]+'">'+esc(t)+'</span>':"")+(disc[o.id]?'<span class="bd disc">Founder discount</span>':"")+(on()&&apOf(o)?'<span class="bd st" style="--c:'+APS[apOf(o).status][1]+'">'+esc(APS[apOf(o).status][0])+'</span>':"")+
   (on()&&o.lat!=null?'<span class="bd loc">📍 '+(o.loc_source==="customer"?"Customer pinned":"Location set")+'</span>':"")}
 function money(o){const D=disc[o.id];
  return D?'Rent <s>'+fmt(o.monthly_rent)+'</s> <b>'+fmt(D.final_rent)+'/mo</b> · deposit '+fmt(D.final_deposit)+'<br>Due after installation: '+fmt(D.final_rent+D.final_deposit)+
   '<br><span class="meta">Founder discount signed off '+esc(dt(D.approved_at))+(D.note?' · '+esc(D.note):"")+'</span>'
   :'Rent <b>'+fmt(o.monthly_rent)+'/mo</b> · deposit '+fmt(o.deposit)+'<br>Due after installation: '+fmt(o.due_on_delivery)}
 function opsRow(o){if(!on())return"";const c=esc(o.code),b=(op,t,x)=>'<button type="button" class="btn line'+(x||"")+'" data-op="'+op+'" data-code="'+c+'" aria-expanded="'+(open1&&open1.code===o.code&&open1.op===op)+'">'+t+'</button>';
- return '<div class="acts ops">'+b("pay","₹ Payments")+b("comp","Complaint")+b("trk","Tracking link")+b("loc","Location")+(isF()?b("disc","Discount"," fd"):"")+'</div>'+
+ return '<div class="acts ops">'+b("pay","₹ Payments")+b("ap","Autopay")+b("comp","Complaint")+b("trk","Tracking link")+b("loc","Location")+(isF()?b("disc","Discount"," fd"):"")+'</div>'+
   (canRun(o)?'<label class="pick"><input type="checkbox" data-sel="'+c+'"'+(sel.has(o.code)?" checked":"")+'> Add to a van</label>':"")}
 function render(fresh=[]){const q=$("q").value.trim().toLowerCase();
  $("chips").innerHTML=["All",...ST,"Special requests"].map(s=>'<button type="button" data-f="'+esc(s)+'" aria-pressed="'+(s===filt)+'">'+esc(s)+" ("+(s==="All"?orders.length:s==="Special requests"?orders.filter(isSp).length:orders.filter(o=>o.status===s).length)+")</button>").join("");
@@ -351,6 +374,53 @@ function render(fresh=[]){const q=$("q").value.trim().toLowerCase();
   (open1&&open1.code===o.code?panel(o,open1.op):"")+'</article>'}).join("")||'<p class="meta" style="padding:30px;text-align:center">No orders here yet.</p>';
  selBar()}
 /* ---------- panels inside an order card ---------- */
+function apPanel(o){const c=esc(o.code),close='<button type="button" class="btn line" data-close>Close</button>',A=apOf(o),r=rentOf(o);
+ if(apReady===false)return '<div class="pan"><h4>Autopay</h4><p class="meta">Autopay switches on after the one-time database step: run <b>supabase/upgrade.sql</b> again in Supabase → SQL Editor.</p><div class="acts">'+close+'</div></div>';
+ const H=(aps[o.id]||[]).filter(a=>a!==A),evs=apEv.filter(e=>e.order_id===o.id).slice(0,6);
+ const hist=(H.length?'<p class="meta" style="margin:0">Earlier autopays</p><ul class="hist">'+H.slice(0,6).map(a=>'<li><span>'+fmt(a.amount)+'/month · '+esc((APS[a.status]||[a.status])[0])+' · '+esc(a.paid_count)+' debit'+(a.paid_count===1?"":"s")+
+   (a.end_reason?' · '+esc(a.end_reason):'')+' <span class="meta">'+esc(dt(a.ended_at||a.created_at))+(a.mode==="test"?" · test mode":"")+'</span></span></li>').join("")+'</ul>':"")+
+  (evs.length?'<p class="meta" style="margin:0">From Razorpay</p><ul class="hist">'+evs.map(e=>'<li><span>'+esc(dt(e.received_at))+' · '+esc(EVN[e.event]||e.event)+(e.amount?' · '+fmt(e.amount):'')+
+   (e.outcome?' <span class="meta">'+esc(e.outcome)+'</span>':'')+'</span></li>').join("")+'</ul>':"");
+ if(!A){const d=dd(o.paid_until),why=o.status!=="Delivered"?"Autopay is set up after delivery, once the first payment (first month’s rent + deposit) is recorded.":
+   !o.paid_until?"Record the first payment (first month’s rent + deposit) in ₹ Payments first.":
+   d<2?"The next rent is due on "+dstr(o.paid_until)+(d<0?" (late)":"")+": too soon for autopay. Collect it by UPI, record it, then set up autopay from the next month.":"";
+  return '<div class="pan"><h4>Autopay <span class="meta">Razorpay · UPI AutoPay, card or bank mandate</span></h4>'+(why?'<p class="meta">'+esc(why)+'</p><div class="acts">'+close+'</div>':
+   '<p class="calc">Debits <b>'+fmt(r)+' a month</b>, the first on <b>'+esc(dstr(o.paid_until))+'</b> (the next due date). '+esc(firstName(o.name))+' approves it once on Razorpay’s page; Razorpay may check the account with ₹5, refunded automatically.</p>'+
+   '<div class="row"><label>Monthly debits to approve<select id="apCount">'+[6,12,24,36].map(n=>'<option value="'+n+'"'+(n===24?" selected":"")+'>'+n+' (last on '+esc(dy(addM(o.paid_until,n-1)))+')</option>').join("")+'</select></label></div>'+
+   '<p class="meta">'+(o.email?'The link is emailed to '+esc(o.email)+'; you can also send it on WhatsApp.':'No email on this order: send the link on WhatsApp.')+
+   (r>15000?' Above ₹15,000 a month, UPI and cards aren’t offered for autopay, so the customer will use a bank mandate (net banking or debit card).':'')+'</p>'+
+   '<div class="acts"><button type="button" class="btn" data-apnew="'+c+'">Create autopay link</button>'+close+'</div>')+hist+'</div>'}
+ const S=APS[A.status]||[A.status,"#6b7a70"],via=APM[A.method]||"",fn=firstName(o.name);
+ const line=A.status==="created"?"Waiting for "+fn+" to approve. The link works until "+dt(A.link_expires_at)+".":
+  A.status==="authenticated"?"Approved"+(via?" ("+via+")":"")+". First debit of "+fmt(A.amount)+" on "+apNext(A)+".":
+  A.status==="active"?"On"+(via?" ("+via+")":"")+". Next debit "+fmt(A.amount)+" on "+apNext(A)+" · "+A.paid_count+" of "+A.total_count+" done.":
+  A.status==="pending"?"The last debit failed. Razorpay tries again daily for 3 days and "+fn+" has been emailed. Don’t ask for a separate payment yet.":
+  A.status==="halted"?"Stopped after 3 failed debits. Collect the rent by UPI and record it, then cancel this autopay and set up a new one.":
+  "Paused by "+fn+" in their UPI app. Debits restart only when they resume it there; until then, collect the rent by UPI.";
+ const msg=A.status==="created"&&A.link?"Hi "+fn+", here’s the secure link to set up autopay for your Rentilla rent of "+fmt(A.amount)+" a month (order "+o.code+"): "+A.link+
+   "\nFirst debit: "+dstr(A.first_debit)+". Your bank or UPI app will notify you at least 24 hours before every debit, and you can cancel any time from your UPI app. Please approve it by "+dt(A.link_expires_at)+". – Team Rentilla":
+  A.status==="pending"?"Hi "+fn+", your Rentilla rent auto-debit of "+fmt(A.amount)+" didn’t go through. It will be tried again automatically over the next 3 days, so please keep the amount in your account. – Team Rentilla":
+  A.status==="halted"||A.status==="paused"?"Hi "+fn+", we couldn’t collect your Rentilla rent of "+fmt(r)+" by autopay. Please pay here: "+payLink(o)+" . Once it’s paid, we’ll help you restart autopay. – Team Rentilla":"";
+ return '<div class="pan"><h4>Autopay <span class="bd st" style="--c:'+S[1]+'">'+esc(S[0])+'</span>'+(A.mode==="test"?' <span class="bd sp">Razorpay test mode</span>':'')+'</h4>'+
+  '<p class="calc">'+esc(line)+'</p><p class="meta" style="margin:0">'+fmt(A.amount)+' a month · '+esc(A.total_count)+' debits, '+esc(dy(A.first_debit))+' to '+esc(dy(A.last_debit))+
+  ' · set up by '+esc((A.created_by||"team").split("@")[0])+' '+esc(dt(A.created_at))+'</p>'+
+  (A.amount!==r&&o.status==="Delivered"?'<p class="calc red">The rent is now '+fmt(r)+' but autopay debits '+fmt(A.amount)+'. Cancel it and set up a new one to change the amount.</p>':'')+
+  (A.status==="created"&&A.link?'<input readonly class="lnkbox" aria-label="Autopay link" value="'+esc(A.link)+'">':'')+
+  '<div class="acts">'+(A.status==="created"&&A.link?'<button type="button" class="btn" data-copy="'+esc(A.link)+'">Copy link</button>':'')+
+  (msg?'<a class="btn line" target="_blank" rel="noopener" href="https://wa.me/91'+esc(o.phone)+'?text='+encodeURIComponent(msg)+'">'+(A.status==="created"?"Send link on WhatsApp":"WhatsApp "+esc(fn))+'</a>':'')+
+  (A.status==="created"&&o.email?'<button type="button" class="btn line" data-apsend="'+esc(A.id)+'">Email the link again</button>':'')+
+  (A.status!=="created"?'<button type="button" class="btn line" data-apref="'+c+'">Refresh from Razorpay</button>':'')+
+  '<button type="button" class="btn line red" data-apcan="'+c+'">'+(armed==="ap"+o.code?"Tap again to confirm":A.status==="created"?"Cancel the link":"Cancel autopay")+'</button>'+close+'</div>'+hist+'</div>'}
+async function apCall(action,args,okMsg,reload=true){if(!live){toast("Works once the database and Razorpay are connected (demo mode)");return null}
+ let res;try{res=await sb.functions.invoke("razorpay-autopay",{body:{action,...args}})}catch(e){res={error:e}}
+ if(res.error){let m=res.error.message||"Autopay didn’t work";try{const j=await res.error.context.json();if(j&&j.error)m=j.error}catch(e){}
+  if(/Failed to send|Failed to fetch|not found|404/i.test(m))m="Autopay isn’t connected yet: deploy the razorpay-autopay function in Supabase (see the setup steps).";toast(m);return null}
+ if(okMsg)toast(okMsg);if(reload)await load(true);return res.data}
+async function loadAp(){if(!live)return;
+ const [a,e]=await Promise.all([sb.from("autopay").select("*").order("created_at",{ascending:false}).limit(3000),
+  sb.from("autopay_events").select("event,received_at,order_id,amount,outcome").order("received_at",{ascending:false}).limit(400)]);
+ if(a.error){if(/PGRST20|42P01/.test(a.error.code||"")||/schema cache|does not exist|relation|Could not find/i.test(a.error.message||""))apReady=false;return}
+ apReady=true;aps={};a.data.forEach(x=>(aps[x.order_id]=aps[x.order_id]||[]).push(x));apEv=e.error?[]:e.data||[]}
 function roundOpts(r){const out=[];for(const s of [50,100,500,1000]){const v=Math.floor(r/s)*s;if(v<r&&v>=r*.7&&v>0&&!out.includes(v))out.push(v)}
  if(!out.length&&r>50)out.push(Math.floor((r-1)/50)*50);return out.filter(v=>v>0).sort((a,b)=>b-a).slice(0,4)}
 const pct=(a,r)=>Math.round((r-a)/r*1000)/10;
@@ -363,8 +433,10 @@ function panel(o,op){const c=esc(o.code),close='<button type="button" class="btn
   '<label><span>Note <span class="meta">(optional)</span></span><input id="dNote" maxlength="300" value="'+esc(D&&D.note||"")+'" placeholder="e.g. repeat customer"></label></div>'+
   '<p class="calc" id="dCalc" aria-live="polite">'+discCalc(o,v)+'</p><div class="acts"><button type="button" class="btn" id="dSave" data-dsave="'+c+'">Sign off '+fmt(v)+'/month</button>'+
   (D?'<button type="button" class="btn line" data-ddel="'+c+'">Remove discount</button>':"")+close+'</div></div>'}
- if(op==="pay"){const P=pays[o.id]||[],first=!P.length&&!o.paid_until,r=rentOf(o);
+ if(op==="ap")return apPanel(o);
+ if(op==="pay"){const P=pays[o.id]||[],first=!P.length&&!o.paid_until,r=rentOf(o),A=apOn(o);
   return '<div class="pan"><h4>Rent payments <span class="meta">'+esc(payTxt(o)||"Rent starts on the installation day")+'</span></h4>'+
+  (A?'<p class="calc">Autopay is on: Razorpay debits '+fmt(A.amount)+' on '+esc(apNext(A))+' by itself and it is recorded here automatically. Record only payments made outside autopay.</p>':'')+
   '<div class="row"><label>Amount, ₹<input id="pAmt" type="number" inputmode="numeric" min="1" value="'+(first?r+depOf(o):r)+'"></label>'+
   '<label>Covers<select id="pMon">'+[1,2,3,6,12,0].map(n=>'<option value="'+n+'">'+(n?n+" month"+(n>1?"s":"")+" of rent":"No rent (deposit or other)")+'</option>').join("")+'</select></label>'+
   '<label>For<select id="pKind">'+[["rent+deposit","First rent + deposit"],["rent","Rent"],["deposit","Deposit"],["other","Other"]].map(([k,n])=>'<option value="'+k+'"'+(k===(first?"rent+deposit":"rent")?" selected":"")+'>'+n+'</option>').join("")+'</select></label>'+
@@ -453,7 +525,8 @@ function renderRuns(){const act=runs.filter(r=>!r.ended_at),old=runs.filter(r=>r
  $("runs").innerHTML=(on()?"":'<p class="meta">Delivery runs switch on after the one-time database step above.</p>')+(act.length?act.map(runCard).join(""):'<p class="meta empty">No van is out right now. In the Orders list, tick “Add to a van” on the orders going out, then press “Start delivery run”. You get a link for the driver’s phone: it shares the van’s location with you and with those customers until the run ends.</p>')+
   (old.length?'<details class="old"><summary>Earlier runs ('+old.length+')</summary>'+old.map(runCard).join("")+'</details>':"")}
 /* ---------- payment reminder emails (sent by the database from sales@rentilla.in) ---------- */
-const KL={before3:"3 days before",due:"On the due date",test:"Test"},RS={sent:["Sent","ok"],queued:["Handing over","wait"],retry:["Retrying","warn"],failed:["Failed","bad"]};
+const KL={before3:"3 days before",due:"On the due date",test:"Test",ap_predebit:"Autopay notice, 3 days before",ap_invite:"Autopay link",ap_nudge:"Autopay link reminder",
+ ap_on:"Autopay confirmed",ap_receipt:"Autopay receipt",ap_failed:"Autopay debit failed",ap_halted:"Autopay stopped",ap_cancelled:"Autopay cancelled",ap_ended:"Autopay finished",ap_alert:"Alert to the founder"},RS={sent:["Sent","ok"],queued:["Handing over","wait"],retry:["Retrying","warn"],failed:["Failed","bad"]};
 const firstName=n=>String(n||"").trim().split(/\s+/)[0]||"there";
 const payLink=o=>o.track_id?location.origin+"/track/?t="+o.track_id+"#pay":"";
 function waRem(o){const d=dd(o.paid_until),when=d<0?"was due on "+dstr(o.paid_until):d===0?"is due today":"is due on "+dstr(o.paid_until),l=payLink(o);
@@ -478,12 +551,23 @@ function renderRem(){const S=rset||{},F=isF();let lr=null;try{lr=JSON.parse(S.la
   :'<p class="meta">Only the founder login can change the UPI ID and these settings.</p>')+
  '<h4>Check it works</h4><div class="row"><label>Send a sample reminder to<input id="tTo" type="email" value="'+esc(me||"")+'" placeholder="you@gmail.com"></label></div>'+
  '<div class="acts"><button type="button" class="btn line" data-stest>Send test email</button><button type="button" class="btn line" data-scheck>Check delivery</button></div></article>'+
- '<article class="rcard"><h3>Rent due soon</h3>'+(up.length?'<ul class="hist">'+up.map(o=>{const d=dd(o.paid_until),b=remState(o,"before3"),w=remState(o,"due");
-  const em=!o.email?'<span class="meta">No email</span>':d<0?'<span class="meta">Due-date email '+(w?w[0].toLowerCase():"not sent")+'</span>':'<span class="meta">3-day email: '+(b?b[0].toLowerCase():"will send")+' · due-date email: '+(w?w[0].toLowerCase():"will send")+'</span>';
+ apCard(it)+'<article class="rcard"><h3>Rent due soon</h3>'+(up.length?'<ul class="hist">'+up.map(o=>{const d=dd(o.paid_until),b=remState(o,"before3"),w=remState(o,"due");
+  const A=apOn(o),ab=A&&remState(o,"ap_predebit");
+  const em=A?'<span class="meta">Autopay: '+fmt(A.amount)+' on '+esc(apNext(A))+(o.email?' · 3-day notice: '+(ab?ab[0].toLowerCase():"will send"):'')+'</span>':!o.email?'<span class="meta">No email</span>':d<0?'<span class="meta">Due-date email '+(w?w[0].toLowerCase():"not sent")+'</span>':'<span class="meta">3-day email: '+(b?b[0].toLowerCase():"will send")+' · due-date email: '+(w?w[0].toLowerCase():"will send")+'</span>';
   return '<li><span><b>'+esc(o.name)+'</b> · '+esc(o.code)+' · '+fmt(rentOf(o))+' · <span class="'+(d<0?"red":"")+'">'+esc(payTxt(o))+'</span><br>'+em+'</span>'+
-   (!o.email||d<0?'<a class="btn line" target="_blank" rel="noopener" href="'+esc(waRem(o))+'">WhatsApp reminder</a>':'')+'</li>'}).join("")+'</ul>':'<p class="meta">No rent is due in the next 3 days, and nobody is more than a week late.</p>')+'</article>'+
+   (!A&&(!o.email||d<0)?'<a class="btn line" target="_blank" rel="noopener" href="'+esc(waRem(o))+'">WhatsApp reminder</a>':'')+'</li>'}).join("")+'</ul>':'<p class="meta">No rent is due in the next 3 days, and nobody is more than a week late.</p>')+'</article>'+
  '<article class="rcard"><h3>Emails sent</h3>'+(rlog.length?'<ul class="hist">'+rlog.slice(0,40).map(x=>'<li><span>'+esc(dt(x.created_at))+' · '+esc(x.kind==="test"?"Test to "+x.email:name(x.order_id))+' · '+esc(KL[x.kind]||x.kind)+
   (x.status==="failed"&&x.error?'<br><span class="meta red">'+esc(String(x.error).slice(0,160))+'</span>':'')+'</span><span class="rs '+(RS[x.status]||["",""])[1]+'">'+esc((RS[x.status]||[x.status])[0])+'</span></li>').join("")+'</ul>':'<p class="meta">Nothing sent yet.</p>')+'</article>'}
+function apCard(it){const L=Object.values(aps).flat(),n=s=>L.filter(a=>a.status===s).length,last=apEv[0],C=apConn;
+ const chk=!C?'':C.checking?'<p class="meta">Checking…</p>':C.failed?'<p class="meta red">Couldn’t reach the razorpay-autopay function: deploy it in Supabase → Edge Functions first.</p>':
+  '<ul class="chk">'+it(C.keys,C.keys?"Razorpay keys saved ("+(C.mode==="live"?"live":"test")+" mode)":"Razorpay keys not saved","Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Supabase → Edge Functions → Secrets.")+
+  it(C.keys_work,C.keys_work?"Razorpay accepts the keys":"Razorpay didn’t accept the keys",esc(C.problem||"Check the key id and secret."))+
+  it(C.webhook_secret,"Webhook secret saved","Add RAZORPAY_WEBHOOK_SECRET in Supabase → Edge Functions → Secrets: the same text you type in Razorpay → Webhooks.")+
+  it(!!last,last?"Last message from Razorpay "+dt(last.received_at):"No message from Razorpay yet","Add the webhook in Razorpay → Accounts & Settings → Webhooks.")+'</ul>';
+ return '<article class="rcard"><h3>Rent autopay (Razorpay)</h3><p class="meta">The customer approves a monthly UPI AutoPay, card or bank mandate once. Razorpay then debits the rent on the due date and it is recorded here by itself, with a receipt email. Set it up from an order: Autopay.</p>'+
+  (apReady===false?'<p class="meta">Switches on after you run <b>supabase/upgrade.sql</b> again in Supabase → SQL Editor.</p>':
+   '<p class="meta">'+n("active")+' on · '+n("authenticated")+' approved, first debit coming · '+n("created")+' waiting for the customer · '+(n("pending")+n("halted")+n("paused"))+' need attention</p>')+
+  chk+'<div class="acts"><button type="button" class="btn line" data-apstat>Check Razorpay connection</button></div></article>'}
 async function remCall(fn,args,okMsg){if(!live){toast("Works once the database is connected (demo mode)");return false}
  const {error}=await sb.rpc(fn,args);if(error){toast(error.message);return false}if(okMsg)toast(okMsg);await load(true);return true}
 /* ---------- the map: every active order as a pin coloured by what needs doing ---------- */
@@ -521,7 +605,8 @@ function showView(v){view=v;["list","map","runs","rem"].forEach(x=>{$("v-"+x).hi
  try{localStorage.setItem("rentilla-admin-view",v)}catch(e){}
  if(v==="map"){drawMap();pollVans()}if(v==="runs")renderRuns();if(v==="rem")renderRem();if(v==="list")render()}
 /* ---------- events ---------- */
-document.addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(s){const o=byCode(s.dataset.st),ch={status:s.value};if(on()&&s.value==="Delivered"&&o&&!o.rent_start)ch.rent_start=isoToday();patch(s.dataset.st,ch);return}
+document.addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(s){const o=byCode(s.dataset.st),ch={status:s.value};if(on()&&s.value==="Delivered"&&o&&!o.rent_start)ch.rent_start=isoToday();patch(s.dataset.st,ch);
+  if(o&&["Returned","Cancelled"].includes(s.value)&&apOf(o))apCall("cancel",{code:o.code,reason:"Rental ended ("+s.value+")"},"Autopay cancelled too, so "+firstName(o.name)+" isn’t debited again");return}
  const k=e.target.closest("[data-sel]");if(k){k.checked?sel.add(k.dataset.sel):sel.delete(k.dataset.sel);selBar();return}
  if(e.target.id==="grp")drawMap()});
 document.addEventListener("input",e=>{if(e.target.id==="dAmt"){const o=byCode(e.target.dataset.of),v=Math.round(+e.target.value);$("dCalc").textContent=discCalc(o,v);$("dSave").textContent="Sign off "+fmt(v)+"/month";
@@ -536,6 +621,13 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button,a")
  if(d.dsave){saveDisc(byCode(d.dsave));return}if(d.ddel){delDisc(byCode(d.ddel));return}
  if(d.psave){savePay(byCode(d.psave));return}if(d.pdel){delPay(d.pdel);return}
  if(d.pdates){const s=$("pStart").value||null,u=$("pUntil").value||null;open1=null;patch(d.pdates,{rent_start:s,paid_until:u});return}
+ if(d.apnew){t.disabled=true;const r=await apCall("create",{code:d.apnew,count:+(($("apCount")||{}).value)||24});t.disabled=false;
+  if(r&&r.ok)toast(r.email==="queued"?"Autopay link made and emailed. You can also send it on WhatsApp.":"Autopay link made. Send it on WhatsApp.");return}
+ if(d.apcan){if(armed!=="ap"+d.apcan){armed="ap"+d.apcan;render();return}armed="";const r=await apCall("cancel",{code:d.apcan,reason:"Cancelled by "+((me||"").split("@")[0]||"the team")});
+  if(r&&r.ok)toast("Autopay cancelled: no more debits");return}
+ if(d.apref){const r=await apCall("refresh",{code:d.apref});if(r&&r.ok)toast("Up to date with Razorpay"+(r.recorded?": "+r.recorded+" missed debit"+(r.recorded>1?"s":"")+" recorded":""));return}
+ if(d.apsend){remCall("autopay_resend_invite",{p_id:d.apsend},"Link emailed again");return}
+ if("apstat" in d){apConn={checking:true};renderRem();const r=await apCall("status",{},"",false);apConn=r||{failed:true};renderRem();return}
  if(d.csave){saveComp(byCode(d.csave));return}if(d.resolve){resolveComp(d.resolve);return}
  if(d.copy){copy(d.copy);return}
  if(d.mktrk){patch(d.mktrk,{track_id:crypto.randomUUID()});return}
@@ -561,7 +653,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button,a")
   const a=document.createElement("a");a.href=data.signedUrl;a.target="_blank";a.rel="noopener";a.click()}});
 $("q").addEventListener("input",()=>render());$("refresh").addEventListener("click",()=>load(true));
 $("csv").addEventListener("click",()=>{const cols=["code","created_at","status","name","phone","email","address","city","pincode","monthly_rent","deposit","due_on_delivery","utm_source","utm_campaign"];
- const rows=[cols.concat(["final_rent","rent_start","paid_until","payment_state","items"]).join(",")].concat(orders.map(o=>cols.map(c=>o[c]).concat([rentOf(o),o.rent_start,o.paid_until,on()&&active(o)?SL[stateOf(o)]:"",(o.items||[]).map(i=>i.qty+"x "+i.name).join("; ")])
+ const rows=[cols.concat(["final_rent","rent_start","paid_until","payment_state","autopay","items"]).join(",")].concat(orders.map(o=>cols.map(c=>o[c]).concat([rentOf(o),o.rent_start,o.paid_until,on()&&active(o)?SL[stateOf(o)]:"",apOf(o)?APS[apOf(o).status][0]:"",(o.items||[]).map(i=>i.qty+"x "+i.name).join("; ")])
   .map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")));
  const b=new Blob([rows.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="rentilla-orders.csv";a.click()});
 let pinsP=null;
