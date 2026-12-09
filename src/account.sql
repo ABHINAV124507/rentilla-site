@@ -1,9 +1,10 @@
 -- ======================================================================================================
 -- Customer profile page (rentilla.in/profile/)
 -- Customers log in with their mobile number and a 6-digit code sent on WhatsApp, then fill in their details,
--- upload their documents, pin their home on the map, ask for a lower deposit or a discount (the founder
--- approves it in the dashboard) and start rent autopay. A customer login reads and changes only that
--- customer's own records, and only through the my_* functions below: no table is readable by a customer.
+-- upload their documents, pin their home on the map, give their landlord's contact and start rent autopay.
+-- Rent and deposit are only ever set by the founder (order_discounts: a discount offered, or a deposit other than
+-- 2 months' rent); the customer sees them. A customer login reads and changes only that customer's own records,
+-- and only through the my_* functions below: no table is readable by a customer.
 -- Login codes: Supabase phone login + two auth hooks (Supabase > Authentication > Hooks):
 --   "Send SMS"            -> public.hook_send_sms: sends the code on WhatsApp through Meta's Cloud API
 --   "Before User Created" -> public.hook_before_user_created: new logins only for Indian mobile numbers
@@ -75,24 +76,7 @@ drop policy if exists "customers remove own documents" on storage.objects;
 create policy "customers remove own documents" on storage.objects for delete to authenticated
   using (bucket_id = 'kyc' and name like ('p/' || public.my_phone() || '/%'));
 
--- ---------- what the customer asked for on an order: deposit months and a discount, for the founder to decide ----------
-create table if not exists public.order_requests (
-  order_id uuid primary key references public.orders(id) on delete cascade,
-  deposit_months integer not null default 2 check (deposit_months in (0, 1, 2)),
-  discount_pct numeric(4,1) not null default 0 check (discount_pct >= 0 and discount_pct <= 50),
-  reason text check (reason is null or char_length(reason) <= 300),
-  status text not null default 'none' check (status in ('none', 'pending', 'approved', 'changed', 'refused')),
-  asked_at timestamptz not null default now(),
-  decided_by text,
-  decided_at timestamptz,
-  decision_note text check (decision_note is null or char_length(decision_note) <= 300)
-);
-alter table public.order_requests enable row level security;
-drop policy if exists "team reads requests" on public.order_requests;
-create policy "team reads requests" on public.order_requests for select to authenticated using (public.is_admin());
-
 -- the dashboard refreshes by itself when a customer saves something
-do $$ begin alter publication supabase_realtime add table public.order_requests; exception when others then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.customer_docs; exception when others then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.customer_profiles; exception when others then null; end $$;
 
@@ -114,9 +98,6 @@ begin
       select o.id, o.code, o.created_at, o.status, o.name, o.email, o.items, o.monthly_rent, o.deposit, o.due_on_delivery,
              o.address, o.pincode, o.city, o.delivery_date, o.lat, o.lng, o.loc_source, o.track_id, o.rent_start, o.paid_until,
              (select json_build_object('rent', d.final_rent, 'deposit', d.final_deposit) from public.order_discounts d where d.order_id = o.id) as final,
-             (select json_build_object('deposit_months', r.deposit_months, 'discount_pct', r.discount_pct, 'reason', r.reason, 'status', r.status,
-                                       'asked_at', r.asked_at, 'decided_at', r.decided_at, 'note', r.decision_note)
-                from public.order_requests r where r.order_id = o.id) as request,
              (select json_build_object('status', a.status, 'amount', a.amount, 'first_debit', a.first_debit, 'next_debit_at', a.next_debit_at,
                                        'method', a.method, 'link', case when a.status = 'created' and coalesce(a.link_expires_at, now() + interval '1 day') > now() then a.link end)
                 from public.autopay a where a.order_id = o.id order by a.created_at desc limit 1) as autopay
@@ -234,35 +215,6 @@ begin
   return json_build_object('ok', true, 'old', case when old is distinct from p_path then old end);
 end $$;
 
--- deposit months and discount asked for on one order: anything other than 2 months and no discount waits for the founder
-create or replace function public.my_request(p_code text, p_months integer, p_pct numeric, p_reason text) returns json
-language plpgsql security definer set search_path = public as $$
-declare ph text := public.my_phone(); o public.orders; r public.order_requests; st text;
-  pct numeric := round(coalesce(p_pct, 0) * 2) / 2; why text := nullif(btrim(p_reason), '');
-begin
-  if ph is null then raise exception 'Please log in with your mobile number'; end if;
-  select * into o from public.orders where code = upper(btrim(coalesce(p_code, ''))) and phone = ph;
-  if not found then raise exception 'Order not found'; end if;
-  if o.status in ('Cancelled', 'Returned') then raise exception 'This order is closed'; end if;
-  if exists (select 1 from public.autopay where order_id = o.id and status in ('created', 'authenticated', 'active', 'pending', 'halted', 'paused')) then
-    raise exception 'Autopay is already set up for this order. Please WhatsApp us to change the rent or deposit.'; end if;
-  if coalesce(p_months, -1) not in (0, 1, 2) then raise exception 'Choose a deposit of 2, 1 or 0 months'; end if;
-  if pct < 0 or pct > 50 then raise exception 'Ask for a discount between 0 and 50%%'; end if;
-  if pct > 0 and coalesce(char_length(why), 0) < 3 then raise exception 'Please tell us why you’re asking for a discount'; end if;
-  if char_length(coalesce(why, '')) > 300 then raise exception 'Please keep the reason under 300 characters'; end if;
-  if pct = 0 and p_months = 2 then why := null; end if;
-  st := case when p_months = 2 and pct = 0 then 'none' else 'pending' end;
-  select * into r from public.order_requests where order_id = o.id;
-  if found and r.deposit_months = p_months and r.discount_pct = pct and coalesce(r.reason, '') = coalesce(why, '') then
-    return json_build_object('ok', true, 'status', r.status);           -- nothing changed: keep the founder's decision
-  end if;
-  insert into public.order_requests (order_id, deposit_months, discount_pct, reason, status, asked_at)
-  values (o.id, p_months, pct, why, st, now())
-  on conflict (order_id) do update set deposit_months = excluded.deposit_months, discount_pct = excluded.discount_pct, reason = excluded.reason,
-    status = excluded.status, asked_at = now(), decided_by = null, decided_at = null, decision_note = null;
-  return json_build_object('ok', true, 'status', st);
-end $$;
-
 -- delivery address (until the order is on its way) and the exact location (any time, e.g. pinned at the door on delivery day)
 create or replace function public.my_location(p_code text, p jsonb) returns json language plpgsql security definer set search_path = public as $$
 declare ph text := public.my_phone(); o public.orders; addr text := nullif(btrim(p ->> 'address'), ''); pin text := btrim(coalesce(p ->> 'pincode', ''));
@@ -298,8 +250,6 @@ begin
   if ph is null then raise exception 'Please log in again with your mobile number'; end if;
   select * into o from public.orders where code = upper(btrim(coalesce(p_code, ''))) and phone = ph;
   if not found then raise exception 'Order not found'; end if;
-  if exists (select 1 from public.order_requests where order_id = o.id and status = 'pending') then
-    raise exception 'Your deposit or discount request is waiting for our team. Autopay can start once it’s decided.'; end if;
   if o.status <> 'Delivered' then raise exception 'Autopay starts once your items are delivered and installed.'; end if;
   if o.paid_until is null then
     raise exception 'Our team records your first payment (first month’s rent + deposit) at delivery. Autopay can start right after that.'; end if;
@@ -309,37 +259,6 @@ end $$;
 -- ======================================================================================================
 -- Team functions (dashboard)
 -- ======================================================================================================
-
--- the founder approves, changes or refuses what the customer asked for; approving signs off the final rent and deposit
-create or replace function public.decide_request(p_code text, p_decision text, p_rent integer default null, p_deposit integer default null, p_note text default null)
-returns json language plpgsql security definer set search_path = public as $$
-declare o public.orders; r public.order_requests; rent integer; dep integer; ask_rent integer; ask_dep integer; st text;
-  nt text := nullif(btrim(coalesce(p_note, '')), '');
-begin
-  if not public.is_founder() then raise exception 'Only the founder can approve deposits and discounts'; end if;
-  select * into o from public.orders where code = upper(btrim(coalesce(p_code, '')));
-  if not found then raise exception 'Order not found'; end if;
-  select * into r from public.order_requests where order_id = o.id;
-  if not found then raise exception 'The customer hasn’t asked for anything on this order'; end if;
-  if char_length(coalesce(nt, '')) > 300 then raise exception 'Please keep the note under 300 characters'; end if;
-  if p_decision = 'refuse' then
-    update public.order_requests set status = 'refused', decided_by = lower(auth.jwt() ->> 'email'), decided_at = now(), decision_note = nt where order_id = o.id;
-    return json_build_object('ok', true, 'status', 'refused');
-  end if;
-  if p_decision is distinct from 'approve' then raise exception 'Unknown decision'; end if;
-  ask_rent := greatest(1, round(o.monthly_rent * (1 - r.discount_pct / 100.0))::integer);
-  ask_dep := ask_rent * r.deposit_months;
-  rent := coalesce(p_rent, ask_rent); dep := coalesce(p_deposit, ask_dep);
-  if rent < 1 or rent > o.monthly_rent then raise exception 'The rent must be between ₹1 and the list rent (₹%)', o.monthly_rent; end if;
-  if dep < 0 or dep > rent * 6 then raise exception 'Please check the deposit'; end if;
-  insert into public.order_discounts (order_id, original_rent, final_rent, final_deposit, note, approved_by)
-  values (o.id, o.monthly_rent, rent, dep,
-          left(coalesce(nt, 'Customer asked: ' || r.deposit_months || '-month deposit' || case when r.discount_pct > 0 then ', ' || r.discount_pct || '% off' else '' end), 300), 'founder')
-  on conflict (order_id) do update set final_rent = excluded.final_rent, final_deposit = excluded.final_deposit, note = excluded.note;
-  st := case when rent = ask_rent and dep = ask_dep then 'approved' else 'changed' end;
-  update public.order_requests set status = st, decided_by = lower(auth.jwt() ->> 'email'), decided_at = now(), decision_note = nt where order_id = o.id;
-  return json_build_object('ok', true, 'status', st, 'rent', rent, 'deposit', dep);
-end $$;
 
 -- the team marks a document as fine, or asks the customer to upload it again
 create or replace function public.check_doc(p_phone text, p_kind text, p_ok boolean, p_note text default null) returns json
@@ -499,10 +418,8 @@ revoke execute on function public.my_account() from public, anon;
 revoke execute on function public.my_place_order(jsonb) from public, anon;
 revoke execute on function public.my_profile_save(jsonb) from public, anon;
 revoke execute on function public.my_doc_saved(text, text) from public, anon;
-revoke execute on function public.my_request(text, integer, numeric, text) from public, anon;
 revoke execute on function public.my_location(text, jsonb) from public, anon;
 revoke execute on function public.my_autopay_check(text) from public, anon;
-revoke execute on function public.decide_request(text, text, integer, integer, text) from public, anon;
 revoke execute on function public.check_doc(text, text, boolean, text) from public, anon;
 revoke execute on function public.save_whatsapp(text, text, text, text) from public, anon;
 revoke execute on function public.wa_test(text) from public, anon;
@@ -511,10 +428,8 @@ grant execute on function public.my_account() to authenticated;
 grant execute on function public.my_place_order(jsonb) to authenticated;
 grant execute on function public.my_profile_save(jsonb) to authenticated;
 grant execute on function public.my_doc_saved(text, text) to authenticated;
-grant execute on function public.my_request(text, integer, numeric, text) to authenticated;
 grant execute on function public.my_location(text, jsonb) to authenticated;
 grant execute on function public.my_autopay_check(text) to authenticated;
-grant execute on function public.decide_request(text, text, integer, integer, text) to authenticated;
 grant execute on function public.check_doc(text, text, boolean, text) to authenticated;
 grant execute on function public.save_whatsapp(text, text, text, text) to authenticated;
 grant execute on function public.wa_test(text) to authenticated;
