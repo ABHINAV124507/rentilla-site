@@ -1080,7 +1080,7 @@ def main():
         open(f"{d}/index.html","w").write(page(c))
     # Google Ads landing pages (/furniture-for-rent/<town>/): towns within 100 km, out of Google's index and the sitemap
     lp_towns = adlp.towns(CITY, km, HUB, CONFIG["near_km"], slug)
-    print("Ad landing pages:", adlp.write_all(OUT, lp_towns, CONFIG, ITEMS, CATS, km, FONT_CSS, orders.FONT_PRELOAD,
+    print("Ad landing pages:", adlp.write_all(OUT, lp_towns, adlp.pool(CITY, slug), CONFIG, ITEMS, CATS, km, FONT_CSS, orders.FONT_PRELOAD,
                                               orders.TRACK_JS, WA_SVG, isrc, PHOTOS))
     os.makedirs(f"{OUT}/order", exist_ok=True); os.makedirs(f"{OUT}/admin", exist_ok=True)
     order_cities = [(c["slug"], c["name"], zone_of(c)) for c in CITY] + [(t["slug"], t["name"], t["zone"]) for t in lp_towns if not t["own"]]

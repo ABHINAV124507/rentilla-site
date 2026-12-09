@@ -16,10 +16,15 @@ EXTRA = [("Loni", "Uttar Pradesh", 28.7500, 77.2900), ("Manesar", "Haryana", 28.
          ("Jhajjar", "Haryana", 28.6063, 76.6565), ("Dharuhera", "Haryana", 28.2050, 76.7980),
          ("Khurja", "Uttar Pradesh", 28.2540, 77.8550)]
 SKIP = {"tijara"}    # a heritage town with hardly anyone renting
+ALSO = {"haridwar"}  # /rent/ cities beyond 100 km that get an ad page anyway
+# well-known areas named on a town's page
+LOCAL = {"haridwar": ["SIDCUL", "BHEL Ranipur", "Shivalik Nagar", "Jwalapur", "Kankhal", "Bahadrabad"]}
+# fresh photos for one town's page, kept in img/lp/<town>/ (a .jpg and .webp at 1200 px, and t/<name>.webp at 640 px):
+# [(file name without extension, caption)]. The first one becomes the big photo at the top.
+TOWN_PHOTOS = {}
 FURNITURE = ("beds", "sofas", "dining", "study", "storage")
 SHORT = {"beds": "Beds & mattresses", "sofas": "Sofas", "dining": "Dining & coffee tables", "study": "Study tables & chairs",
          "storage": "Wardrobes & storage"}
-HERO = "double-bed-with-storage-velvet-1"
 PHOTOS = ["double-bed-with-storage-velvet-1", "red-velvet-sofa-3-seater", "single-bed-study-table-room",
           "double-bed-with-storage-wood", "revolving-office-chair-red", "red-velvet-sofa-single-seater", "double-bed-room-setup"]
 rs = lambda n: f"₹{n:,}"
@@ -116,7 +121,7 @@ document.querySelectorAll("a[data-o]").forEach(a=>{const u=new URL(a.getAttribut
 
 def towns(city, km, hub, near_km, slugify):
     """Every town the ads can target: the /rent/ cities within 100 km plus the extra towns, nearest first."""
-    out = [dict(c, own=True) for c in city if c["km"] <= RADIUS_KM and c["slug"] not in SKIP]
+    out = [dict(c, own=True) for c in city if (c["km"] <= RADIUS_KM or c["slug"] in ALSO) and c["slug"] not in SKIP]
     have = {t["slug"] for t in out}
     for n, s, la, lo in EXTRA:
         d = round(km(hub, (la, lo)))
@@ -127,9 +132,21 @@ def towns(city, km, hub, near_km, slugify):
     return sorted(out, key=lambda t: (t["km"], t["name"]))
 
 
-def _nearby(t, all_towns, km, n=3):
-    others = sorted((o for o in all_towns if o["slug"] != t["slug"]), key=lambda o: km((t["lat"], t["lon"]), (o["lat"], o["lon"])))
+def pool(city, slugify):
+    """Every place we deliver that has a name on the site: the /rent/ cities plus the extra towns."""
+    have = {c["slug"] for c in city}
+    return list(city) + [dict(name=n, state=s, lat=la, lon=lo, slug=slugify(n)) for n, s, la, lo in EXTRA if slugify(n) not in have]
+
+
+def _nearby(t, places, km, n=3):
+    others = sorted((o for o in places if o["slug"] != t["slug"]), key=lambda o: km((t["lat"], t["lon"]), (o["lat"], o["lon"])))
     return [o["name"] for o in others[:n]]
+
+
+def _photos(slug, captions):
+    """(small, large, caption) for the town's own photos first, then our standard actual photos."""
+    own = [(f"/img/lp/{slug}/t/{f}.webp", f"/img/lp/{slug}/{f}.webp", cap) for f, cap in TOWN_PHOTOS.get(slug, [])]
+    return own + [(f"/img/real/t/{p}.webp", f"/img/real/{p}.webp", captions.get(p, "Rentilla furniture")) for p in PHOTOS]
 
 
 def _picks(items, cats):
@@ -152,7 +169,14 @@ def _frm(items, test):
     return min(p) if p else None
 
 
-def page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_svg, isrc, captions):
+def _where(name, areas, near3):
+    near = f"{', '.join(near3[:-1])} and {near3[-1]}"
+    if areas:
+        return f"We deliver across {name}, including {', '.join(areas[:-1])} and {areas[-1]}, and to nearby {near}."
+    return f"We also deliver to {near}."
+
+
+def page(t, places, C, items, cats, km, font_css, font_preload, track_js, wa_svg, isrc, captions):
     name, slug = t["name"], t["slug"]
     n_ = E(name)
     ph1, ph2 = C["phones"]
@@ -167,7 +191,9 @@ def page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_
     hello = f"Hi Rentilla! I'm looking for furniture on rent in {name}."
     wa = f"https://wa.me/{C['whatsapp']}?text=" + urllib.parse.quote(hello)
     wa_pk = f"https://wa.me/{C['whatsapp']}?text=" + urllib.parse.quote(f"Hi Rentilla! I'd like a home furniture package in {name}.")
-    near3 = _nearby(t, all_towns, km)
+    near3 = _nearby(t, places, km)
+    areas = LOCAL.get(slug, [])
+    pics = _photos(slug, captions)
     title = f"Furniture for Rent in {name}" + (f" | Beds from {rs(bed)}/month" if bed else "") + " | Rentilla"
     desc = (f"Rent beds, sofas, wardrobes and study tables in {name}" + (f" from {rs(min(i['price'] for i in furn))}/month" if furn else "") +
             ". Free delivery and installation. Pay only after installation. One monthly plan with a 6-month lock-in.")
@@ -183,9 +209,7 @@ def page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_
         f'<div><h3>{E(i["name"])}</h3><p class="pr"><b>{rs(i["price"])}</b> /month</p>'
         f'<a class="btn sm" data-o href="/order/?items={E(urllib.parse.quote(i["key"]))}&amp;city={slug}">Rent this</a></div></article>'
         for i in _picks(items, cats))
-    photos = "".join(
-        f'<figure><img src="/img/real/t/{p}.webp" alt="{E(captions.get(p, "Rentilla furniture"))}" width="640" height="480" loading="lazy">'
-        f'<figcaption>{E(captions.get(p, ""))}</figcaption></figure>' for p in PHOTOS)
+    photos = "".join(f'<figure><img src="{a}" alt="{E(c)}" width="640" height="480" loading="lazy"><figcaption>{E(c)}</figcaption></figure>' for a, b, c in pics[1:] + pics[:1])
     eg = None
     b1 = next((i for i in furn if i["cat"] == "beds" and "bed" in i["name"].lower() and "double" in i["name"].lower()), None)
     s1 = next((i for i in sorted(furn, key=lambda i: i["price"]) if i["cat"] == "sofas" and "3" in i["name"]), None)
@@ -207,6 +231,8 @@ def page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_
         ("What if something breaks?", "Repairs and maintenance are included at no extra cost. Message us on WhatsApp and our team will sort it out."),
         ("Do you rent appliances too?", "Yes. Fridges, washing machines, coolers, heaters and more, on the same monthly plan. Add them when you book."),
     ]
+    if areas:
+        faqs.insert(1, (f"Which areas of {name} do you deliver to?", _where(name, areas, near3) + " Delivery and installation are free."))
     faq_h = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in faqs)
     rows = [("Monthly rent", f"From {rs(min(i['price'] for i in furn))} per item" if furn else "Monthly"),
             ("Security deposit", "2 months' rent, refundable"), ("Delivery and installation", "Free"),
@@ -214,7 +240,7 @@ def page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_
             ("When you pay", "After installation"), (f"Minimum order in {name}", f"{rs(C['min_order'])}/month" if far else "None")]
     rows_h = "".join(f"<div><dt>{E(a)}</dt><dd>{E(b)}</dd></div>" for a, b in rows)
     yr = datetime.date.today().year
-    hero_src = f"/img/real/t/{HERO}.webp"
+    hero_src, hero_big, hero_cap = pics[0]
     return f"""<!DOCTYPE html>
 <html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}"><meta name="robots" content="noindex,follow">
@@ -232,9 +258,9 @@ def page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_
 <ul class="chips">{chips_h}</ul>
 <div class="ctas"><a class="btn amber" data-o href="{book}">Choose furniture &amp; book</a><a class="btn wa" href="{wa}">{wa_svg}WhatsApp us</a></div>
 <ul class="ticks"><li>Free delivery &amp; installation</li><li>Pay only after installation</li><li>Repairs included</li><li>No hidden charges</li></ul>
-<p class="zone">{E(minimum)} We also deliver to {E(", ".join(near3[:-1]))} and {E(near3[-1])}.</p>
+<p class="zone">{E(minimum)} {E(_where(name, areas, near3))}</p>
 </div>
-<figure class="shot"><img src="{hero_src}" srcset="{hero_src} 640w, /img/real/{HERO}.webp 1200w" sizes="(min-width:900px) 470px, 92vw" width="640" height="480" alt="{E(captions.get(HERO, "Double bed with storage"))}" fetchpriority="high"><figcaption>Actual photo · {E(captions.get(HERO, "Double bed with storage"))}</figcaption></figure>
+<figure class="shot"><img src="{hero_src}" srcset="{hero_src} 640w, {hero_big} 1200w" sizes="(min-width:900px) 470px, 92vw" width="640" height="480" alt="{E(hero_cap)}" fetchpriority="high"><figcaption>Actual photo · {E(hero_cap)}</figcaption></figure>
 </div></section>
 <section class="band" id="furniture"><div class="w">
 <div class="head"><div><span class="eyebrow">Monthly prices</span><h2>Furniture on rent in {n_}</h2></div><p>Rent per item, per month. Pick what you need now and add more when you book.</p></div>
@@ -245,16 +271,16 @@ def page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_
 <section class="band tight"><div class="w">
 <div class="head"><div><span class="eyebrow">Actual photos</span><h2>See what you <em>actually</em> get</h2></div><p>Real photos of our own furniture, not catalogue pictures.</p></div>
 <div class="photos">{photos}</div></div></section>
-<section class="band tight"><div class="w"><div class="pack"><div><h2>Furnish a whole flat in one go</h2>
+<section class="band tight" id="packages"><div class="w"><div class="pack"><div><h2>Furnish a whole flat in one go</h2>
 <p>1 BHK, 2 BHK and 3 BHK packages from {rs(pk)} a month for students, professionals and families in {n_}. Tell us your home size and budget, and our team builds your package within hours.</p></div>
 <a class="btn amber" href="{wa_pk}">Get a package quote</a></div></div></section>
-<section class="band tight"><div class="w"><div class="head"><div><span class="eyebrow">How it works</span><h2>Three steps to a furnished home</h2></div></div>
+<section class="band tight" id="how"><div class="w"><div class="head"><div><span class="eyebrow">How it works</span><h2>Three steps to a furnished home</h2></div></div>
 <ol class="steps"><li><h3>Pick your furniture</h3><p>Choose online, or tell us on WhatsApp what you need and your budget.</p></li>
 <li><h3>We deliver and install</h3><p>Free delivery and assembly at your home in {n_}, and our team checks that everything works.</p></li>
 <li><h3>Pay after installation</h3><p>Pay the first month's rent and the refundable deposit once it's set up. After that, rent is monthly.</p></li></ol></div></section>
-<section class="band tight"><div class="w"><div class="head"><div><span class="eyebrow">No hidden charges</span><h2>What you pay</h2></div><p>The monthly rent and a refundable deposit. Nothing else.</p></div>
+<section class="band tight" id="costs"><div class="w"><div class="head"><div><span class="eyebrow">No hidden charges</span><h2>What you pay</h2></div><p>The monthly rent and a refundable deposit. Nothing else.</p></div>
 <div class="costs"><dl>{rows_h}</dl>{eg or ""}</div></div></section>
-<section class="band tight faq"><div class="w"><div class="head"><div><span class="eyebrow">Questions</span><h2>Renting furniture in {n_}</h2></div></div>{faq_h}</div></section>
+<section class="band tight faq" id="faq"><div class="w"><div class="head"><div><span class="eyebrow">Questions</span><h2>Renting furniture in {n_}</h2></div></div>{faq_h}</div></section>
 <section class="band final"><div class="w"><h2>Ready to move in? <em>We'll handle the furniture.</em></h2>
 <p>Book online or message us on WhatsApp. We deliver, install and look after everything in {n_}; you pay after it's set up.</p>
 <div class="ctas"><a class="btn amber" data-o href="{book}">Book now</a><a class="btn wa" href="{wa}">{wa_svg}WhatsApp us</a><a class="btn ghost" href="tel:+91{ph1}">{PHONE_SVG}Call {ph1}</a></div></div></section>
@@ -271,6 +297,7 @@ def page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_
 
 def index(all_towns, C, font_css, font_preload):
     """A list of every landing page with its address, for setting up the ads (kept out of Google too)."""
+    far_ = [t["name"] for t in all_towns if t["km"] > RADIUS_KM]
     li = "".join(f'<li><a href="/{PATH}/{t["slug"]}/"><b>{E(t["name"])}</b><small>{t["km"]} km from central Delhi · '
                  f'{"no minimum order" if t["zone"] == "near" else "minimum ₹" + format(C["min_order"], ",") + "/month"}</small>'
                  f'<small>{C["domain"]}/{PATH}/{t["slug"]}/</small></a></li>' for t in all_towns)
@@ -281,15 +308,15 @@ def index(all_towns, C, font_css, font_preload):
 <style>{font_css}{CSS}body{{padding-bottom:0}}</style></head><body>
 <header class="bar"><div class="w"><a class="logo" href="/"><img src="/img/logo-96.webp" alt="" width="40" height="40"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a></div></header>
 <main class="band"><div class="w"><span class="eyebrow">For Google Ads</span><h1 style="font-size:clamp(32px,5vw,48px)">Furniture for rent: one page per town</h1>
-<p class="mut">{len(all_towns)} towns within {RADIUS_KM} km of central Delhi. Use each address as the final URL of that town's ad group.</p>
+<p class="mut">{len(all_towns)} towns: every town within {RADIUS_KM} km of central Delhi{"" if not far_ else ", plus " + E(", ".join(far_))}. Use each address as the final URL of that town's ad group.</p>
 <ul class="list">{li}</ul></div></main></body></html>"""
 
 
-def write_all(out, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_svg, isrc, captions):
+def write_all(out, all_towns, places, C, items, cats, km, font_css, font_preload, track_js, wa_svg, isrc, captions):
     for t in all_towns:
         d = os.path.join(out, PATH, t["slug"]); os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
-            f.write(page(t, all_towns, C, items, cats, km, font_css, font_preload, track_js, wa_svg, isrc, captions))
+            f.write(page(t, places, C, items, cats, km, font_css, font_preload, track_js, wa_svg, isrc, captions))
     with open(os.path.join(out, PATH, "index.html"), "w", encoding="utf-8") as f:
         f.write(index(all_towns, C, font_css, font_preload))
     return len(all_towns)
