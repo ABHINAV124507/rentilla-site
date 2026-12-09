@@ -15,12 +15,13 @@ Furniture & appliance rental website for Delhi NCR and nearby cities (larger ord
 - `src/` – scripts for the dashboard, orders map, tracking and driver pages · `vendor/leaflet` – map library (Leaflet 1.9.4, BSD-2) · `vendor/pincodes.json` – map position of every delivery-area pincode
 - `.github/workflows/nightly-catalogue.yml` – every night at 3 am India time, rebuilds the pages from the live products (also runnable by hand under Actions)
 - `build.py`, `orders.py`, `admin_products.py`, `adlp.py` – generate the pages (`python3 build.py`)
+- `paybadge.py` + `docs/img/razorpay/` – Razorpay's official "Payments Powered by Razorpay" badge (Razorpay's own files, unchanged) in every footer, the plan box, the order page, the tracker's autopay box, the autopay page and the ad landing pages
 - `vendor/` – pinned copy of the Supabase browser client (v2.119.2, MIT licence)
 - `docs/fonts/` – self-hosted Inter, Playfair Display and Krona One (SIL Open Font Licence, files in the same folder)
 - Delivery zone for the pincode checker: `pin_prefixes` in `CONFIG` at the top of `build.py` (first digits of each pincode)
 - Minimum order outside Delhi NCR: `min_order` (₹ per month) and `near_pin_prefixes` (Delhi NCR pincodes with no minimum) in `CONFIG`.
   Orders below the minimum, or from outside the delivery zone, arrive in the dashboard marked "Special request".
-- Photos are served as WebP; `build.py` makes a .webp copy of every .jpg/.png in `docs/img` (originals are kept)
+- Photos are served as WebP; `build.py` makes a .webp copy of every .jpg/.png in `docs/img` (originals are kept), except Razorpay's badge
 
 ## Day-to-day
 Prices, names, photos and show/hide are changed in **rentilla.in/admin/products** – no code needed.

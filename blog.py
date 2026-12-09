@@ -19,6 +19,7 @@ SEO, following the Ahrefs on-page checklist and blog SEO guide:
   * fast pages: static HTML, inline CSS, self-hosted fonts, WebP images with width and height.
 """
 import datetime, html, json, os, re
+import paybadge
 
 E = html.escape
 
@@ -630,6 +631,7 @@ def _shell(cfg, pre, title, desc, url, og_img, og_alt, head_extra, ld, body, her
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"', 'class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
 <nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
 {foot_guides}
+{paybadge.footer_row(pre)}
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="tel:+91{ph1}">{ph1}</a> · <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="{C["instagram"]}">{C["insta_handle"]}</a></span></div></div></footer>
 <aside aria-label="WhatsApp chat"><a class="wa" href="https://wa.me/{C["whatsapp"]}?text={_q("Hi Rentilla, I have a question about renting.")}" aria-label="Chat on WhatsApp">{wa_svg}</a></aside>
 <script src="{pre}config.js"></script><script>{track_js}</script></body></html>"""

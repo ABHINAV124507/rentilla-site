@@ -6,6 +6,7 @@ nothing on the site links to them, so each page only gets visitors from its own 
 them (noindex doesn't stop it). Prices and item photos come from the live catalogue, like the rest of the site.
 """
 import datetime, html, os, urllib.parse
+import paybadge
 
 E = html.escape
 PATH = "furniture-for-rent"
@@ -226,7 +227,8 @@ def page(t, places, C, items, cats, km, font_css, font_preload, track_js, wa_svg
          f", and complete 1 BHK, 2 BHK and 3 BHK packages from {rs(pk)} a month. Delivery and installation are free."),
         ("Is there a minimum rental period?", "There is one simple monthly plan with a 6-month lock-in. After six months you can continue month to month or return the items."),
         ("How much is the security deposit?", "Two months of your total monthly rent. It is refundable when the items come back in good condition."),
-        ("Do I have to pay before delivery?", "No. There is no prepayment. You pay only after the furniture is delivered, inspected and installed at your home."),
+        ("Do I have to pay before delivery?", "No. There is no prepayment. You pay only after the furniture is delivered, inspected and installed at your home. "
+         "After that, pay the rent by UPI each month, or set up autopay once (UPI, card or net banking) through Razorpay, our secure payment partner."),
         (f"Is there a minimum order in {name}?", minimum),
         ("What if something breaks?", "Repairs and maintenance are included at no extra cost. Message us on WhatsApp and our team will sort it out."),
         ("Do you rent appliances too?", "Yes. Fridges, washing machines, coolers, heaters and more, on the same monthly plan. Add them when you book."),
@@ -237,7 +239,7 @@ def page(t, places, C, items, cats, km, font_css, font_preload, track_js, wa_svg
     rows = [("Monthly rent", f"From {rs(min(i['price'] for i in furn))} per item" if furn else "Monthly"),
             ("Security deposit", "2 months' rent, refundable"), ("Delivery and installation", "Free"),
             ("Repairs and maintenance", "Included"), ("Lock-in", "6 months, then month to month"),
-            ("When you pay", "After installation"), (f"Minimum order in {name}", f"{rs(C['min_order'])}/month" if far else "None")]
+            ("When you pay", "After installation"), ("How you pay", "UPI, or autopay through Razorpay"), (f"Minimum order in {name}", f"{rs(C['min_order'])}/month" if far else "None")]
     rows_h = "".join(f"<div><dt>{E(a)}</dt><dd>{E(b)}</dd></div>" for a, b in rows)
     yr = datetime.date.today().year
     hero_src, hero_big, hero_cap = pics[0]
@@ -247,7 +249,7 @@ def page(t, places, C, items, cats, km, font_css, font_preload, track_js, wa_svg
 <meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="/img/favicon.png">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:image" content="{C['domain']}/img/og.jpg">
 {font_preload}<link rel="preload" as="image" href="{hero_src}" fetchpriority="high">
-<style>{font_css}{CSS}</style></head><body data-lp="lp-{slug}">
+<style>{font_css}{CSS}{paybadge.CSS}</style></head><body data-lp="lp-{slug}">
 <header class="bar"><div class="w"><a class="logo" href="/"><img src="/img/logo-96.webp" alt="" width="40" height="40"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a>
 <a class="tel" href="tel:+91{ph1}" aria-label="Call {ph1}">{PHONE_SVG}<span>{ph1}</span></a><a class="btn wa sm" href="{wa}">{wa_svg}WhatsApp</a></div></header>
 <main>
@@ -277,15 +279,16 @@ def page(t, places, C, items, cats, km, font_css, font_preload, track_js, wa_svg
 <section class="band tight" id="how"><div class="w"><div class="head"><div><span class="eyebrow">How it works</span><h2>Three steps to a furnished home</h2></div></div>
 <ol class="steps"><li><h3>Pick your furniture</h3><p>Choose online, or tell us on WhatsApp what you need and your budget.</p></li>
 <li><h3>We deliver and install</h3><p>Free delivery and assembly at your home in {n_}, and our team checks that everything works.</p></li>
-<li><h3>Pay after installation</h3><p>Pay the first month's rent and the refundable deposit once it's set up. After that, rent is monthly.</p></li></ol></div></section>
+<li><h3>Pay after installation</h3><p>Pay the first month's rent and the refundable deposit once it's set up. After that, pay monthly by UPI, or set up autopay through Razorpay.</p></li></ol></div></section>
 <section class="band tight" id="costs"><div class="w"><div class="head"><div><span class="eyebrow">No hidden charges</span><h2>What you pay</h2></div><p>The monthly rent and a refundable deposit. Nothing else.</p></div>
-<div class="costs"><dl>{rows_h}</dl>{eg or ""}</div></div></section>
+<div class="costs"><div><dl>{rows_h}</dl>{paybadge.line("/", "Autopay by UPI, card or net banking runs securely through Razorpay, an RBI-authorised payment aggregator.")}</div>{eg or ""}</div></div></section>
 <section class="band tight faq" id="faq"><div class="w"><div class="head"><div><span class="eyebrow">Questions</span><h2>Renting furniture in {n_}</h2></div></div>{faq_h}</div></section>
 <section class="band final"><div class="w"><h2>Ready to move in? <em>We'll handle the furniture.</em></h2>
 <p>Book online or message us on WhatsApp. We deliver, install and look after everything in {n_}; you pay after it's set up.</p>
 <div class="ctas"><a class="btn amber" data-o href="{book}">Book now</a><a class="btn wa" href="{wa}">{wa_svg}WhatsApp us</a><a class="btn ghost" href="tel:+91{ph1}">{PHONE_SVG}Call {ph1}</a></div></div></section>
 </main>
 <footer><div class="w"><div class="links"><a href="/">Rentilla home</a><a href="/about/">About us</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/refund-cancellation/">Refunds &amp; cancellation</a><a href="/shipping-delivery/">Delivery</a><a href="/complaints/">Complaints</a></div>
+{paybadge.footer_row("/")}
 <p>Rentilla is the trading name of {E(C['legal_name'])}, {E(C['legal_form'])}. Registered office: {E(C['office_address'])}.</p>
 <p>Call <a href="tel:+91{ph1}">{ph1}</a> or <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C['email']}">{C['email']}</a> · <a href="mailto:{C['complaints']}">{C['complaints']}</a> · © {yr} Rentilla</p></div></footer>
 <nav class="dock" aria-label="Contact Rentilla"><a class="btn wa" href="{wa}">{wa_svg}WhatsApp</a><a class="btn call" href="tel:+91{ph1}">{PHONE_SVG}Call</a><a class="btn amber" data-o href="{book}">Book now</a></nav>
