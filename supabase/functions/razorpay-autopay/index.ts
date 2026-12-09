@@ -1,11 +1,13 @@
-// Rentilla rent autopay: the team's buttons in the orders dashboard (rentilla.in/admin/) call this function.
+// Rentilla rent autopay: the team's buttons in the orders dashboard (rentilla.in/admin/) call this function,
+// and so does the customer's own "Set up autopay" button on rentilla.in/profile/ (create only, for their own order).
 //   status  — is Razorpay connected? (test or live keys; never returns the keys)
 //   create  — make a Razorpay subscription for an order's monthly rent and email the customer the approval link
 //   refresh — read the autopay's state from Razorpay and record any debit the webhook missed
 //   cancel  — stop all future debits
 // Deploy: Supabase > Edge Functions > Deploy a new function > name it razorpay-autopay > paste this file.
 // Then switch OFF "Verify JWT with legacy secret" / "Enforce JWT verification" for it: the function checks the login
-// itself (the person must be in public.admins), which also works with Supabase's new API keys.
+// itself (a team member in public.admins, or a customer logged in with their mobile number), which also works
+// with Supabase's new API keys.
 // Secrets (Supabase > Edge Functions > Secrets), added by the founder: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET.
 // Supabase supplies SUPABASE_URL and the project's API keys by itself.
 
@@ -32,16 +34,27 @@ export async function handle(req: Request, env: Env): Promise<Response> {
   const pub = projectKey(env, "PUBLISHABLE"), sec = projectKey(env, "SECRET");
   if (!url || !pub || !sec) return out({ error: "The function can't see the Supabase project settings" }, 500);
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (jwt.split(".").length !== 3) return out({ error: "Please log in to the dashboard again" }, 401);
-
-  // only the team: Supabase checks the login, public.is_admin() checks the email is in public.admins
-  const me = await rpc(url, "is_admin", {}, pub, jwt);
-  if (me.status === 401) return out({ error: "Please log in to the dashboard again" }, 401);
-  if (me.error || me.data !== true) return out({ error: "Only the Rentilla team can manage autopay" }, 403);
-  const who = emailOf(jwt);
-
+  if (jwt.split(".").length !== 3) return out({ error: "Please log in again" }, 401);
   let body: any;
   try { body = await req.json(); } catch { return out({ error: "Bad request" }, 400); }
+
+  // Supabase checks the login. The team (public.is_admin(): the email is in public.admins) may do everything below.
+  // A customer logged in on rentilla.in/profile/ with their mobile number may only start autopay on their own order,
+  // and only once public.my_autopay_check() agrees: delivered, first payment recorded, no deposit/discount request waiting.
+  const me = await rpc(url, "is_admin", {}, pub, jwt);
+  if (me.status === 401) return out({ error: "Please log in again" }, 401);
+  if (me.error) return out({ error: "Couldn't check the login (" + me.error + ")" }, 503);
+  let who: string;
+  if (me.data === true) {
+    who = emailOf(jwt);
+  } else {
+    if (body.action !== "create") return out({ error: "Only the Rentilla team can manage autopay" }, 403);
+    const mine = await rpc(url, "my_autopay_check", { p_code: String(body.code || "").trim().toUpperCase() }, pub, jwt);
+    if (mine.status === 401) return out({ error: "Please log in again" }, 401);
+    if (mine.error || !mine.data || mine.data.ok !== true) return out({ error: mine.error || "Autopay can't start yet" }, 403);
+    who = "customer " + String(mine.data.phone || "");
+    body.count = 24;                     // customers always approve 24 monthly debits, like the dashboard's default
+  }
   const keyId = env("RAZORPAY_KEY_ID") || "", keySecret = env("RAZORPAY_KEY_SECRET") || "";
   const mode = keyId.startsWith("rzp_live_") ? "live" : keyId.startsWith("rzp_test_") ? "test" : "";
   const db = (fn: string, args: Record<string, unknown>) => rpc(url, fn, args, sec, null);

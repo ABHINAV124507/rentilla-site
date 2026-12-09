@@ -177,7 +177,7 @@ $("form").addEventListener("submit",async e=>{e.preventDefault();const err=$("er
    if(error)throw error}
   else{row.created_at=new Date().toISOString();row.status="New";row.kyc_id_path=$("f_id").files[0]?.name||null;row.kyc_address_path=$("f_ap").files[0]?.name||null;
    try{const a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]");a.unshift(row);localStorage.setItem("rentilla-demo-orders",JSON.stringify(a))}catch(x){}}
-  $("dCode").textContent=c;$("dSum").innerHTML=summaryHTML();
+  $("dCode").textContent=c;$("dSum").innerHTML=summaryHTML();$("dProf").href="../profile/?o="+encodeURIComponent(c);
   $("dH").innerHTML=special?'Request <em style="color:var(--green)">sent!</em>':'Order <em style="color:var(--green)">placed!</em>';
   $("dP").textContent=special?"Our team will call you shortly to confirm whether we can deliver this order.":"Our team will call you shortly to confirm delivery and KYC.";
   const msg="Hi Rentilla, I just "+(special?"sent special order request ":"placed order ")+c+" for "+t.n+" item(s), "+fmt(t.mo)+"/month. Name: "+row.name+", pincode "+row.pincode+".";
@@ -243,7 +243,7 @@ def order_page(CONFIG, ITEMS, CATS, css, cities=()):
 <div class="err" id="err" role="alert"></div><button class="btn amber" id="submit" type="submit" style="min-height:52px;font-size:17px">Place order</button>
 <p class="hint" style="margin:0">No online payment now. You pay only after delivery, inspection and installation.</p>{paybadge.line(pre, "After installation, pay by UPI each month, or set up autopay (UPI, card or net banking) on Razorpay’s secure page.")}</form></section>
 <section id="s3" hidden><div class="card2 done"><h2 id="dH">Order <em style="color:var(--green)">placed!</em></h2><p class="mut" style="margin:auto">Your order number</p><div class="code" id="dCode"></div>
-<p id="dP" style="margin:12px auto">Our team will call you shortly to confirm delivery and KYC.</p><a class="btn" id="dWa" href="https://wa.me/{C['whatsapp']}">Send order to WhatsApp</a> <a class="btn line" id="dTrack" href="../track/" hidden>Track your order</a></div>
+<p id="dP" style="margin:12px auto">Our team will call you shortly to confirm delivery and KYC.</p><a class="btn" id="dWa" href="https://wa.me/{C['whatsapp']}">Send order to WhatsApp</a> <a class="btn line" id="dTrack" href="../track/" hidden>Track your order</a><p class="hint" style="margin:14px auto 6px">Save time on delivery day: add your details and documents now.</p><a class="btn line" id="dProf" href="../profile/">Add your details &amp; documents</a></div>
 <div class="card2"><div id="dSum"></div></div></section>
 <p class="hint" style="text-align:center;padding:20px 0 40px">Questions? Call <a href="tel:+91{ph1}">{ph1}</a> / <a href="tel:+91{ph2}">{ph2}</a> · <a href="mailto:{C['email']}">{C['email']}</a></p></main>
 <script src="{pre}config.js"></script>
@@ -287,7 +287,7 @@ body{background:#eef2ee}.ah{background:var(--forest);color:#fff;padding:12px max
 .vsw{display:flex;gap:6px;margin:14px 0 4px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px;width:max-content;max-width:100%}
 .vsw button{border:0;background:none;border-radius:999px;min-height:40px;padding:0 18px;font:600 14.5px Inter;color:var(--ink);cursor:pointer}.vsw button[aria-selected=true]{background:var(--forest);color:#fff}
 .stats .sk b{color:color-mix(in srgb,var(--c) 70%,#000)}.stats .sk{border-top:4px solid var(--c)}
-.bd.st{background:color-mix(in srgb,var(--c) 14%,#fff);color:color-mix(in srgb,var(--c) 52%,#000)}.bd.disc{background:#f3e8ff;color:#5b21b6}.bd.loc{background:#eef2ee;color:#33423a}
+.bd.st{background:color-mix(in srgb,var(--c) 14%,#fff);color:color-mix(in srgb,var(--c) 52%,#000)}.bd.disc{background:#f3e8ff;color:#5b21b6}.bd.loc{background:#eef2ee;color:#33423a}.bd.prof{background:#e8f3ec;color:#1d5c38}.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:14px;margin:6px 0 10px}.kv div{display:contents}.kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}.pan h5{margin:16px 0 4px;font:700 15px Inter,sans-serif}
 .oc .ops{margin-top:10px}.oc .ops .btn{min-height:34px;font-size:12.5px;padding:0 10px}.oc .ops .fd{border-color:#7b4bb7;color:#5b21b6}.oc .ops [aria-expanded=true]{background:var(--ink);color:#fff}
 .pick{display:flex!important;gap:8px;align-items:center;font-size:13.5px;font-weight:600;margin-top:10px;cursor:pointer}.pick input{width:20px!important;min-height:20px!important;height:20px}
 .pan{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:12px;display:grid;gap:10px}.pan h4{margin:0;font:700 16px Inter}.pan h4 .meta{font-weight:400;margin-left:6px}
@@ -825,6 +825,7 @@ def track_page(CONFIG, css):
 <div class="card2 pay" id="pay" hidden><h2>Pay your <em style="color:var(--green)">rent</em></h2><p id="payTxt" style="font-size:17px;font-weight:600;margin:6px 0 12px"></p><div id="payUpi"></div>
 <a class="btn line" id="paidWa" href="#" target="_blank" rel="noopener">Paid? Send us the screenshot on WhatsApp</a></div>
 <div class="card2" id="info"></div></section>
+<div class="card2 help"><b>Your details, documents and autopay</b><a class="btn line" href="{pre}profile/">Open my profile</a></div>
 <div class="card2 help"><b>Questions about your order?</b><a class="btn" href="{wa}">WhatsApp us</a><a class="btn line" href="tel:+91{ph1}">Call {ph1}</a></div></main>
 <script src="{pre}config.js"></script><script>{js}</script><script>{TRACK_JS}</script></body></html>"""
 
@@ -851,3 +852,7 @@ def reminders_sql(CONFIG):
 # Rent autopay through Razorpay (src/autopay.sql + supabase/functions/razorpay-*): mandates, debits, receipts and notices.
 def autopay_sql(CONFIG):
     return _src("autopay.sql").replace("__PHONE__", CONFIG["phones"][0])
+
+# Customer profile page (src/account.sql + account.py): mobile + WhatsApp-code login, details, documents, deposit/discount requests.
+def account_sql(CONFIG):
+    return _src("account.sql").replace("__PHONE__", CONFIG["phones"][0])

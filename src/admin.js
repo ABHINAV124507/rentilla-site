@@ -98,7 +98,7 @@ async function loadOps(){if(!live){demoOps();ops=true;return}
  if(bad){if(bad.status===404||/PGRST20|42P01/.test(bad.error.code||"")||/schema cache|does not exist|relation|Could not find/i.test(bad.error.message||"")){ops=false;$("upg").hidden=false}else if(ops===null)toast("Couldn't load payments and vans: "+bad.error.message);return}
  ops=true;$("upg").hidden=true;disc={};comps={};pays={};
  q[0].data.forEach(d=>disc[d.order_id]=d);q[1].data.forEach(c=>(comps[c.order_id]=comps[c.order_id]||[]).push(c));
- q[2].data.forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));runs=q[3].data;rlog=q[4].data||[];rset=q[5].data||{};await loadAp()}
+ q[2].data.forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));runs=q[3].data;rlog=q[4].data||[];rset=q[5].data||{};await loadAp();await loadProf()}
 async function load(force){if(!live){if(!orders.length)orders=demoLoad();await loadOps();refreshAll([],force);return}
  const {data,error}=await sb.from("orders").select("*").order("created_at",{ascending:false}).limit(1000);
  if(error){toast("Couldn't load orders: "+error.message);return}
@@ -113,7 +113,7 @@ function stats(){const today=new Date().toDateString();const act=orders.filter(a
  [orders.filter(o=>o.status==="Delivered").length,"Delivered"],[orders.filter(o=>isSp(o)&&!["Cancelled","Delivered"].includes(o.status)).length,"Special requests open"],[fmt(orders.filter(o=>o.status==="Delivered").reduce((a,o)=>a+(rentOf(o)||0),0)),"Monthly rent, delivered"]];
  if(on())s.push([act.filter(o=>stateOf(o)==="late").length,"Late payments","late"],[act.filter(o=>stateOf(o)==="due").length,"Payment due (3 days)","due"],[act.filter(o=>openC(o).length).length,"Open complaints","complaint"]);
  $("stats").innerHTML=s.map(([b,t,k])=>"<div"+(k?' class="sk" style="--c:'+SC[k]+'"':"")+"><b>"+esc(b)+"</b><span>"+esc(t)+"</span></div>").join("")}
-function badges(o){const z=zone(o.pincode),st=on()&&active(o)?stateOf(o):"",oc=openC(o),run=runOf(o);
+function badges0(o){const z=zone(o.pincode),st=on()&&active(o)?stateOf(o):"",oc=openC(o),run=runOf(o);
  const t=st==="complaint"?"Complaint open · "+ago(oc[0].opened_at):st==="late"||st==="due"||st==="ok"?payTxt(o):st==="out"?"Out for delivery"+(run?" · "+run.van:""):"";
  return (z?'<span class="bd z-'+z+'">'+ZL[z]+'</span>':"")+(isSp(o)?'<span class="bd sp">Special request</span>':"")+
   (t?'<span class="bd st" style="--c:'+SC[st]+'">'+esc(t)+'</span>':"")+(disc[o.id]?'<span class="bd disc">Founder discount</span>':"")+(on()&&apOf(o)?'<span class="bd st" style="--c:'+APS[apOf(o).status][1]+'">'+esc(APS[apOf(o).status][0])+'</span>':"")+
@@ -123,7 +123,7 @@ function money(o){const D=disc[o.id];
   '<br><span class="meta">Founder discount signed off '+esc(dt(D.approved_at))+(D.note?' · '+esc(D.note):"")+'</span>'
   :'Rent <b>'+fmt(o.monthly_rent)+'/mo</b> · deposit '+fmt(o.deposit)+'<br>Due after installation: '+fmt(o.due_on_delivery)}
 function opsRow(o){if(!on())return"";const c=esc(o.code),b=(op,t,x)=>'<button type="button" class="btn line'+(x||"")+'" data-op="'+op+'" data-code="'+c+'" aria-expanded="'+(open1&&open1.code===o.code&&open1.op===op)+'">'+t+'</button>';
- return '<div class="acts ops">'+b("pay","₹ Payments")+b("ap","Autopay")+b("comp","Complaint")+b("trk","Tracking link")+b("loc","Location")+(isF()?b("disc","Discount"," fd"):"")+'</div>'+
+ return '<div class="acts ops">'+b("prof","Customer profile")+b("pay","₹ Payments")+b("ap","Autopay")+b("comp","Complaint")+b("trk","Tracking link")+b("loc","Location")+(isF()?b("disc","Discount"," fd"):"")+'</div>'+
   (canRun(o)?'<label class="pick"><input type="checkbox" data-sel="'+c+'"'+(sel.has(o.code)?" checked":"")+'> Add to a van</label>':"")}
 function render(fresh=[]){const q=$("q").value.trim().toLowerCase();
  $("chips").innerHTML=["All",...ST,"Special requests"].map(s=>'<button type="button" data-f="'+esc(s)+'" aria-pressed="'+(s===filt)+'">'+esc(s)+" ("+(s==="All"?orders.length:s==="Special requests"?orders.filter(isSp).length:orders.filter(o=>o.status===s).length)+")</button>").join("");
@@ -195,6 +195,7 @@ function roundOpts(r){const out=[];for(const s of [50,100,500,1000]){const v=Mat
  if(!out.length&&r>50)out.push(Math.floor((r-1)/50)*50);return out.filter(v=>v>0).sort((a,b)=>b-a).slice(0,4)}
 const pct=(a,r)=>Math.round((r-a)/r*1000)/10;
 function panel(o,op){const c=esc(o.code),close='<button type="button" class="btn line" data-close>Close</button>';
+ if(op==="prof")return profPanel(o,close);
  if(op==="disc"){if(!isF())return"";const D=disc[o.id],r=o.monthly_rent,ro=roundOpts(r),v=D?D.final_rent:(ro[0]||r);
   return '<div class="pan"><h4>Founder discount <span class="meta">only the founder login can sign this off</span></h4>'+
   '<p class="meta">List rent '+fmt(r)+'/month · deposit '+fmt(o.deposit)+'. Round it off:</p>'+
@@ -321,7 +322,7 @@ function renderRem(){const S=rset||{},F=isF();let lr=null;try{lr=JSON.parse(S.la
   :'<p class="meta">Only the founder login can change the UPI ID and these settings.</p>')+
  '<h4>Check it works</h4><div class="row"><label>Send a sample reminder to<input id="tTo" type="email" value="'+esc(me||"")+'" placeholder="you@gmail.com"></label></div>'+
  '<div class="acts"><button type="button" class="btn line" data-stest>Send test email</button><button type="button" class="btn line" data-scheck>Check delivery</button></div></article>'+
- apCard(it)+'<article class="rcard"><h3>Rent due soon</h3>'+(up.length?'<ul class="hist">'+up.map(o=>{const d=dd(o.paid_until),b=remState(o,"before3"),w=remState(o,"due");
+ apCard(it)+waCard(it)+'<article class="rcard"><h3>Rent due soon</h3>'+(up.length?'<ul class="hist">'+up.map(o=>{const d=dd(o.paid_until),b=remState(o,"before3"),w=remState(o,"due");
   const A=apOn(o),ab=A&&remState(o,"ap_predebit");
   const em=A?'<span class="meta">Autopay: '+fmt(A.amount)+' on '+esc(apNext(A))+(o.email?' · 3-day notice: '+(ab?ab[0].toLowerCase():"will send"):'')+'</span>':!o.email?'<span class="meta">No email</span>':d<0?'<span class="meta">Due-date email '+(w?w[0].toLowerCase():"not sent")+'</span>':'<span class="meta">3-day email: '+(b?b[0].toLowerCase():"will send")+' · due-date email: '+(w?w[0].toLowerCase():"will send")+'</span>';
   return '<li><span><b>'+esc(o.name)+'</b> · '+esc(o.code)+' · '+fmt(rentOf(o))+' · <span class="'+(d<0?"red":"")+'">'+esc(payTxt(o))+'</span><br>'+em+'</span>'+
@@ -374,6 +375,70 @@ function pollVans(){if(!live||!ops)return;sb.from("delivery_runs").select("*").i
 function showView(v){view=v;["list","map","runs","rem"].forEach(x=>{$("v-"+x).hidden=x!==v;document.querySelector('[data-view="'+x+'"]').setAttribute("aria-selected",x===v)});
  try{localStorage.setItem("rentilla-admin-view",v)}catch(e){}
  if(v==="map"){drawMap();pollVans()}if(v==="runs")renderRuns();if(v==="rem")renderRem();if(v==="list")render()}
+/* ---------- customer profile (rentilla.in/profile/): details, documents, deposit/discount requests, login codes ---------- */
+let profs={},docsBy={},reqs={},profReady=null,waSet=null;
+const DOCN={aadhaar_front:"Aadhaar, front",aadhaar_back:"Aadhaar, back",pan:"PAN card",selfie:"Selfie",address_proof:"Address proof",office_id:"Office / college / business ID"};
+async function loadProf(){if(!live)return;
+ const r=await Promise.all([sb.from("customer_profiles").select("*"),sb.from("customer_docs").select("*"),sb.from("order_requests").select("*"),sb.rpc("wa_setup")]);
+ if(r.slice(0,3).some(x=>x.error)){profReady=false;return}profReady=true;profs={};docsBy={};reqs={};
+ r[0].data.forEach(p=>profs[p.phone]=p);r[1].data.forEach(d=>(docsBy[d.phone]=docsBy[d.phone]||[]).push(d));r[2].data.forEach(q=>reqs[q.order_id]=q);waSet=r[3].error?null:r[3].data}
+const askTxt=R=>[R.deposit_months<2?(R.deposit_months?"1-month":"no")+" deposit":"",R.discount_pct>0?R.discount_pct+"% off":""].filter(Boolean).join(", ");
+function profScore(o){const P=profs[o.phone],D=docsBy[o.phone]||[];if(!P&&!D.length&&!reqs[o.id])return null;const Q=P||{};
+ const det=!!(Q.name&&Q.work&&(Q.work==="Other"||Q.org_name)&&Q.home_address&&Q.emergency_name&&Q.emergency_phone),docs=D.filter(d=>d.checked!=="redo").length;
+ const home=o.lat!=null&&(Q.owns_home||!!(Q.landlord_name&&Q.landlord_phone));return {det,docs,home}}
+function badges(o){const R=reqs[o.id],S=profReady?profScore(o):null;
+ return badges0(o)+(R&&R.status==="pending"?'<span class="bd st" style="--c:#b7791f">Asks: '+esc(askTxt(R))+'</span>':"")+
+  (S?'<span class="bd prof">Profile: '+(S.det?"details ✓":"no details")+' · '+S.docs+'/6 documents'+(S.home?" · landlord ✓":"")+'</span>':"")}
+function profPanel(o,close){const P=profs[o.phone]||{},D=docsBy[o.phone]||[],R=reqs[o.id],u=location.origin+"/profile/?o="+o.code,c=esc(o.code);
+ const wa="https://wa.me/91"+o.phone+"?text="+encodeURIComponent("Hi "+firstName(o.name)+", please open your Rentilla profile to add your details and documents and set up rent autopay for order "+o.code+": "+u+" (log in with this mobile number, the code comes on WhatsApp).");
+ const row=(k,v)=>v?'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>':"";
+ return '<div class="pan"><h4>Customer profile <span class="meta">what the customer filled in on rentilla.in/profile/</span></h4>'+
+  '<p class="meta">At delivery, send this link. The customer logs in with '+esc(o.phone)+' and a code on WhatsApp, then adds details, documents and location, and starts autopay.</p>'+
+  '<input readonly class="lnkbox" aria-label="Profile link" value="'+esc(u)+'"><div class="acts"><button type="button" class="btn" data-copy="'+esc(u)+'">Copy link</button><a class="btn line" target="_blank" rel="noopener" href="'+esc(wa)+'">Send on WhatsApp</a></div>'+
+  reqBlock(o,R)+
+  '<h5>Details</h5>'+(profs[o.phone]?'<dl class="kv">'+row("Name",P.name)+row("Email",P.email)+row("Other mobile",P.alt_phone)+row("Work",[P.work,P.org_name,P.designation].filter(Boolean).join(" · "))+
+   row(P.work==="Business"?"Business address":P.work==="Student"?"College address":"Office address",P.office_address)+row("About the business",P.business_details)+row("Permanent address",P.home_address)+
+   row("Emergency contact",[P.emergency_name,P.emergency_relation,P.emergency_phone].filter(Boolean).join(" · "))+row("Landlord",P.owns_home?"Owns the home":[P.landlord_name,P.landlord_phone].filter(Boolean).join(" · "))+'</dl>'
+   :'<p class="meta">Not filled in yet.</p>')+
+  '<h5>Documents</h5><ul class="hist">'+Object.keys(DOCN).map(k=>{const d=D.find(x=>x.kind===k),key=esc(o.phone+"|"+k);
+   return '<li><span><b>'+DOCN[k]+'</b> <span class="meta">'+(d?esc(dt(d.uploaded_at))+(d.checked==="ok"?" · ✓ checked by "+esc((d.checked_by||"").split("@")[0]):d.checked==="redo"?" · asked again"+(d.note?": "+esc(d.note):""):""):"not uploaded")+'</span></span>'+
+    (d?'<span class="res"><button type="button" class="btn line" data-kyc="'+esc(d.path)+'">View</button>'+(d.checked!=="ok"?'<button type="button" class="lnk" style="color:var(--green)" data-dok="'+key+'">Looks right</button>':'')+'<button type="button" class="lnk" data-dredo="'+key+'">Ask again</button></span>':'')+'</li>'}).join("")+'</ul>'+
+  (D.length?'<div class="row"><label><span>Note for “Ask again” <span class="meta">(the customer sees it)</span></span><input id="docNote" maxlength="300" placeholder="e.g. the PAN photo is blurred"></label></div>':'')+
+  '<div class="acts">'+close+'</div></div>'}
+function reqBlock(o,R){if(!R||R.status==="none")return '<h5>Deposit &amp; discount</h5><p class="meta">'+(R?"Standard: 2-month deposit, no discount asked.":"Nothing asked (standard plan).")+'</p>';
+ const ask=Math.max(1,Math.round(o.monthly_rent*(1-R.discount_pct/100))),askD=ask*R.deposit_months,D=disc[o.id];
+ const st={pending:"waiting for your decision",approved:"approved",changed:"approved with changes",refused:"refused"}[R.status]||R.status;
+ return '<h5>Deposit &amp; discount <span class="meta">'+esc(st)+'</span></h5><p style="margin:4px 0">Asked '+esc(dt(R.asked_at))+': <b>'+esc(askTxt(R))+'</b> → rent '+fmt(ask)+'/month (list '+fmt(o.monthly_rent)+'), deposit '+fmt(askD)+
+  (R.reason?'<br><span class="meta">Reason: '+esc(R.reason)+'</span>':'')+'</p>'+
+  (R.decided_at?'<p class="meta">Decided '+esc(dt(R.decided_at))+' by '+esc((R.decided_by||"").split("@")[0])+(R.decision_note?': '+esc(R.decision_note):'')+'</p>':'')+
+  (isF()?'<div class="row"><label>Final rent, ₹ a month<input id="rqRent" type="number" inputmode="numeric" min="1" max="'+o.monthly_rent+'" value="'+(R.status!=="pending"&&D?D.final_rent:ask)+'"></label>'+
+   '<label>Deposit, ₹<input id="rqDep" type="number" inputmode="numeric" min="0" value="'+(R.status!=="pending"&&D?D.final_deposit:askD)+'"></label>'+
+   '<label><span>Note to the customer <span class="meta">(optional)</span></span><input id="rqNote" maxlength="300"></label></div>'+
+   '<div class="acts"><button type="button" class="btn" data-rq="approve" data-code="'+esc(o.code)+'">Approve</button><button type="button" class="btn line" data-rq="refuse" data-code="'+esc(o.code)+'">Refuse</button></div>'
+   :'<p class="meta">Only the founder login can approve or refuse.</p>')}
+async function decide(o,d,btn){if(!live){toast("Works once the database is connected (demo mode)");return}
+ const a={p_code:o.code,p_decision:d,p_note:$("rqNote").value.trim()||null};if(d==="approve"){a.p_rent=Math.round(+$("rqRent").value);a.p_deposit=Math.round(+$("rqDep").value)}
+ btn.disabled=true;const {data,error}=await sb.rpc("decide_request",a);btn.disabled=false;if(error){toast("Not saved: "+error.message);return}
+ toast(d==="refuse"?"Refused: the customer sees it on their profile":"Signed off: "+fmt(data.rent)+" a month, deposit "+fmt(data.deposit));await load(true)}
+async function checkDoc(key,ok){if(!live){toast("Works once the database is connected (demo mode)");return}const [ph,kind]=key.split("|"),note=ok?null:(($("docNote")||{}).value||"").trim()||null;
+ if(!ok&&!note){toast("Write what’s wrong in the note box first, so the customer knows");return}
+ const {error}=await sb.rpc("check_doc",{p_phone:ph,p_kind:kind,p_ok:ok,p_note:note});if(error){toast(error.message);return}toast(ok?"Marked as checked":"The customer will be asked to upload it again");await load(true)}
+function waCard(it){const W=waSet;
+ if(!W)return '<article class="rcard"><h3>Login codes on WhatsApp</h3><p class="meta">For the customer profile page. Switches on after you run <b>supabase/upgrade.sql</b> again in Supabase → SQL Editor.</p></article>';
+ const F=isF(),last=(W.recent||[]).find(x=>x.status!=="blocked");
+ return '<article class="rcard"><h3>Login codes on WhatsApp</h3><p class="meta">Customers log in to rentilla.in/profile/ with their mobile number. The 6-digit code is sent on WhatsApp from your WhatsApp Business number, with your approved “authentication” template.</p>'+
+ '<ul class="chk">'+it(!!W.phone_id,W.phone_id?"Phone number ID saved: "+W.phone_id:"Phone number ID not saved","Meta → WhatsApp Manager → Phone numbers: the ID under your number.")+
+ it(!!W.token_saved,W.token_saved?"Access token saved "+dt(W.token_saved):"Access token not saved","Meta Business settings → System users → Generate token with the WhatsApp permissions, then paste it below.")+
+ it(!!(last&&last.status==="sent"),last?(last.status==="sent"?"Last code reached WhatsApp "+dt(last.at):last.status==="queued"?"Last code is on its way: press Check delivery":"Last code failed: "+(last.error||"")):"No code sent yet","Send a test code below to see WhatsApp’s answer.")+'</ul>'+
+ '<p class="meta">'+esc(W.sent_24h)+' code'+(W.sent_24h===1?"":"s")+' sent in the last 24 hours · template “'+esc(W.template)+'” ('+esc(W.lang)+')</p>'+
+ (F?'<h4>Settings <span class="meta">only the founder login can change these</span></h4><div class="row"><label>Phone number ID<input id="waPid" inputmode="numeric" value="'+esc(W.phone_id||"")+'" placeholder="e.g. 123456789012345"></label>'+
+  '<label>Template name<input id="waTpl" value="'+esc(W.template||"rentilla_login")+'" autocapitalize="off" spellcheck="false"></label><label>Language code<input id="waLang" value="'+esc(W.lang||"en")+'" autocapitalize="off" spellcheck="false"></label></div>'+
+  '<details class="fix"'+(W.token_saved?'':' open')+'><summary>'+(W.token_saved?"Replace the access token":"Add the access token")+'</summary><div class="row"><label>WhatsApp access token<input id="waTok" type="password" autocomplete="off" placeholder="EAA…" spellcheck="false"></label></div>'+
+  '<p class="meta">Stored encrypted in Supabase Vault. Nobody can read it back from the website, including the team.</p></details><div class="acts"><button type="button" class="btn" data-wasave>Save</button></div>'+
+  '<h4>Check it works</h4><div class="row"><label>Send a test code to<input id="waTo" inputmode="tel" placeholder="10-digit mobile"></label></div><div class="acts"><button type="button" class="btn line" data-watest>Send test code</button><button type="button" class="btn line" data-wacheck>Check delivery</button></div>'
+  :'<p class="meta">Only the founder login can change these settings.</p>')+
+ ((W.recent||[]).length?'<ul class="hist">'+W.recent.slice(0,8).map(x=>'<li><span>'+esc(dt(x.at))+' · '+esc(x.phone)+(x.kind==="test"?" · test":"")+(x.error?'<br><span class="meta'+(x.status==="failed"?" red":"")+'">'+esc(String(x.error).slice(0,160))+'</span>':'')+'</span>'+
+  '<span class="rs '+({sent:"ok",queued:"wait",failed:"bad",blocked:"warn"}[x.status]||"")+'">'+esc({sent:"Sent",queued:"Sending",failed:"Failed",blocked:"Blocked"}[x.status]||x.status)+'</span></li>').join("")+'</ul>':'')+'</article>'}
 /* ---------- events ---------- */
 document.addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(s){const o=byCode(s.dataset.st),ch={status:s.value};if(on()&&s.value==="Delivered"&&o&&!o.rent_start)ch.rent_start=isoToday();patch(s.dataset.st,ch);
   if(o&&["Returned","Cancelled"].includes(s.value)&&apOf(o))apCall("cancel",{code:o.code,reason:"Rental ended ("+s.value+")"},"Autopay cancelled too, so "+firstName(o.name)+" isn’t debited again");return}
@@ -398,6 +463,11 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button,a")
  if(d.apref){const r=await apCall("refresh",{code:d.apref});if(r&&r.ok)toast("Up to date with Razorpay"+(r.recorded?": "+r.recorded+" missed debit"+(r.recorded>1?"s":"")+" recorded":""));return}
  if(d.apsend){remCall("autopay_resend_invite",{p_id:d.apsend},"Link emailed again");return}
  if("apstat" in d){apConn={checking:true};renderRem();const r=await apCall("status",{},"",false);apConn=r||{failed:true};renderRem();return}
+ if(d.rq){decide(o,d.rq,t);return}if(d.dok){checkDoc(d.dok,true);return}if(d.dredo){checkDoc(d.dredo,false);return}
+ if("wasave" in d){const a={p_phone_id:$("waPid").value,p_template:$("waTpl").value,p_lang:$("waLang").value,p_token:$("waTok").value.trim()||null};
+  remCall("save_whatsapp",a,"WhatsApp settings saved"+(a.p_token?" (token stored in Vault)":""));return}
+ if("watest" in d){remCall("wa_test",{p_to:$("waTo").value},"Test code handed to WhatsApp. Press Check delivery in a few seconds.");return}
+ if("wacheck" in d){await loadProf();renderRem();toast("Updated");return}
  if(d.csave){saveComp(byCode(d.csave));return}if(d.resolve){resolveComp(d.resolve);return}
  if(d.copy){copy(d.copy);return}
  if(d.mktrk){patch(d.mktrk,{track_id:crypto.randomUUID()});return}
@@ -433,7 +503,9 @@ function start(){$("lf").hidden=true;$("app").hidden=false;$("sp").hidden=false;
  load().then(()=>showView(v));clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState!=="hidden")load()},30000);
  setInterval(()=>{if(view==="map"&&document.visibilityState!=="hidden")pollVans()},10000);
  liveVisitors();clearInterval(lvT);lvT=setInterval(liveVisitors,15000);
- if(live)sb.channel("orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},()=>load()).subscribe()}
+ if(live)sb.channel("orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},()=>load())
+  .on("postgres_changes",{event:"*",schema:"public",table:"order_requests"},()=>load()).on("postgres_changes",{event:"*",schema:"public",table:"customer_docs"},()=>load())
+  .on("postgres_changes",{event:"*",schema:"public",table:"customer_profiles"},()=>load()).subscribe()}
 if(!live){$("demo").hidden=false;$("logout").hidden=true;start()}
 else{sb.auth.getSession().then(({data})=>{if(data.session){me=(data.session.user.email||"").toLowerCase();start()}else $("lf").hidden=false});
  $("lf").addEventListener("submit",async e=>{e.preventDefault();$("lerr").textContent="";
