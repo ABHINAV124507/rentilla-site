@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Furniture for rent: city pages | Rentilla</title><meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="/img/favicon.png"><link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair-italic.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/krona-one.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:Inter;src:url(/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:Inter;src:url(/fonts/inter-rupee.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+20B9}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair-rupee.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+20B9}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair-italic.woff2) format("woff2");font-weight:400 900;font-style:italic;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Krona One";src:url(/fonts/krona-one.woff2) format("woff2");font-weight:400;font-display:swap}
+
+:root{--bg:#f7f8f5;--ink:#14201a;--mut:#5f6b63;--forest:#0d2518;--green:#1d7a45;--mint:#e3f1e7;--amber:#e9a324;--line:#e2e8e2;--wa:#1b8f4c}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;padding-bottom:78px;overflow-x:clip}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;line-height:1.08;margin:0 0 .4em;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(38px,6.6vw,64px)}h2{font-size:clamp(27px,3.6vw,40px)}
+h3{font:700 16px/1.3 Inter,system-ui,sans-serif}em{font-style:italic;color:var(--amber)}
+a{color:inherit}p{margin:0 0 1em}.mut{color:var(--mut)}
+.w{max-width:1160px;margin:auto;padding:0 max(5vw,16px)}.band{padding:clamp(40px,6vw,76px) 0}.tight{padding-top:0}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:8px}
+.bar{position:sticky;top:0;z-index:20;background:#fffffff2;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar .w{display:flex;align-items:center;gap:12px;min-height:64px}
+.logo{display:flex;align-items:center;gap:9px;text-decoration:none;margin-right:auto}
+.logo img{width:40px;height:40px;border-radius:50%}
+.logo b{font:400 18px "Krona One",Inter,sans-serif;letter-spacing:.02em;display:block;line-height:1}
+.logo small{display:block;font-size:8.5px;letter-spacing:.2em;color:var(--green);margin-top:4px;white-space:nowrap}
+.tel{display:inline-flex;align-items:center;gap:6px;font-weight:700;text-decoration:none;white-space:nowrap;color:var(--forest)}
+@media(max-width:560px){.tel span,.bar .btn{display:none}.tel{width:44px;height:44px;justify-content:center;border:1.5px solid var(--line);border-radius:50%}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:0;
+ font:700 16px Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;background:var(--green);color:#fff;white-space:nowrap}
+.btn.amber{background:var(--amber);color:#1b1407}.btn.wa{background:var(--wa);color:#fff}.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.sm{min-height:40px;padding:0 16px;font-size:14.5px}.btn svg{width:20px;height:20px;flex:none}
+.hero{background:radial-gradient(ellipse at 88% 0,#1d7a4566,transparent 60%),var(--forest);color:#eef4ef}
+.hero .w{display:grid;gap:30px;padding-top:clamp(26px,5vw,64px);padding-bottom:clamp(34px,5vw,64px)}
+@media(min-width:900px){.hero .w{grid-template-columns:1.12fr .88fr;align-items:center}}
+.where{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#a6dcb9;margin-bottom:12px}
+.lede{font-size:clamp(17px,2vw,19px);color:#d3e0d6;max-width:56ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 24px;padding:0;list-style:none}
+.chips li{background:#ffffff12;border:1px solid #ffffff2e;border-radius:999px;padding:6px 13px;font-size:14px;color:#d3e0d6}.chips b{color:#fff}
+@media(max-width:560px){.chips{margin:16px 0 20px}.chips li.x{display:none}}
+.ctas{display:flex;flex-wrap:wrap;gap:10px}
+.ticks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:22px 0 0;padding:0;list-style:none;font-size:14.5px;color:#d3e0d6}
+.ticks li:before{content:"\2713\00a0";color:var(--amber);font-weight:800}
+.zone{margin:16px 0 0;font-size:14px;color:#b6c8bb;max-width:60ch}
+.shot{margin:0;position:relative}
+.shot img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:22px;background:#fff;box-shadow:0 22px 60px #0008}
+.shot figcaption{position:absolute;left:12px;bottom:12px;background:#0d2518e0;color:#fff;font-size:13px;border-radius:999px;padding:5px 12px}
+.eyebrow{display:inline-block;background:var(--mint);color:var(--green);font-size:12px;font-weight:700;border-radius:999px;padding:3px 12px;margin-bottom:10px;letter-spacing:.03em}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 24px;margin-bottom:20px}.head p{margin:0;color:var(--mut);max-width:56ch}
+.cats{display:flex;gap:8px;overflow-x:auto;margin:0 0 18px;padding:0 0 4px;list-style:none;scrollbar-width:none}
+.cats li{flex:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 13px;font-size:14px;white-space:nowrap}.cats b{color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}@media(min-width:1020px){.grid{grid-template-columns:repeat(5,1fr);gap:16px}}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.card img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;background:#fff;padding:8px}
+.card div{padding:4px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card h3{margin:0;font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .pr{margin:auto 0 0;font-size:14px;color:var(--mut)}.card .pr b{font-size:19px;color:var(--ink)}
+.more{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.photos{display:grid;grid-auto-flow:column;grid-auto-columns:min(74%,300px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin}
+.photos figure{margin:0;scroll-snap-align:start}.photos img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#fff}
+.photos figcaption{font-size:13px;color:var(--mut);margin-top:6px}
+.pack{display:grid;gap:18px;background:var(--green);color:#fff;border-radius:22px;padding:clamp(22px,4vw,40px)}
+@media(min-width:820px){.pack{grid-template-columns:1fr auto;align-items:center}}.pack h2{margin-bottom:.25em}.pack p{color:#dcefe2;margin:0;max-width:60ch}
+.steps{display:grid;gap:14px;counter-reset:s;padding:0;margin:0;list-style:none}@media(min-width:820px){.steps{grid-template-columns:repeat(3,1fr)}}
+.steps li{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;counter-increment:s}
+.steps li:before{content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--mint);color:var(--green);font-weight:800;margin-bottom:10px}
+.steps h3{margin:0 0 4px}.steps p{margin:0;color:var(--mut);font-size:15px}
+.costs{display:grid;gap:20px}@media(min-width:900px){.costs{grid-template-columns:1.1fr .9fr;align-items:start}}
+.costs dl{margin:0;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.costs dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;padding:13px 18px;border-top:1px solid var(--line)}.costs dl div:first-child{border-top:0}
+.costs dt{color:var(--mut)}.costs dd{margin:0;font-weight:700;text-align:right}
+.eg{background:var(--mint);border-radius:16px;padding:20px}.eg h3{margin:0 0 8px}.eg p{margin:0 0 .6em}.eg p:last-child{margin:0}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+.faq summary{cursor:pointer;padding:15px 18px;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:var(--green);font-size:22px;line-height:1}
+.faq details[open] summary:after{content:"\2013"}.faq details p{padding:0 18px 16px;margin:0;color:var(--mut)}
+.final{background:var(--forest);color:#eef4ef;text-align:center}.final p{color:#d3e0d6;margin:0 auto 22px;max-width:54ch}.final .ctas{justify-content:center}
+footer{background:#0a1c12;color:#a9b9ad;font-size:14px;padding:30px 0 34px}footer a{color:#e1ebe4}footer p{margin:0 0 10px;max-width:none}
+footer .links{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 12px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:1fr .8fr 1.2fr;gap:8px;
+ padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fffffff5;border-top:1px solid var(--line);box-shadow:0 -8px 24px #0d251814}
+.dock .btn{min-height:46px;padding:0 8px;font-size:15px}.dock .call{background:#fff;color:var(--forest);box-shadow:inset 0 0 0 1.5px var(--forest)}
+@media(min-width:900px){body{padding-bottom:0}.dock{display:none}}
+.list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));padding:0;list-style:none}
+.list a{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none}.list small{display:block;color:var(--mut)}
+body{padding-bottom:0}</style></head><body>
+<header class="bar"><div class="w"><a class="logo" href="/"><img src="/img/logo-96.webp" alt="" width="40" height="40"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a></div></header>
+<main class="band"><div class="w"><span class="eyebrow">For Google Ads</span><h1 style="font-size:clamp(32px,5vw,48px)">Furniture for rent: one page per town</h1>
+<p class="mut">23 towns within 100 km of central Delhi. Use each address as the final URL of that town's ad group.</p>
+<ul class="list"><li><a href="/furniture-for-rent/delhi/"><b>Delhi</b><small>0 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/delhi/</small></a></li><li><a href="/furniture-for-rent/loni/"><b>Loni</b><small>17 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/loni/</small></a></li><li><a href="/furniture-for-rent/noida/"><b>Noida</b><small>20 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/noida/</small></a></li><li><a href="/furniture-for-rent/faridabad/"><b>Faridabad</b><small>25 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/faridabad/</small></a></li><li><a href="/furniture-for-rent/ghaziabad/"><b>Ghaziabad</b><small>25 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/ghaziabad/</small></a></li><li><a href="/furniture-for-rent/gurugram/"><b>Gurugram</b><small>25 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/gurugram/</small></a></li><li><a href="/furniture-for-rent/bahadurgarh/"><b>Bahadurgarh</b><small>29 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/bahadurgarh/</small></a></li><li><a href="/furniture-for-rent/greater-noida/"><b>Greater Noida</b><small>33 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/greater-noida/</small></a></li><li><a href="/furniture-for-rent/manesar/"><b>Manesar</b><small>39 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/manesar/</small></a></li><li><a href="/furniture-for-rent/sohna/"><b>Sohna</b><small>43 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/sohna/</small></a></li><li><a href="/furniture-for-rent/modinagar/"><b>Modinagar</b><small>44 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/modinagar/</small></a></li><li><a href="/furniture-for-rent/sonipat/"><b>Sonipat</b><small>46 km from central Delhi · no minimum order</small><small>https://rentilla.in/furniture-for-rent/sonipat/</small></a></li><li><a href="/furniture-for-rent/palwal/"><b>Palwal</b><small>53 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/palwal/</small></a></li><li><a href="/furniture-for-rent/jhajjar/"><b>Jhajjar</b><small>54 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/jhajjar/</small></a></li><li><a href="/furniture-for-rent/bhiwadi/"><b>Bhiwadi</b><small>56 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/bhiwadi/</small></a></li><li><a href="/furniture-for-rent/hapur/"><b>Hapur</b><small>57 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/hapur/</small></a></li><li><a href="/furniture-for-rent/dharuhera/"><b>Dharuhera</b><small>61 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/dharuhera/</small></a></li><li><a href="/furniture-for-rent/meerut/"><b>Meerut</b><small>64 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/meerut/</small></a></li><li><a href="/furniture-for-rent/bulandshahr/"><b>Bulandshahr</b><small>67 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/bulandshahr/</small></a></li><li><a href="/furniture-for-rent/rohtak/"><b>Rohtak</b><small>67 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/rohtak/</small></a></li><li><a href="/furniture-for-rent/rewari/"><b>Rewari</b><small>74 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/rewari/</small></a></li><li><a href="/furniture-for-rent/khurja/"><b>Khurja</b><small>75 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/khurja/</small></a></li><li><a href="/furniture-for-rent/panipat/"><b>Panipat</b><small>90 km from central Delhi · minimum ₹2,000/month</small><small>https://rentilla.in/furniture-for-rent/panipat/</small></a></li></ul></div></main></body></html>
