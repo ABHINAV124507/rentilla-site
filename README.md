@@ -11,9 +11,10 @@ Furniture & appliance rental website for Delhi NCR and nearby cities (larger ord
 - `supabase/upgrade.sql` – for the existing database: visitor counter, founder discounts, rent payments, complaints, order map, live van tracking, reminder emails and rent autopay (run once, safe to run again)
 - `supabase/functions/` – the two Razorpay autopay Edge Functions (deployed from the Supabase dashboard)
 - `docs/track/` – customers track their order (status, the van live on a map, rent paid-until) · `docs/driver/?run=…` – the driver's phone shares the van's location
+- `docs/furniture-for-rent/<town>/` – Google Ads landing pages for "furniture for rent in <town>", one per town within 100 km of central Delhi (made by `adlp.py`; list of all of them at `/furniture-for-rent/`). Kept out of Google search and the sitemap; the booking links carry the ad's tags (`utm_content=lp-<town>`) so each order shows where it came from
 - `src/` – scripts for the dashboard, orders map, tracking and driver pages · `vendor/leaflet` – map library (Leaflet 1.9.4, BSD-2) · `vendor/pincodes.json` – map position of every delivery-area pincode
 - `.github/workflows/nightly-catalogue.yml` – every night at 3 am India time, rebuilds the pages from the live products (also runnable by hand under Actions)
-- `build.py`, `orders.py`, `admin_products.py` – generate the pages (`python3 build.py`)
+- `build.py`, `orders.py`, `admin_products.py`, `adlp.py` – generate the pages (`python3 build.py`)
 - `vendor/` – pinned copy of the Supabase browser client (v2.119.2, MIT licence)
 - `docs/fonts/` – self-hosted Inter, Playfair Display and Krona One (SIL Open Font Licence, files in the same folder)
 - Delivery zone for the pincode checker: `pin_prefixes` in `CONFIG` at the top of `build.py` (first digits of each pincode)
