@@ -25,7 +25,7 @@ CONFIG = {
     # shown on the contact page (payment partners ask for the business's legal details)
     "legal_name": "M/s Rentilla India",    # as in the partnership deed (11 March 2026); Rentilla is its trading name
     "legal_form": "a registered partnership firm (GST registered)",
-    "office_address": "House No. 30 & 31, 3rd Floor, Pocket-9, Sector-21, Rohini, Delhi 110086",   # principal place of business in the deed
+    "office_address": "3rd Floor, 30 & 31, Pocket 9, Rohini Sector 21, New Delhi, Delhi 110086",   # principal place of business, as on the GST certificate
     "radius_km": 350,                 # city pages for places within about 350 km of Delhi
     # Start of every pincode in the usual delivery area (about 350 km by road from Delhi).
     # Pincodes outside it can still send a special order request; the team confirms case by case.
