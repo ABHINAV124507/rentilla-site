@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en-IN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cePZ9GzV/gINLTsMz1HXrd6IqL7kuGLQ+eZ3XOCEpiA=' 'sha256-wIOtMU0BZJosjHnYbzYWBft2EK9cnS4dh4hqfq6HXZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><style id="fb">html{display:none!important}</style><script>if(self===top){document.getElementById("fb").remove()}else{top.location=self.location}</script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My profile | Rentilla</title><meta name="description" content="Log in with your mobile number to see your Rentilla order, add your details and documents, and set up rent autopay."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0d2518"><link rel="icon" type="image/png" href="../img/favicon.png">
+<meta property="og:title" content="My profile | Rentilla"><meta property="og:description" content="Log in with your mobile number to see your Rentilla order, add your details and documents, and set up rent autopay."><meta property="og:image" content="https://rentilla.in/img/og.jpg">
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/playfair-italic.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/krona-one.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:Inter;src:url(/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:Inter;src:url(/fonts/inter-rupee.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+20B9}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair-rupee.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+20B9}@font-face{font-family:"Playfair Display";src:url(/fonts/playfair-italic.woff2) format("woff2");font-weight:400 900;font-style:italic;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Krona One";src:url(/fonts/krona-one.woff2) format("woff2");font-weight:400;font-display:swap}
+/*
+VOICE: Rentilla's own catalogue brand: premium, warm, confident.
+IDEA: the printed Rentilla catalogue brought online: dark forest cover, white product sheets.
+PICTURE: real product photos floating on the forest-green cover, mascot logo, product cards.
+COLOUR and TYPE: forest green ground, brand green, amber italic accent; Playfair Display + Krona One wordmark + Inter.
+LAYOUT: contact bar, nav, cover hero, category rail, product sheets, perks, packages, plan, cities, FAQ, contact footer.
+*/
+:root{color-scheme:light;--bg:#f7f8f5;--ink:#14201a;--mut:#5f6b63;--forest:#0d2518;--forest2:#0a1c12;--green:#1d7a45;--mint:#e3f1e7;
+--amber:#e9a324;--card:#fff;--line:#e2e8e2}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:130px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;line-height:1.06;margin:0 0 .35em;text-wrap:balance;font-weight:700}
+h1{font-size:clamp(38px,6vw,68px)}h2{font-size:clamp(28px,3.6vw,42px)}em{font-style:italic;color:var(--amber)}
+.light em{color:var(--green)}a{color:inherit}p{margin:0 0 1em;max-width:66ch}.wrap{max-width:1240px;margin:auto}
+.band{padding:clamp(40px,6vw,84px) max(5vw,16px)}.mut{color:var(--mut)}
+.top{background:var(--green);color:#fff;font-size:14px;padding:7px max(5vw,16px);display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.top a{text-decoration:none;font-weight:600;white-space:nowrap}.top .c{display:flex;gap:6px 18px;flex-wrap:wrap}
+.top select{font:inherit;font-size:14px;background:#145a32;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:5px 8px;min-height:36px}.top option{color:#14201a}
+nav.main{position:sticky;top:0;z-index:20;background:#fffffff2;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.main .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}.logo img{width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 18px #3bd16f55}
+.logo b{font:400 21px "Krona One",Inter,sans-serif;letter-spacing:.02em;display:block;line-height:1}.logo small{display:block;font-size:9.5px;letter-spacing:.22em;color:var(--green);margin-top:4px;white-space:nowrap}
+.links{display:flex;gap:16px;flex-wrap:wrap;margin-left:auto}.links a{text-decoration:none;font-weight:500;padding:8px 0}.links a:hover{color:var(--green)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 22px;border-radius:999px;border:0;font:600 16px Inter,sans-serif;text-decoration:none;cursor:pointer;background:var(--green);color:#fff;white-space:nowrap}
+.btn.amber{background:var(--amber);color:#1b1407}.btn.white{background:#fff;color:var(--forest)}.btn.line{background:transparent;border:1.5px solid currentColor;color:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.hero{background:radial-gradient(120% 90% at 85% 10%,#1c4a2e 0,var(--forest) 55%,var(--forest2) 100%);color:#f4f1ea;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,60px);align-items:center}
+.pill{display:inline-flex;gap:8px;align-items:center;border:1px solid #e9a32488;color:var(--amber);border-radius:999px;padding:4px 14px;font-size:13px;font-weight:600;margin-bottom:18px}
+.hero p{color:#c4d1c8;font-size:18px}.crumb{font-size:14px;color:#a9bbad;margin-bottom:14px}.crumb a{color:#fff}
+.pin{display:flex;gap:8px;flex-wrap:wrap;background:#ffffff10;border:1px solid #ffffff2a;padding:7px;border-radius:999px;max-width:460px;margin:24px 0 12px}
+.pin input{flex:1 1 140px;font:16px Inter;border:0;background:transparent;color:#fff;padding:0 14px;min-height:46px}.pin input::placeholder{color:#a9bbad}
+#pinmsg{font-size:15px;min-height:1.5em;color:#d6e2d9}#pinmsg a{color:var(--amber);font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.chips a{border:1px solid #ffffff30;border-radius:999px;padding:6px 14px;font-size:14px;text-decoration:none;color:#d6e2d9}.chips a:hover{border-color:var(--amber);color:#fff}
+.collage{position:relative;aspect-ratio:1/0.92;max-width:600px;justify-self:end;width:100%}
+.collage figure{position:absolute;margin:0;background:#fff;border-radius:22px;padding:10px;box-shadow:0 24px 50px #0007}
+.collage figure img{display:block;width:100%;height:100%;object-fit:cover;border-radius:14px}
+.collage .a{left:0;top:6%;width:58%;height:52%}.collage .b{right:0;top:0;width:38%;height:44%}.collage .c{right:4%;bottom:0;width:44%;height:48%}.collage .d{left:8%;bottom:2%;width:40%;height:36%}
+.collage figure{background:#f4f3ef}
+.p .ph.real{background:#f4f3ef}.phbtn{position:absolute;inset:0;border:0;padding:0;margin:0;background:none;cursor:zoom-in;display:block;width:100%;height:100%}
+.p .ph.real img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0}
+.rp{position:absolute;right:8px;bottom:8px;background:#0d2518d9;color:#fff;font:600 11.5px Inter,sans-serif;border-radius:999px;padding:4px 10px;pointer-events:none}
+.gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:210px;gap:12px;margin-top:22px}
+.gal button{position:relative;border:0;padding:0;border-radius:16px;overflow:hidden;cursor:zoom-in;background:#f4f3ef;min-height:0}
+.gal button:first-child{grid-column:span 2;grid-row:span 2}
+.gal img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}.gal button:hover img{transform:scale(1.03)}
+.gal span{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 10px;background:linear-gradient(transparent,#0a1c12cc);color:#fff;font:600 13.5px/1.3 Inter,sans-serif;text-align:left}
+.galmore{margin-top:16px}
+.pk img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block;background:#f4f3ef}.pk .pt{padding:16px 20px 20px;display:block}
+.lb{position:fixed;inset:0;z-index:80;background:rgba(7,20,13,.97);display:flex;flex-direction:column}.lb[hidden]{display:none}
+.lbt{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}.lbt::-webkit-scrollbar{display:none}
+.lbt figure{flex:0 0 100%;scroll-snap-align:center;margin:0;display:flex;align-items:center;justify-content:center;padding:64px 12px 8px;min-width:0}
+.lbt img{max-width:min(100%,1100px);max-height:100%;object-fit:contain;border-radius:12px;background:#f4f3ef}
+.lbc{color:#dfe6da;text-align:center;padding:10px 16px 22px;font-size:15px;min-height:56px}.lbc b{color:#fff}
+.lbx{position:absolute;top:12px;right:12px;width:48px;height:48px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font-size:28px;cursor:pointer;z-index:2}
+.lbn{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:0;background:#ffffff26;color:#fff;font-size:30px;line-height:1;cursor:pointer;z-index:2}
+.lbn.p{left:12px}.lbn.n{right:12px}.lbn[disabled]{opacity:.25;cursor:default}
+.badge{position:absolute;left:44%;top:46%;transform:translate(-50%,-50%);width:92px;height:92px;border-radius:50%;box-shadow:0 0 0 5px #fff,0 0 40px #3bd16f88;z-index:2}
+.rail{position:sticky;top:67px;z-index:15;background:var(--bg);border-bottom:1px solid var(--line)}
+.rail .wrap{display:flex;gap:8px;overflow-x:auto;padding:10px max(5vw,16px);scrollbar-width:none}.rail a{flex:none;text-decoration:none;font-size:14px;font-weight:500;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px}
+.rail a:hover{border-color:var(--green);color:var(--green)}
+.sec{padding-top:44px}.shead{display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.eyebrow{display:inline-block;background:var(--mint);color:var(--green);font-size:12px;font-weight:700;border-radius:999px;padding:3px 12px;margin-bottom:8px}
+.count{font-size:13px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px}
+.p{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--green);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.p .ph{position:relative;aspect-ratio:4/3;background:#fff}.p .ph img{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);object-fit:contain}.tag{z-index:1}
+.tag{position:absolute;left:10px;top:10px;background:var(--green);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 10px}
+.p .bd{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1;border-top:1px solid var(--line);background:#fbfdfb}
+.p h3{font:600 15px/1.35 Inter,sans-serif;margin:0}.price{font:700 22px/1.25 "Playfair Display",Georgia,serif;color:var(--green)}.price span{white-space:nowrap}.price small{font:400 13px Inter;color:var(--mut)}
+.p ul{margin:0;padding:0;list-style:none;font-size:13px;color:var(--mut)}.p li::before{content:"• ";color:var(--green)}
+.ctl{margin-top:auto;padding-top:6px}.ctl .btn{width:100%;min-height:42px;font-size:15px}
+.step{display:flex;align-items:center;justify-content:space-between;border:1.5px solid var(--green);border-radius:999px;min-height:42px;padding:0 4px}
+.step button{width:36px;height:36px;border-radius:50%;border:0;background:var(--mint);color:var(--green);font-size:20px;font-weight:700;cursor:pointer}.step output{font-weight:700;color:var(--green)}
+.promo{border-radius:16px;background:var(--mint);padding:22px;display:flex;flex-direction:column;justify-content:center}.promo.dark{background:var(--forest);color:#fff}
+.promo small{font-size:12px;font-weight:700;color:var(--green)}.promo.dark small{color:#4fd07f}.promo h3{font-size:26px;margin:8px 0}.promo p{font-size:14px;color:var(--mut);margin:0}.promo.dark p{color:#b9c9bd}
+.perks{background:var(--forest);color:#eef2ec}.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin-top:26px}
+.pgrid div{background:#ffffff0c;border:1px solid #ffffff1c;border-radius:16px;padding:18px 18px 18px 58px;position:relative}.pgrid div::before{content:"✓";position:absolute;left:16px;top:16px;width:28px;height:28px;border-radius:50%;background:#1d7a4555;color:#5fe08f;display:grid;place-items:center;font-weight:700}
+.pgrid b{display:block;font-size:17px}.pgrid span{font-size:14px;color:#a9bbad}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin-top:22px}
+.pk a{display:flex;flex-direction:column;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:18px;padding:0;overflow:hidden}.pk a:hover{border-color:var(--green)}
+.pk b{font:700 28px "Playfair Display",serif;display:block}.pk span{color:var(--mut);font-size:15px}
+.banner{background:var(--green);color:#fff;border-radius:20px;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
+.banner b{font:700 24px "Playfair Display",serif}.banner b em{color:#ffd27a}.banner p{margin:4px 0 0;font-size:14px;color:#fff}
+.plan{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
+.rows{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 16px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row img{width:52px;height:52px;object-fit:contain;flex:none}
+.row div{flex:1}.row small{display:block;color:var(--mut)}.row .step{min-height:40px;width:118px;flex:none}
+.empty{padding:28px 6px;color:var(--mut)}
+.sum{background:var(--forest);color:#eef2ec;border-radius:22px;padding:26px;position:sticky;top:140px}
+.sum .big{font:700 clamp(40px,6vw,54px)/1 "Playfair Display",serif;color:#fff;margin:6px 0}.sum dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:18px 0}.sum dd{margin:0;text-align:right;font-weight:600;white-space:nowrap}
+.sum .btn{width:100%;margin-top:8px}.sum .fine{font-size:13px;color:#a9bbad;margin:12px 0 0}
+.bar{position:fixed;left:12px;right:84px;bottom:14px;z-index:30;background:var(--forest);color:#fff;border-radius:999px;padding:8px 8px 8px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 10px 30px #0005;max-width:560px;margin:auto}
+.bar[hidden]{display:none}.bar .btn{min-height:40px;font-size:14px;padding:0 16px}
+.cities{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin-top:22px}
+.cities a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.cities a:hover{border-color:var(--green)}
+.hero p.minline{font-size:14px;color:#d6e2d9;margin:10px 0 0}.hero p.tl{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:14px;font-weight:600;color:#cfe8d6}.sum p.minnote{font-size:14px;line-height:1.45;margin:14px 0 0;color:#eef2ec;background:#ffffff14;border-radius:12px;padding:10px 12px}
+details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font:600 19px "Playfair Display",serif;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::after{content:"+";font:400 26px/1 Inter;color:var(--green)}details[open] summary::after{content:"–"}details p{margin:10px 0 0;color:var(--mut)}
+.seo{columns:2 320px;column-gap:40px}
+.author{display:flex;gap:14px;align-items:flex-start;max-width:760px;margin-top:24px;padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.author p{margin:0;font-size:15px;line-height:1.55;color:var(--mut)}.author small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.author b{color:var(--ink)}.author a{color:var(--green);font-weight:600}
+.mono{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--forest);color:#fff;font:700 18px "Playfair Display",Georgia,serif}
+.founder{display:flex;gap:14px;align-items:center;margin:4px 0 16px}.founder b{display:block;font-size:18px}.founder small{color:var(--mut);font-size:14px}.seo p{break-inside:avoid}
+.cta{background:radial-gradient(100% 120% at 0 0,#173d27,var(--forest2));color:#eef2ec}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin:28px 0}
+.cgrid>div{background:#ffffff0c;border:1px solid #ffffff1c;border-top:3px solid var(--green);border-radius:14px;padding:16px 18px}.cgrid>div:nth-child(2){border-top-color:var(--amber)}.cgrid>div:nth-child(3){border-top-color:#c2553a}.cgrid>div:nth-child(4){border-top-color:#3b82c4}
+.cgrid small{display:block;font-size:12px;letter-spacing:.08em;color:#8fa596;margin-bottom:6px}.cgrid a{display:block;color:#fff;font-weight:600;text-decoration:none;font-size:17px;padding:3px 0}
+footer{background:var(--forest2);color:#b9c9bd;font-size:14px}footer a{color:#d6e2d9;text-decoration:none}footer a:hover{color:#fff}
+.fcity{display:flex;flex-wrap:wrap;gap:4px 14px;margin:18px 0;padding:18px 0;border-block:1px solid #ffffff18}
+.frow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wa{position:fixed;right:16px;bottom:14px;z-index:31;width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 10px 24px #0004}
+@media(max-width:900px){.hero .wrap,.plan{grid-template-columns:minmax(0,1fr)}.collage{justify-self:center}.sum{position:static}}
+@media(max-width:760px){.links{display:none}.rail{top:67px}}
+@media(max-width:700px){.gal{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:150px;gap:8px}.lbn{display:none}}
+@media(max-width:520px){.grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:0 calc(-1*max(5vw,16px));padding:2px max(5vw,16px) 12px;scroll-padding-inline:max(5vw,16px);scrollbar-width:none;overscroll-behavior-x:contain}
+.grid::-webkit-scrollbar{display:none}.grid>*{flex:0 0 44%;min-width:0;scroll-snap-align:start}.grid>.promo{flex-basis:72%}
+.grid>.p{content-visibility:auto;contain-intrinsic-size:auto 300px}
+.sec.many .count::after{content:" · swipe →";color:var(--green);font-weight:600}
+.cities{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cities a{padding:10px 12px;font-size:15px}.p .bd{padding:10px}.p ul{display:none}.price{font-size:19px}.logo small{display:none}.top>span{display:none}nav.main .btn{padding:0 14px;font-size:14px;min-height:40px}}
+@media(prefers-reduced-motion:no-preference){.collage figure{animation:up .8s ease-out both}.collage .b{animation-delay:.1s}.collage .c{animation-delay:.2s}.collage .d{animation-delay:.3s}@keyframes up{from{opacity:0;transform:translateY(20px)}}}
+.rzp{display:block;width:113px;max-width:100%;height:auto}.rzpf{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:0 0 18px;font-size:13.5px;line-height:1.45}.rzpf a{display:block;flex:none;border-radius:6px}.rzpf span{flex:1 1 240px}.rzpl{display:flex;align-items:center;gap:10px 14px;margin:14px 0 0}.rzpl .rzp{flex:none}.rzpl .rzpt{margin:0;font-size:13.5px;line-height:1.45;color:var(--mut,#5d6b61)}.fm .rzpl{margin:0}
+.sum .rzpl{margin-top:12px}.sum .rzpt{color:#a9bbad;font-size:13px}
+.rzpd{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:18px 0}.rzpd .rzpt{color:var(--ink);font-size:15px}
+
+.oh{background:radial-gradient(120% 120% at 90% 0,#1c4a2e,var(--forest) 60%,var(--forest2));color:#eef2ec;padding:18px max(5vw,16px) 30px}
+.oh .logo{color:#fff}.oh h1{font-size:clamp(30px,6vw,46px);margin:22px 0 8px}.oh p{color:#c4d1c8;margin:0}
+.trust{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.trust span{font-size:13px;border:1px solid #ffffff30;border-radius:999px;padding:5px 12px;color:#d6e2d9}
+.box{max-width:760px;margin:auto;padding:0 max(4vw,14px)}
+.steps2{display:flex;gap:8px;margin:20px 0 6px;font-size:13px;font-weight:600;color:var(--mut)}.steps2 span{flex:1;border-top:3px solid var(--line);padding-top:6px}.steps2 .on{border-color:var(--green);color:var(--green)}
+.cats2{display:flex;gap:8px;overflow-x:auto;padding:12px 0;position:sticky;top:0;background:var(--bg);z-index:5;scrollbar-width:none}
+.cats2 button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font:500 14px Inter;color:var(--ink);cursor:pointer}.cats2 button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.it{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
+.it img{width:74px;height:74px;object-fit:contain;flex:none;border-radius:10px;background:#fff}.it div.t{flex:1}.it b{display:block;font-size:15px;font-weight:600;line-height:1.3}
+.it .pr{color:var(--green);font:700 18px "Playfair Display",Georgia,serif}.it .pr small{font:400 12px Inter;color:var(--mut)}
+.it .add{min-height:40px;padding:0 16px;font-size:14px}.it .step{width:112px;flex:none}
+.sbar{position:sticky;bottom:0;z-index:9;background:var(--forest);color:#fff;padding:12px max(4vw,14px);display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}
+.sbar b{font:700 22px "Playfair Display",serif}.sbar small{display:block;color:#a9bbad;font-size:12px}
+.card2{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0}
+.card2 h2{font-size:24px}.lines{font-size:15px}.lines div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.tot{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin-top:12px;font-size:15px}.tot dd{margin:0;text-align:right;font-weight:700;white-space:nowrap}.tot .big{font:700 20px "Playfair Display",serif;color:var(--green)}
+.fm{display:grid;gap:14px}.fm label{display:grid;gap:6px;font-weight:600;font-size:14px}.fm .hint{font-weight:400;color:var(--mut);font-size:13px}
+.fm input,.fm textarea,.fm select{font:16px Inter,sans-serif;padding:12px 14px;border:1px solid #cdd6cf;border-radius:12px;background:#fff;color:var(--ink);min-height:48px;width:100%}
+.fm textarea{min-height:90px}.mininfo{font-size:13px;color:var(--mut);margin:2px 0 0}
+.minbox{background:#fff4d6;border:1px solid #e9a32466;border-radius:14px;padding:12px 14px;font-size:14.5px;color:#5c4100}.minbox p{margin:0 0 10px}.minbox .btn{min-height:40px;font-size:14px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px}
+.fm .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}.fm .chk input{width:22px;min-height:22px;height:22px;flex:none;margin-top:2px}
+.err{color:#b3261e;font-size:14px;font-weight:600;min-height:1.2em}.ok{color:var(--green)}
+.done{text-align:center;padding:30px 20px}.done .code{font:700 34px "Playfair Display",serif;color:var(--green);letter-spacing:.04em}
+.demo{background:#fff4d6;color:#5c4100;font-size:13px;padding:8px 14px;text-align:center}
+.back{background:none;border:0;color:var(--green);font:600 15px Inter;cursor:pointer;padding:8px 0;min-height:44px}
+[hidden]{display:none!important}
+
+.locbox{display:grid;gap:8px}.locbox .btn{justify-self:start;min-height:44px}.pinmap{height:300px;border-radius:14px;overflow:hidden;position:relative;background:#e8ece8}
+.pinmap .leaflet-tile-pane{filter:saturate(.6)}.cross{position:absolute;left:50%;top:50%;z-index:500;pointer-events:none;transform:translate(-50%,-100%)}.cross svg{filter:drop-shadow(0 2px 2px #0006)}
+
+.oh{padding-bottom:26px}.oh h1 em{color:#9fe0b4}
+.mob{display:flex;align-items:stretch;border:1px solid #cdd6cf;border-radius:12px;background:#fff;overflow:hidden}.mob>span{display:flex;align-items:center;padding:0 14px;background:#eef3ef;color:var(--mut);font-weight:600;font-size:17px}
+.fm .mob input{border:0;border-radius:0;min-height:54px;font-size:19px;letter-spacing:.04em}
+.fm #otp{font:600 26px Inter,sans-serif;letter-spacing:.45em;text-align:center;min-height:58px}
+.row2{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 6px}.who b{display:block;font:700 26px "Playfair Display",Georgia,serif}.who span{color:var(--mut);font-size:14px}
+.pick{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;align-items:center;scrollbar-width:none}.pick:empty{display:none}
+.pick button{flex:none;display:grid;text-align:left;padding:8px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;font:600 14px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.pick button small{font-weight:400;color:var(--mut);font-size:12px}.pick button[aria-pressed=true]{border-color:var(--green);background:#f1f7f2;box-shadow:inset 0 0 0 1px var(--green)}
+.prog{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:8px 0 4px;display:grid;gap:2px}.prog:empty{display:none}.prog b{font-size:16px}
+.pbar{height:8px;background:#e6ece7;border-radius:99px;overflow:hidden;margin-top:8px}.pbar i{display:block;height:100%;background:var(--green);border-radius:99px;transition:width .4s}
+.pc{background:#fff;border:1px solid var(--line);border-radius:16px;margin:10px 0;overflow:hidden}.pc.open{box-shadow:0 6px 24px #0d25180f}
+.ph2{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;min-height:60px}.ph2:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
+.pc .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#eef3ef;font-weight:700;color:var(--green);flex:none;font-size:14px}.pc.fin .n{background:var(--green);color:#fff}
+.pc .tt{flex:1;font-weight:600;font-size:16.5px;line-height:1.3}
+.tag2{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap}.tag2.ok{background:#e3f1e7;color:#145c33}.tag2.wait{background:#fff1cc;color:#6b4a00}.tag2.bad{background:#fde6e4;color:#a3221b}.tag2.todo{background:#eef0ee;color:var(--mut)}
+.pc .pb{padding:4px 16px 18px;border-top:1px solid var(--line)}.pc:not(.open) .pb{display:none}
+.pb .fm{display:grid;gap:14px;margin-top:12px}.pb .lbl{display:grid;gap:6px;font-weight:600;font-size:14px}
+.pb input,.pb textarea,.pb select{font:16px Inter,sans-serif;padding:12px 14px;border:1px solid #cdd6cf;border-radius:12px;background:#fff;color:var(--ink);min-height:48px;width:100%;box-sizing:border-box}.pb textarea{min-height:80px}
+.sub{font-weight:700;font-size:15px;margin:6px 0 -4px}.pb .hint{font-weight:400}.pb .lbl+.lbl{margin-top:12px}
+.note{background:#eef6f0;border-radius:12px;padding:10px 14px;font-size:14.5px;margin:12px 0}.note.wait{background:#fff4d6;color:#5c4100}.note.bad{background:#fde8e6;color:#8c1d18}
+.opts{border:0;padding:0;margin:12px 0 0;display:grid;gap:8px;min-width:0}.opts legend{font-weight:700;font-size:15px;margin-bottom:8px;padding:0}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}.pb .opt input{width:20px;min-height:20px;height:20px;margin-top:2px;flex:none;padding:0}
+.opt b{display:block;font-size:15px}.opt b i{font-style:normal;color:var(--green)}.opt small{color:var(--mut);font-size:13px;font-weight:400}.opt:has(input:checked){border-color:var(--green);background:#f3f8f4}
+.pct{display:flex;align-items:center;gap:8px;max-width:180px}.pct span{font-weight:700}
+.doc{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px dashed var(--line)}.doc:last-child{border-bottom:0}
+.doc .di{width:26px;height:26px;border-radius:50%;border:2px solid #cdd6cf;display:grid;place-items:center;flex:none;font-size:13px;color:#fff;box-sizing:border-box}.doc.has .di{background:var(--green);border-color:var(--green)}
+.doc .dt{flex:1;min-width:0}.doc b{display:block;font-size:15px;line-height:1.3}.doc small{color:var(--mut);font-size:13px}.doc small.red{color:#b3261e}.doc small.okc{color:var(--green)}
+.pb .up{position:relative;overflow:hidden;width:auto;min-height:40px;padding:0 14px;font-size:14px;flex:none;margin:0}.pb .up input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0;padding:0}.up.busy{opacity:.6;pointer-events:none}
+.lnk{background:none;border:0;color:var(--green);font:600 14px Inter,sans-serif;cursor:pointer;text-decoration:underline;padding:8px 4px;min-height:40px}
+.acts2{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.acts2 .btn{width:auto;margin:0}
+.pb .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px}.pb .chk input{width:22px;min-height:22px;height:22px;flex:none;margin-top:1px;padding:0}
+.calc{font-size:14px;color:var(--ink);background:#f6f8f6;border-radius:10px;padding:8px 12px;margin:0}.calc:empty{display:none}
+.pb>.btn,.pb .fm>.btn,.pb>p+.btn{width:100%;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--forest);color:#fff;padding:12px 18px;border-radius:12px;z-index:99;font-size:15px;box-shadow:0 8px 24px #0005;max-width:92vw;text-align:center}
+.red{color:#b3261e}.mut{color:var(--mut)}.tot dd.okc{color:var(--green);font-weight:700}#shop h2{margin:28px 0 4px}#newBtn{width:100%;margin:14px 0 6px}
+</style></head><body>
+<header class="oh"><a class="logo" href="../"><img src="../img/logo-96.webp" alt="" width="46" height="46"><span><b>RENTILLA</b><small>RENT FURNITURE &amp; APPLIANCES</small></span></a><h1>My <em>profile</em></h1><p id="hsub">Log in with your mobile number to see your order, add your details and set up rent autopay.</p></header>
+<main class="box" id="top"><div class="demo" id="demoBar" hidden>Sample data: nothing you change here is saved.</div>
+<section class="card2" id="login"><h2>Log in</h2>
+<form class="fm" id="f1" novalidate><label>Your mobile number<span class="mob"><span>+91</span><input id="ph" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="98765 43210" required></span></label>
+<button class="btn" id="b1" type="submit">Send code on WhatsApp</button><p class="hint" style="margin:0">We send a 6-digit code to this number on WhatsApp. Use the number you gave for your order.</p><p class="err" id="e1" role="alert"></p></form>
+<form class="fm" id="f2" hidden novalidate><p id="sentTo" style="margin:0"></p><label>6-digit code<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required></label>
+<button class="btn" id="b2" type="submit">Log in</button><div class="row2"><button type="button" class="back" id="chg">← Change number</button><button type="button" class="back" id="resend" disabled>Send again</button></div>
+<p class="err" id="e2" role="alert"></p><p class="hint" style="margin:0">No code? Check that WhatsApp is on this number, or <a href="https://wa.me/918510006470">WhatsApp us</a>.</p></form></section>
+<section id="acct" hidden><div class="who"><div><b id="hi"></b><span id="myPh"></span></div><button type="button" class="back" id="out">Log out</button></div>
+<div class="pick" id="pick"></div><div class="prog" id="prog" aria-live="polite"></div><div id="cards"></div><button type="button" class="btn line" id="newBtn" hidden>Rent more items</button></section>
+<section id="shop" hidden><h2>Choose what you’d like to <em style="color:var(--green)">rent</em></h2>
+<div id="s1"><div class="cats2" id="cats" role="group" aria-label="Category"></div><div id="list"></div>
+<div class="sbar" id="sbar" hidden><div><b id="sMo"></b><small id="sN"></small></div><button class="btn amber" id="next" type="button">Continue</button></div></div>
+<div id="s2" hidden><button class="back" id="back2" type="button">← Change items</button>
+<div class="card2 fm"><h2>Delivery details</h2><div class="two"><label>Full name<input id="oName" autocomplete="name"></label><label>Email <span class="hint">(optional)</span><input id="oEmail" type="email" autocomplete="email"></label></div>
+<label>Full delivery address<textarea id="oAddr" autocomplete="street-address" placeholder="House / flat, building, street, area"></textarea></label>
+<div class="two"><label>Pincode<input id="oPin" inputmode="numeric" maxlength="6" autocomplete="postal-code"><span class="hint" id="oPinNote"></span></label><label>City<input id="oCity" autocomplete="address-level2"></label></div>
+<label>Preferred delivery date <span class="hint">(optional)</span><input id="oDate" type="date"></label>
+<label>Anything else? <span class="hint">(optional)</span><textarea id="oNotes" maxlength="900" placeholder="Floor, lift, timing, special requests"></textarea></label>
+<label class="chk"><input type="checkbox" id="oOk"><span>I agree to Rentilla’s <a href="../terms/">rental terms</a>: one monthly plan with a 6-month lock-in, a refundable deposit, and payment after installation.</span></label>
+<div class="err" id="oErr" role="alert"></div><button class="btn amber" id="oGo" type="button" style="min-height:52px;font-size:17px">Place order</button>
+<p class="hint" style="margin:0">No online payment now. You pay only after delivery, inspection and installation.</p></div></div></section>
+<p class="hint" style="text-align:center;padding:24px 0 40px">Questions? Call <a href="tel:+918510006470">8510006470</a> / <a href="tel:+918510006430">8510006430</a> · <a href="https://wa.me/918510006470">WhatsApp us</a></p></main>
+<script src="../config.js"></script><script src="../js/supabase.js"></script>
+<script>{
+/* Customer profile page (/profile/): log in with a mobile number and a 6-digit code on WhatsApp, then everything
+   for one order: rent and deposit (set by Rentilla, shown as they change), details, documents, address + location +
+   landlord, rent autopay. The page checks for changes every few seconds, so a discount or deposit the founder sets
+   at the door shows up by itself. Database: src/account.sql (my_* functions). ?o=RNT-XXXXXX opens that order, ?demo shows sample data. */
+const RC=window.RENTILLA_CONFIG||{};
+const CFG=Object.assign({"url": "", "key": "", "wa": "918510006470"}, RC.supabaseUrl&&RC.supabaseAnonKey?{url:RC.supabaseUrl,key:RC.supabaseAnonKey}:{}), P={"sb63": {"n": "Single Bed without Storage — 6×3", "p": 350, "c": "beds", "i": "../img/p3.webp"}, "sb64": {"n": "Single Bed without Storage — 6×4", "p": 400, "c": "beds", "i": "../img/p4.webp"}, "sbs63": {"n": "Single Bed with Storage — 6×3", "p": 450, "c": "beds", "i": "../img/p5.webp"}, "sbs64": {"n": "Single Bed with Storage — 6×4", "p": 500, "c": "beds", "i": "../img/p6.webp"}, "db66": {"n": "Double Bed without Storage — 6×6", "p": 800, "c": "beds", "i": "../img/p8.webp"}, "dbs66": {"n": "Double Bed with Storage — 6×6", "p": 1200, "c": "beds", "i": "../img/real/t/double-bed-with-storage-velvet-1.webp"}, "m63": {"n": "Mattress — Single 6×3", "p": 200, "c": "beds", "i": "../img/p14.webp"}, "m64": {"n": "Mattress — Single 6×4", "p": 300, "c": "beds", "i": "../img/p15.webp"}, "s1": {"n": "Single Seater Sofa", "p": 200, "c": "sofas", "i": "../img/real/t/red-velvet-sofa-single-seater.webp"}, "s2": {"n": "Twin Seater Sofa", "p": 400, "c": "sofas", "i": "../img/p30.webp"}, "s3": {"n": "3 Seater Sofa", "p": 600, "c": "sofas", "i": "../img/real/t/red-velvet-sofa-3-seater.webp"}, "s4": {"n": "4 Seater Sofa", "p": 800, "c": "sofas", "i": "../img/p32.webp"}, "s5": {"n": "5 Seater Sofa", "p": 1000, "c": "sofas", "i": "../img/p33.webp"}, "s7": {"n": "7 Seater Sofa", "p": 1400, "c": "sofas", "i": "../img/p34.webp"}, "ct": {"n": "Coffee Table", "p": 200, "c": "dining", "i": "../img/p24.webp"}, "dt4": {"n": "Dining Table — For 4", "p": 800, "c": "dining", "i": "../img/p26.webp"}, "dt6": {"n": "Dining Table — For 6", "p": 1200, "c": "dining", "i": "../img/p27.webp"}, "st1": {"n": "Basic Study Table", "p": 100, "c": "study", "i": "../img/p17.webp"}, "st2": {"n": "Study Table with Drawers", "p": 200, "c": "study", "i": "../img/p18.webp"}, "ch1": {"n": "Ergonomic Office Chair", "p": 150, "c": "study", "i": "../img/p19.webp"}, "ch2": {"n": "Ergonomic Revolving Chair", "p": 300, "c": "study", "i": "../img/real/t/revolving-office-chair-red.webp"}, "ch3": {"n": "Wooden Chair", "p": 50, "c": "study", "i": "../img/p21.webp"}, "w1": {"n": "Wardrobe Large — 6×2×4", "p": 500, "c": "storage", "i": "../img/p36.webp"}, "a1": {"n": "Almirah Small", "p": 300, "c": "storage", "i": "../img/p39.webp"}, "a2": {"n": "Almirah Medium", "p": 400, "c": "storage", "i": "../img/p40.webp"}, "d2": {"n": "Dressing Table — Full Size Mirror", "p": 300, "c": "storage", "i": "../img/p42.webp"}, "f1": {"n": "Refrigerator — Single Door", "p": 500, "c": "laundry", "i": "../img/real/t/lg-single-door-fridge-wine.webp"}, "f2": {"n": "Refrigerator — Double Door", "p": 800, "c": "laundry", "i": "../img/real/t/lg-double-door-fridge.webp"}, "wm1": {"n": "Washing Machine — Semi Auto", "p": 500, "c": "laundry", "i": "../img/p46.webp"}, "wm2": {"n": "Washing Machine — Fully Auto", "p": 600, "c": "laundry", "i": "../img/p47.webp"}, "ro": {"n": "R/O Water Purifier", "p": 400, "c": "laundry", "i": "../img/real/t/ro-uv-water-purifier.webp"}, "gy": {"n": "Geyser — Wall Mount", "p": 500, "c": "laundry", "i": "../img/p49.webp"}, "g2": {"n": "Gas Stove — 2 Burner with safety pipe and Regulator", "p": 200, "c": "kitchen", "i": "../img/p51.webp"}, "g3": {"n": "Gas Stove — 3 Burner with safety pipe and Regulator", "p": 300, "c": "kitchen", "i": "../img/p52.webp"}, "mw": {"n": "Microwave Oven", "p": 400, "c": "kitchen", "i": "../img/p53.webp"}, "co": {"n": "Air Cooler — Portable", "p": 400, "c": "cooling", "i": "../img/p58.webp"}, "fan": {"n": "Ceiling Fans (Set of 2)", "p": 250, "c": "screens", "i": "../img/p62.webp"}}, CATS=[["beds", "Beds & Mattresses"], ["sofas", "Sofa Collection"], ["dining", "Coffee & Dining Tables"], ["study", "Study Tables & Chairs"], ["storage", "Wardrobes & Dressing Tables"], ["laundry", "Refrigeration & Laundry"], ["kitchen", "Cooking & Kitchen"], ["cooling", "Cooling & Heating"], ["screens", "Screens & Lighting"]];
+const MIN=2000,NEAR=/^(110|1210|121101|122|124501|124507|1310|201|203207|250609)/,OK=/^(110|121|122|123|124|125|126|127|131|132|133|134|135|136|140|141|147|148|151|160|171|173|201|202|203|204|205|206|207|242|243|244|245|246|247|248|249|250|251|2620|263|281|282|283|301|302|303|321|322|328|331|332|333|474|476|477)/,RZP="<div class=\"rzpl\"><img class=\"rzp\" src=\"../img/razorpay/badge-light.png\" alt=\"Payments powered by Razorpay\" width=\"113\" height=\"46\" loading=\"lazy\" decoding=\"async\"><p class=\"rzpt\">Autopay runs on Razorpay’s secure page: Rentilla never sees your UPI PIN, card or bank details.</p></div>";
+const zone=p=>!/^[1-9][0-9]{5}$/.test(p)?"":NEAR.test(p)?"near":OK.test(p)?"far":"out";
+const $=id=>document.getElementById(id), fmt=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const qs=new URLSearchParams(location.search), DEMO=qs.has("demo"), live=!!(CFG.url&&CFG.key)&&!DEMO;
+const WA="https://wa.me/"+CFG.wa, ten=v=>{const d=String(v||"").replace(/\D/g,"").replace(/^(?:91|0)(?=\d{10}$)/,"");return /^[6-9]\d{9}$/.test(d)?d:""};
+const dstr=d=>d?new Date(String(d).slice(0,10)+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";
+const spaced=p=>String(p).replace(/^(\d{5})(\d{5})$/,"$1 $2");
+let sb=null,A=null,cur=null,openK=null,phone="",tmr=null,pmap=null,PINC=null,pmapP=null,lastKey="",later=false;
+function toast(t){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3800)}
+function says(x){const m=String(x&&x.message||x||"");
+ if(/Failed to fetch|NetworkError|Load failed/i.test(m))return"No connection. Please check your internet and try again.";
+ if(/Signups? not allowed|signups are disabled|phone provider|Phone logins? (are|is) disabled|sms_send_failed|Error sending/i.test(m))return"Logging in with a mobile number isn’t open yet. Please WhatsApp us.";
+ if(/JWT|not authenticated|log in/i.test(m))return"Please log in again.";
+ return m.replace(/^(Error|Hook):\s*/,"")||"Something went wrong. Please try again."}
+async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw new Error(error.message);return data}
+
+/* ---------------- login: mobile number, then the code from WhatsApp ---------------- */
+function waitResend(s){const b=$("resend");let n=s;clearInterval(tmr);const t=()=>{b.disabled=n>0;b.textContent=n>0?"Send again in "+n+" s":"Send the code again";if(n<=0)clearInterval(tmr);n--};t();tmr=setInterval(t,1000)}
+async function sendCode(again){const e=again?$("e2"):$("e1");e.textContent="";if(!again)phone=ten($("ph").value);
+ if(!phone){e.textContent="Please enter your 10-digit mobile number.";return}
+ const b=again?$("resend"):$("b1");b.disabled=true;const was=b.textContent;b.textContent="Sending…";
+ try{if(live){const {error}=await sb.auth.signInWithOtp({phone:"+91"+phone});if(error)throw error}
+  $("f1").hidden=true;$("f2").hidden=false;$("sentTo").innerHTML="We’ve sent a 6-digit code on WhatsApp to <b>+91 "+esc(spaced(phone))+"</b>. Open the message from Rentilla and copy the code.";
+  if(!again){$("otp").value="";$("otp").focus()}else toast("New code sent");waitResend(60)}
+ catch(x){e.textContent=says(x);b.disabled=false;b.textContent=was}
+ finally{if(!again){b.disabled=false;b.textContent=was}}}
+async function verify(){if(verify.busy)return;const e=$("e2");e.textContent="";const t=$("otp").value.replace(/\D/g,"");
+ if(t.length!==6){e.textContent="Enter the 6-digit code from WhatsApp.";return}
+ const b=$("b2");b.disabled=true;b.textContent="Checking…";verify.busy=true;
+ try{if(live){const {error}=await sb.auth.verifyOtp({phone:"+91"+phone,token:t,type:"sms"});if(error)throw error}await enter()}
+ catch(x){e.textContent=/expired|invalid|token/i.test(x&&x.message||"")?"That code didn’t work. Check it, or send a new one.":says(x)}
+ finally{verify.busy=false;b.disabled=false;b.textContent="Log in"}}
+async function enter(){$("login").hidden=true;$("acct").hidden=false;$("hsub").textContent="Everything for your rental in one place.";await loadAcct()}
+function showLogin(){$("acct").hidden=true;$("shop").hidden=true;$("login").hidden=false;$("f1").hidden=false;$("f2").hidden=true;$("hsub").textContent="Log in with your mobile number to see your order, add your details and set up rent autopay."}
+
+/* ---------------- the account ---------------- */
+async function loadAcct(sel){
+ if(live){try{A=await rpc("my_account")}catch(x){if(/log in/i.test(x.message)){await sb.auth.signOut();showLogin();return}toast(says(x));return}}
+ else A=A||demoAcct();
+ lastKey=JSON.stringify(A);
+ if(sel)cur=sel;
+ const want=(qs.get("o")||"").toUpperCase();
+ if(!A.orders.some(o=>o.code===cur))cur=((want&&A.orders.find(o=>o.code===want))||A.orders[0]||{}).code||null;
+ if(want&&!A.orders.some(o=>o.code===want)&&!loadAcct.warned){loadAcct.warned=1;toast("Order "+want+" isn’t on this mobile number. Log in with the number used for that order.")}
+ render()}
+const ON=["created","authenticated","active","pending","halted","paused"],EDIT=["New","KYC pending","KYC verified","Order in process"];
+const DOCS=[["aadhaar_front","Aadhaar card, front"],["aadhaar_back","Aadhaar card, back"],["pan","PAN card"],["selfie","A selfie","A clear photo of your face"],
+ ["address_proof","Rent agreement or electricity bill","Proof of the delivery address"],["office_id","Office ID, college ID or business proof","For a business: visiting card, GST or shop registration"]];
+const rentOf=o=>o.final?o.final.rent:o.monthly_rent, depOf=o=>o.final?o.final.deposit:o.deposit;
+function cards(o,pr){const AP=o.autopay,docs=A.docs||[],dk=k=>docs.find(d=>d.kind===k);
+ const out=[],pill=(t,c)=>[t,c];
+ /* 1. the order */
+ const items=(o.items||[]).map(i=>'<div><span>'+esc(i.qty)+' × '+esc(i.name)+'</span><span>'+fmt(i.price*i.qty)+'</span></div>').join("");
+ out.push({k:"order",t:"Your order",done:true,p:pill(o.status==="New"?"Placed":o.status,"ok"),b:
+  '<div class="lines">'+items+'</div><dl class="tot"><dt>Monthly rent <span class="mut">(6-month lock-in)</span></dt><dd class="big">'+fmt(rentOf(o))+(rentOf(o)<o.monthly_rent?' <s class="mut">'+fmt(o.monthly_rent)+'</s>':'')+'</dd>'+
+  (rentOf(o)<o.monthly_rent?'<dt>Discount from Rentilla</dt><dd class="okc">−'+fmt(o.monthly_rent-rentOf(o))+' a month</dd>':'')+
+  '<dt>Refundable deposit'+(depOf(o)===rentOf(o)*2?' <span class="mut">(2 months’ rent)</span>':'')+'</dt><dd>'+fmt(depOf(o))+'</dd><dt>Pay after installation</dt><dd>'+fmt(rentOf(o)+depOf(o))+'</dd></dl>'+
+  '<p class="hint">'+(o.final?'Rent and deposit confirmed by Rentilla.':'Our team confirms the rent and deposit with you at delivery.')+'</p>'+
+  '<p class="hint">Order '+esc(o.code)+' · placed '+esc(dstr(o.created_at))+(o.delivery_date?' · delivery '+esc(dstr(o.delivery_date)):'')+(o.paid_until?' · rent paid until '+esc(dstr(o.paid_until)):'')+'</p>'+
+  '<div class="acts2">'+(o.track_id?'<a class="btn line" href="../track/?t='+encodeURIComponent(o.track_id)+'">Track your order</a>':'')+
+  '<a class="btn line" href="'+WA+'?text='+encodeURIComponent("Hi Rentilla, about my order "+o.code+": ")+'">WhatsApp us to change items</a></div>'});
+ /* 2. details */
+ const w=pr.work||"",dDone=!!(pr.name&&w&&(w==="Other"||pr.org_name)&&pr.home_address&&pr.emergency_name&&pr.emergency_phone);
+ const f=(id,label,val,x)=>'<label class="lbl"'+(x&&x.w?' data-w="'+x.w+'"':'')+'><span>'+label+(x&&x.opt?' <span class="hint">(optional)</span>':'')+'</span>'+
+  (x&&x.area?'<textarea id="'+id+'" maxlength="'+(x.max||400)+'">'+esc(val||"")+'</textarea>':'<input id="'+id+'" value="'+esc(val||"")+'"'+(x&&x.tel?' type="tel" inputmode="tel" maxlength="14" placeholder="10-digit mobile"':' maxlength="'+(x&&x.max||100)+'"')+(x&&x.ac?' autocomplete="'+x.ac+'"':'')+(x&&x.email?' type="email" inputmode="email"':'')+'>')+'</label>';
+ out.push({k:"details",t:"Your details",done:dDone,p:dDone?pill("Done","ok"):pill("To do","todo"),b:'<div class="fm">'+
+  '<div class="two">'+f("pName","Full name (as on your ID)",pr.name,{ac:"name"})+f("pEmail","Email",pr.email,{opt:1,email:1,ac:"email",max:200})+'</div>'+
+  f("pAlt","Another mobile number",pr.alt_phone,{opt:1,tel:1})+
+  '<label class="lbl"><span>What do you do?</span><select id="pWork"><option value="">Choose…</option>'+["Salaried","Business","Student","Other"].map(x=>'<option'+(x===w?" selected":"")+'>'+x+'</option>').join("")+'</select></label>'+
+  '<div class="two">'+f("pOrg",'<span data-l="org">Company name</span>',pr.org_name,{w:"SBT",max:150})+f("pDes","Designation",pr.designation,{w:"S",opt:1})+'</div>'+
+  f("pOff",'<span data-l="off">Office address</span>',pr.office_address,{w:"SBT",area:1,opt:1})+
+  f("pBiz","About your business <span class=\"hint\">(what it does, GSTIN if you have one)</span>",pr.business_details,{w:"B",area:1,max:500,opt:1})+
+  f("pHome","Permanent home address",pr.home_address,{area:1})+
+  '<p class="sub">Emergency contact <span class="hint">(a family member or friend we can call if we can’t reach you)</span></p>'+
+  '<div class="two">'+f("pEmN","Name",pr.emergency_name)+f("pEmR","Relation",pr.emergency_relation,{opt:1,max:50})+'</div>'+f("pEmP","Their mobile number",pr.emergency_phone,{tel:1})+
+  '<p class="err" id="eD" role="alert"></p><button type="button" class="btn" data-save="details">Save details</button></div>'});
+ /* 3. documents */
+ const need=DOCS.filter(([k])=>k!=="office_id"||w!=="Other"),have=need.filter(([k])=>dk(k)&&dk(k).checked!=="redo").length,redo=docs.some(d=>d.checked==="redo");
+ out.push({k:"docs",t:"Documents",done:have===need.length,p:redo?pill("Upload again","bad"):have===need.length?pill("Done","ok"):pill(have+" of "+need.length,"todo"),b:
+  '<p class="hint">Photos or PDFs, up to 8 MB each. They’re stored privately and seen only by the Rentilla team.</p>'+DOCS.map(([k,n,h])=>{const d=dk(k);
+   const s=!d?'<small>'+esc(h||"Not uploaded yet")+'</small>':d.checked==="redo"?'<small class="red">Please upload again'+(d.note?": "+esc(d.note):"")+'</small>':
+    '<small class="okc">'+(d.checked==="ok"?"Checked ✓":"Uploaded "+esc(dstr(d.at)))+'</small>';
+   return '<div class="doc'+(d&&d.checked!=="redo"?" has":"")+'"><span class="di" aria-hidden="true">'+(d&&d.checked!=="redo"?"✓":"")+'</span><div class="dt"><b>'+esc(n)+(k==="office_id"&&w==="Other"?' <span class="hint">(optional)</span>':'')+'</b>'+s+'</div>'+
+    (d?'<button type="button" class="lnk" data-view="'+esc(d.path)+'">View</button>':'')+
+    '<label class="btn line up"><span>'+(d?"Replace":"Upload")+'</span><input type="file" data-doc="'+k+'" accept="'+(k==="selfie"?'image/*" capture="user':'image/*,application/pdf')+'"></label></div>'}).join("")});
+ /* 4. address, location and landlord */
+ const ed=EDIT.includes(o.status),hDone=o.lat!=null&&(pr.owns_home||!!(pr.landlord_name&&pr.landlord_phone));
+ out.push({k:"home",t:"Address, location &amp; landlord",done:hDone,p:hDone?pill("Done","ok"):pill("To do","todo"),b:'<div class="fm">'+
+  (ed?'<label class="lbl"><span>Delivery address</span><textarea id="hAddr" maxlength="500">'+esc(o.address)+'</textarea></label><div class="two"><label class="lbl"><span>Pincode</span><input id="hPin" inputmode="numeric" maxlength="6" value="'+esc(o.pincode)+'"></label><label class="lbl"><span>City</span><input id="hCity" maxlength="80" value="'+esc(o.city||"")+'"></label></div>'
+   :'<p><b>Delivery address</b><br>'+esc(o.address)+', '+esc(o.city||"")+' '+esc(o.pincode)+'</p>')+
+  '<div class="locbox"><span class="sub">Exact location of your home</span><p class="hint" id="locTxt" style="margin:0">'+(o.lat!=null?"📍 Pinned"+(o.loc_source==="customer"?" by you":" by our team")+": "+(+o.lat).toFixed(5)+", "+(+o.lng).toFixed(5):"Not pinned yet. If you’re at home now, use your phone’s location.")+'</p>'+
+  '<div class="acts2"><button type="button" class="btn line" id="gps">📍 Use my current location</button><button type="button" class="btn line" id="mapBtn">Pick on the map</button></div>'+
+  '<div id="pinWrap" hidden><p class="hint" style="margin:0 0 6px">Drag the map until the pin is on your building, then tap “Use this spot”.</p><div class="pinmap" id="pinMap"></div><div class="acts2"><button type="button" class="btn" id="pinUse">Use this spot</button></div></div></div>'+
+  '<p class="sub">Landlord</p><label class="chk"><input type="checkbox" id="hOwn"'+(pr.owns_home?" checked":"")+'><span>I own this home (no landlord)</span></label>'+
+  '<div class="two" id="llBox"'+(pr.owns_home?" hidden":"")+'>'+f("hLN","Landlord’s name",pr.landlord_name)+f("hLP","Landlord’s mobile number",pr.landlord_phone,{tel:1})+'</div>'+
+  '<p class="err" id="eH" role="alert"></p><button type="button" class="btn" data-save="home">Save</button></div>'});
+ /* 5. rent autopay */
+ const a=AP&&!["cancelled","completed","expired"].includes(AP.status)?AP:null,how={upi:"UPI AutoPay",card:"card",emandate:"bank mandate",nach:"bank mandate"}[a&&a.method]||"";
+ let ap,ab;
+ if(a&&["authenticated","active"].includes(a.status)){ap=pill("On","ok");ab='<p class="note">Autopay is on'+(how?" ("+how+")":"")+': <b>'+fmt(a.amount)+'</b> is debited on your due date every month'+(a.next_debit_at?", next on "+esc(dstr(a.next_debit_at)):(a.first_debit?", first on "+esc(dstr(a.first_debit)):""))+'. Your bank or UPI app tells you a day before each debit.</p>'}
+ else if(a&&a.status==="created"){ap=pill("Approve it","wait");ab=a.link?'<p>Your autopay link is ready: approve <b>'+fmt(a.amount)+'</b> a month with your UPI app, a debit or credit card, or net banking.</p><a class="btn amber" href="'+esc(a.link)+'">Approve autopay on Razorpay</a>':'<p class="note wait">Your autopay link has expired. Please WhatsApp us for a new one.</p>'}
+ else if(a){ap=pill("Needs attention","bad");ab='<p class="note bad">A rent debit didn’t go through. Please keep enough money in your account, or WhatsApp us.</p>'}
+ else if(o.status!=="Delivered"){ap=pill("At delivery","todo");ab='<p>On delivery day, after installation, our team records your first payment (first month’s rent + deposit). Then tap <b>Set up autopay</b> here: it takes a minute.</p>'}
+ else if(!o.paid_until){ap=pill("After first payment","todo");ab='<p>Our team is recording your first payment. When it’s done, the button appears here.</p><button type="button" class="btn line" data-reload>Check again</button>'}
+ else{ap=pill("Set it up","todo");ab='<p>Approve <b>'+fmt(rentOf(o))+'</b> a month once, with your UPI app, a debit or credit card, or net banking. It’s debited on your due date, starting '+esc(dstr(o.paid_until))+'.</p><p class="err" id="eA" role="alert"></p><button type="button" class="btn amber" data-autopay>Set up autopay</button>'}
+ out.push({k:"autopay",t:"Rent autopay",done:!!(a&&["authenticated","active"].includes(a.status)),p:ap,b:ab+'<p class="hint">You can pause or cancel autopay any time from your UPI app or bank. <a href="../autopay/">How autopay works</a></p>'+RZP});
+ return out}
+function render(){const pr=A.profile||{},os=A.orders;
+ $("hi").textContent="Hi "+(pr.name?pr.name.trim().split(/\s+/)[0]:"there");$("myPh").textContent="+91 "+spaced(A.phone);
+ $("pick").innerHTML=os.length>1?'<span class="hint">Your orders</span>'+os.map(o=>'<button type="button" data-o="'+esc(o.code)+'" aria-pressed="'+(o.code===cur)+'">'+esc(o.code)+'<small>'+esc(o.status)+'</small></button>').join(""):"";
+ if(!os.length){$("prog").innerHTML="";$("cards").innerHTML='<p class="note">You don’t have an order with us yet. Choose what you’d like to rent below.</p>';$("newBtn").hidden=true;showShop();return}
+ $("newBtn").hidden=false;const o=os.find(x=>x.code===cur),C=cards(o,pr),n=C.filter(c=>c.done).length;
+ $("prog").innerHTML='<b>'+(n===C.length?"All done. Thank you!":n+" of "+C.length+" done")+'</b><span class="hint">'+(n===C.length?"":"Please finish the steps below before delivery.")+'</span><div class="pbar"><i style="width:'+Math.round(n/C.length*100)+'%"></i></div>';
+ if(!openK||!C.some(c=>c.k===openK))openK=(C.find(c=>!c.done)||{}).k||null;
+ pmap=null;$("cards").innerHTML=C.map((c,i)=>'<article class="pc'+(c.done?" fin":"")+(c.k===openK?" open":"")+'" id="c-'+c.k+'"><button type="button" class="ph2" data-card="'+c.k+'" aria-expanded="'+(c.k===openK)+'"><span class="n">'+(c.done?"✓":i+1)+'</span><span class="tt">'+c.t+'</span><span class="tag2 '+c.p[1]+'">'+esc(c.p[0])+'</span></button><div class="pb">'+c.b+'</div></article>').join("");
+ workUI()}
+function workUI(){const s=$("pWork");if(!s)return;const w=s.value,k={Salaried:"S",Business:"B",Student:"T"}[w]||"";
+ document.querySelectorAll("[data-w]").forEach(e=>e.hidden=!k||!e.dataset.w.includes(k));
+ const L={S:["Company name","Office address"],B:["Business name","Business address"],T:["College or school","College address"]}[k]||["",""];
+ document.querySelectorAll('[data-l="org"]').forEach(e=>e.textContent=L[0]);document.querySelectorAll('[data-l="off"]').forEach(e=>e.textContent=L[1])}
+
+/* ---------------- saving ---------------- */
+async function save(k,btn){const o=A.orders.find(x=>x.code===cur),v=id=>($(id)?$(id).value.trim():"");
+ const err={details:"eD",home:"eH"}[k];$(err).textContent="";btn.disabled=true;const was=btn.textContent;btn.textContent="Saving…";
+ try{
+  if(k==="details"){const p={name:v("pName"),email:v("pEmail"),alt_phone:v("pAlt"),work:v("pWork"),org_name:v("pOrg"),designation:v("pDes"),office_address:v("pOff"),
+    business_details:v("pBiz"),home_address:v("pHome"),emergency_name:v("pEmN"),emergency_relation:v("pEmR"),emergency_phone:v("pEmP")};
+   if(p.name.length<2)throw new Error("Please enter your full name");if(!p.work)throw new Error("Please choose what you do");
+   if(p.work!=="Other"&&!p.org_name)throw new Error("Please add the "+(p.work==="Student"?"college":p.work==="Business"?"business":"company")+" name");
+   if(p.home_address.length<8)throw new Error("Please add your permanent home address");if(!p.emergency_name||!ten(p.emergency_phone))throw new Error("Please add an emergency contact with a 10-digit mobile number");
+   if(live)await rpc("my_profile_save",{p});else Object.assign(A.profile=A.profile||{},p,{emergency_phone:ten(p.emergency_phone),alt_phone:ten(p.alt_phone)||null});toast("Details saved")}
+  if(k==="home"){const own=$("hOwn").checked,lp=v("hLP");
+   if(!own&&(!v("hLN")||!ten(lp)))throw new Error("Please add your landlord’s name and 10-digit mobile number, or tick “I own this home”");
+   if($("hAddr")){const a={address:v("hAddr"),pincode:v("hPin"),city:v("hCity")};if(a.address.length<8)throw new Error("Please enter your full delivery address");if(!/^[1-9]\d{5}$/.test(a.pincode))throw new Error("Please enter a valid 6-digit pincode");
+    if(live)await rpc("my_location",{p_code:cur,p:a});else Object.assign(o,a)}
+   const p={owns_home:own,landlord_name:own?null:v("hLN"),landlord_phone:own?null:lp};
+   if(live)await rpc("my_profile_save",{p});else Object.assign(A.profile=A.profile||{},p,{landlord_phone:own?null:ten(lp)});toast(o.lat==null?"Saved. Please pin your location too.":"Saved")}
+  openK=null;await loadAcct()}
+ catch(x){$(err).textContent=says(x)}finally{btn.disabled=false;btn.textContent=was}}
+async function savePin(lat,lng,how){try{if(live)await rpc("my_location",{p_code:cur,p:{lat:+lat.toFixed(6),lng:+lng.toFixed(6)}});else{const o=A.orders.find(x=>x.code===cur);o.lat=lat;o.lng=lng;o.loc_source="customer"}
+  toast("Location saved ("+how+")");openK="home";await loadAcct()}catch(x){toast(says(x))}}
+const loadMap=()=>pmapP||(pmapP=new Promise((ok,no)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="../vendor/leaflet/leaflet.css";document.head.append(l);
+ const s=document.createElement("script");s.src="../vendor/leaflet/leaflet.js";s.onload=()=>fetch("../js/pincodes.json").then(r=>r.json()).then(p=>{PINC=p;ok()}).catch(()=>ok());
+ s.onerror=()=>{s.remove();pmapP=null;no(new Error("map"))};document.head.append(s)}));
+async function openMap(){const o=A.orders.find(x=>x.code===cur),b=$("mapBtn");b.disabled=true;
+ try{await loadMap()}catch(e){toast("The map couldn’t load. Use your current location instead.");b.disabled=false;return}
+ $("pinWrap").hidden=false;b.hidden=true;const pc=PINC&&PINC[o.pincode],c=o.lat!=null?[+o.lat,+o.lng]:pc?[pc[0],pc[1]]:[28.6139,77.209];
+ pmap=L.map("pinMap",{scrollWheelZoom:false}).setView(c,o.lat!=null?17:pc?15:11);
+ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(pmap);
+ const x=document.createElement("div");x.className="cross";x.innerHTML='<svg width="34" height="46" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 38.5S27.5 24.6 27.5 14.2A12.5 12.5 0 0 0 2.5 14.2C2.5 24.6 15 38.5 15 38.5Z" fill="#e9a324" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="4.5" fill="#fff"/></svg>';$("pinMap").append(x)}
+function gps(){if(!navigator.geolocation){toast("Your browser can’t share location: pick it on the map instead.");return}
+ $("locTxt").textContent="Finding you… (allow location if your phone asks)";
+ navigator.geolocation.getCurrentPosition(p=>savePin(p.coords.latitude,p.coords.longitude,"from your phone"),
+  ()=>{$("locTxt").textContent="Couldn’t get your location. Allow location for this site, or pick it on the map."},{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
+/* documents: big photos are shrunk on the phone first, so they upload quickly on mobile data */
+async function shrink(f){if(!/^image\/(jpeg|png|webp)$/i.test(f.type)||!window.createImageBitmap)return f;
+ try{const b=await createImageBitmap(f),s=Math.min(1,1800/Math.max(b.width,b.height));if(s===1&&f.size<1.5e6)return f;
+  const c=document.createElement("canvas");c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext("2d").drawImage(b,0,0,c.width,c.height);
+  const out=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));return out&&out.size<f.size?new File([out],"photo.jpg",{type:"image/jpeg"}):f}catch(e){return f}}
+async function upload(kind,input){let f=input.files&&input.files[0];if(!f)return;const lab=input.closest("label"),sp=lab.querySelector("span"),was=sp.textContent;
+ lab.classList.add("busy");sp.textContent="Uploading…";
+ try{f=await shrink(f);if(f.size>8*1024*1024)throw new Error("This file is over 8 MB. Please take a smaller photo.");
+  const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/heic":"heic","image/heif":"heif","application/pdf":"pdf"}[f.type]||(f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5);
+  const path="p/"+A.phone+"/"+kind+"-"+Date.now()+"."+ext;
+  if(live){const {error}=await sb.storage.from("kyc").upload(path,f,{upsert:false,contentType:f.type||undefined});if(error)throw error;
+   const r=await rpc("my_doc_saved",{p_kind:kind,p_path:path});if(r&&r.old)sb.storage.from("kyc").remove([r.old]).catch(()=>{})}
+  else{A.docs=(A.docs||[]).filter(d=>d.kind!==kind).concat([{kind,path,at:new Date().toISOString(),checked:null}])}
+  toast("Uploaded");openK="docs";await loadAcct()}
+ catch(x){toast(/mime|type/i.test(x.message||"")?"Please upload a photo or a PDF.":says(x));sp.textContent=was;lab.classList.remove("busy");input.value=""}}
+async function view(path){if(!live){toast("Demo: documents open once you’re logged in");return}
+ const w=window.open("","_blank");const {data,error}=await sb.storage.from("kyc").createSignedUrl(path,120);
+ if(error||!data){if(w)w.close();toast("Couldn’t open the document");return}if(w)w.location=data.signedUrl;else location.href=data.signedUrl}
+async function autopay(btn){btn.disabled=true;const was=btn.textContent;btn.textContent="Opening Razorpay…";$("eA").textContent="";
+ if(!live){setTimeout(()=>{btn.disabled=false;btn.textContent=was;toast("Demo: this opens Razorpay’s secure page")},700);return}
+ try{const {data,error}=await sb.functions.invoke("razorpay-autopay",{body:{action:"create",code:cur}});
+  if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
+  const link=data&&data.autopay&&data.autopay.link;if(!link)throw new Error("Razorpay didn’t send a link. Please try again.");location.href=link}
+ catch(x){$("eA").textContent=says(x);btn.disabled=false;btn.textContent=was}}
+
+/* ---------------- a new order from the catalogue ---------------- */
+const q={};let cat="all";
+function showShop(){$("shop").hidden=false;$("s2").hidden=true;$("s1").hidden=false;renderList();const pr=A&&A.profile||{};
+ if(!$("oName").value)$("oName").value=pr.name||"";if(!$("oEmail").value)$("oEmail").value=pr.email||"";$("shop").scrollIntoView({behavior:"smooth"})}
+function totals(){let mo=0,n=0;for(const k in q){mo+=P[k].p*q[k];n+=q[k]}return{mo,n}}
+function stepper(k){return '<div class="step"><button type="button" data-k="'+k+'" data-d="-1" aria-label="Remove one">−</button><output>'+q[k]+'</output><button type="button" data-k="'+k+'" data-d="1" aria-label="Add one">+</button></div>'}
+function renderList(){$("cats").innerHTML=[["all","All"],...CATS].map(([k,n])=>'<button type="button" data-c="'+k+'" aria-pressed="'+(k===cat)+'">'+esc(n)+'</button>').join("");
+ $("list").innerHTML=Object.entries(P).filter(([k,it])=>cat==="all"||it.c===cat).map(([k,it])=>'<div class="it"><img src="'+esc(it.i)+'" alt="" loading="lazy"><div class="t"><b>'+esc(it.n)+'</b><span class="pr">'+fmt(it.p)+' <small>/month</small></span></div>'+
+  (q[k]?stepper(k):'<button class="btn add" type="button" data-k="'+k+'" data-d="1">Add</button>')+'</div>').join("");
+ const t=totals();$("sbar").hidden=!t.n;$("sMo").textContent=fmt(t.mo)+"/mo";$("sN").textContent=t.n+" item"+(t.n>1?"s":"")+" · deposit "+fmt(t.mo*2)}
+function special(){const z=zone($("oPin").value.trim()),t=totals();return z==="out"||(z==="far"&&t.mo<MIN)}
+function pinNote(){const z=zone($("oPin").value.trim()),t=totals();
+ $("oPinNote").textContent=z==="near"?"✓ Delhi NCR: no minimum order":z==="far"?(t.mo<MIN?"Orders outside Delhi NCR start at "+fmt(MIN)+" a month: this one goes as a special request and our team will call you.":"✓ We deliver here."):z==="out"?"Outside our usual area: this goes as a special request and we’ll confirm.":"";
+ $("oGo").textContent=special()?"Request special order":"Place order"}
+async function placeOrder(){const e=$("oErr");e.textContent="";const v=id=>$(id).value.trim(),t=totals();
+ if(!t.n){e.textContent="Please add at least one item.";return}if(v("oName").length<2){e.textContent="Please enter your full name.";return}
+ if(v("oEmail")&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("oEmail"))){e.textContent="Please check your email address.";return}
+ if(v("oAddr").length<8){e.textContent="Please enter your full delivery address.";return}if(!/^[1-9]\d{5}$/.test(v("oPin"))){e.textContent="Please enter a valid 6-digit pincode.";return}
+ if(!$("oOk").checked){e.textContent="Please accept the rental terms to continue.";return}
+ const sp=special(),z=zone(v("oPin")),note=v("oNotes");
+ const notes=sp?("SPECIAL REQUEST: "+(z==="out"?"pincode outside the usual delivery area":"below the "+fmt(MIN)+"/month minimum outside Delhi NCR")+"."+(note?" Customer note: "+note:"")).slice(0,1000):note||null;
+ const p={items:Object.keys(q).map(k=>({key:k,qty:q[k]})),name:v("oName"),email:v("oEmail")||null,address:v("oAddr"),pincode:v("oPin"),city:v("oCity")||null,date:v("oDate")||null,notes};
+ for(const k of ["utm_source","utm_medium","utm_campaign","utm_content"])if(qs.get(k))p[k]=qs.get(k).slice(0,200);
+ const b=$("oGo");b.disabled=true;b.textContent="Placing order…";
+ try{let c;if(live)c=(await rpc("my_place_order",{p})).code;else{c="RNT-DEMO"+String(A.orders.length+1).padStart(2,"0");
+   A.orders.unshift({code:c,created_at:new Date().toISOString(),status:"New",items:p.items.map(i=>({name:P[i.key].n,price:P[i.key].p,qty:i.qty})),monthly_rent:t.mo,deposit:t.mo*2,due_on_delivery:t.mo*3,address:p.address,pincode:p.pincode,city:p.city,lat:null,lng:null})}
+  for(const k in q)delete q[k];$("shop").hidden=true;openK="money";toast("Order "+c+" placed. Our team will call you to confirm.");await loadAcct(c);scrollTo({top:0,behavior:"smooth"})}
+ catch(x){e.textContent=says(x)}finally{b.disabled=false;pinNote()}}
+
+/* ---------------- events ---------------- */
+document.addEventListener("click",e=>{const t=e.target;
+ const c=t.closest("[data-card]");if(c){const k=c.dataset.card;openK=openK===k?null:k;document.querySelectorAll(".pc").forEach(x=>{const on=x.id==="c-"+openK;x.classList.toggle("open",on);x.querySelector("[data-card]").setAttribute("aria-expanded",on)});
+  if(openK)$("c-"+openK).scrollIntoView({behavior:"smooth",block:"nearest"});return}
+ const s=t.closest("[data-save]");if(s){save(s.dataset.save,s);return}
+ const o=t.closest("[data-o]");if(o){cur=o.dataset.o;openK=null;render();return}
+ const vw=t.closest("[data-view]");if(vw){view(vw.dataset.view);return}
+ if(t.closest("[data-autopay]")){autopay(t.closest("[data-autopay]"));return}
+ if(t.closest("[data-reload]")){loadAcct();return}
+ if(t.closest("#gps")){gps();return}if(t.closest("#mapBtn")){openMap();return}
+ if(t.closest("#pinUse")&&pmap){const m=pmap.getCenter();savePin(m.lat,m.lng,"on the map");return}
+ const d=t.closest("button[data-d]");if(d){const k=d.dataset.k;q[k]=Math.max(0,(q[k]||0)+ +d.dataset.d);if(!q[k])delete q[k];renderList();return}
+ const ct=t.closest("button[data-c]");if(ct){cat=ct.dataset.c;renderList()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.matches("input[data-doc]"))upload(t.dataset.doc,t);if(t.id==="pWork")workUI();
+ if(t.id==="hOwn")$("llBox").hidden=t.checked});
+document.addEventListener("input",e=>{if(e.target.id==="oPin")pinNote();
+ if(e.target.id==="otp"&&e.target.value.replace(/\D/g,"").length===6)verify()});
+$("f1").addEventListener("submit",e=>{e.preventDefault();sendCode(false)});$("f2").addEventListener("submit",e=>{e.preventDefault();verify()});
+$("resend").addEventListener("click",()=>sendCode(true));$("chg").addEventListener("click",()=>{$("f2").hidden=true;$("f1").hidden=false;$("ph").focus()});
+$("out").addEventListener("click",async()=>{if(live)await sb.auth.signOut();A=null;cur=null;openK=null;if(live)showLogin();else toast("Demo: logged out")});
+$("newBtn").addEventListener("click",showShop);$("next").addEventListener("click",()=>{$("s1").hidden=true;$("s2").hidden=false;pinNote();$("shop").scrollIntoView({behavior:"smooth"})});
+$("back2").addEventListener("click",()=>{$("s2").hidden=true;$("s1").hidden=false});$("oGo").addEventListener("click",placeOrder);
+const dmin=new Date();dmin.setDate(dmin.getDate()+1);$("oDate").min=dmin.toISOString().slice(0,10);
+
+/* live products and prices, as on the order page */
+(async()=>{if(!(CFG.url&&CFG.key))return;
+ const okUrl=u=>typeof u==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(u)||/^img\/[\w\/.-]+$/.test(u));
+ const thumb=u=>/^img\/real\/(?!t\/)/.test(u)?u.replace("img/real/","img/real/t/"):(/\/storage\/v1\/object\/public\/products\/.+\.jpg$/.test(u)&&!/-t\.jpg$/.test(u)?u.replace(/\.jpg$/,"-t.jpg"):u);
+ const src=u=>/^https:/.test(u)?u:"../"+u.replace(/\.(?:jpe?g|png)$/i,".webp");
+ try{const r=await fetch(CFG.url.replace(/\/$/,"")+"/rest/v1/products?select=key,name,category,price,images,sort&active=eq.true&order=sort.asc",{headers:{apikey:CFG.key}});
+  if(!r.ok)return;const rows=(await r.json()).filter(x=>x&&x.key&&x.name&&Number.isFinite(+x.price));if(!rows.length)return;
+  for(const k in P)delete P[k];rows.forEach(x=>{const im=(x.images||[]).filter(okUrl);P[x.key]={n:x.name,p:+x.price,c:x.category,i:im[0]?src(thumb(im[0])):"../img/logo.png"}});
+  const used=[...new Set(rows.map(x=>x.category))],known=CATS.filter(c=>used.includes(c[0])),extra=used.filter(k=>!CATS.some(c=>c[0]===k)).map(k=>[k,k]);
+  CATS.splice(0,CATS.length,...known,...extra);if(cat!=="all"&&!used.includes(cat))cat="all";for(const k in q)if(!P[k])delete q[k];if(!$("shop").hidden)renderList()}catch(e){}})();
+
+/* sample data for ?demo (nothing is saved) */
+function demoAcct(){const t=new Date(),d=n=>{const x=new Date(t);x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+ return{phone:"9876543210",profile:{name:"Asha Verma",email:"asha@example.com",work:"Salaried",org_name:"Infosys",designation:"Engineer",home_address:"12 Civil Lines, Kanpur 208001",emergency_name:"Ravi Verma",emergency_relation:"Father",emergency_phone:"9811111111",owns_home:false},
+  docs:[{kind:"aadhaar_front",path:"p/9876543210/aadhaar_front-1.jpg",at:d(-1),checked:"ok"},{kind:"aadhaar_back",path:"p/9876543210/aadhaar_back-1.jpg",at:d(-1),checked:"ok"},{kind:"pan",path:"p/9876543210/pan-1.jpg",at:d(-1),checked:"redo",note:"the photo is blurred"}],
+  orders:[{code:"RNT-DEMO42",created_at:d(-3),status:"Delivered",items:[{name:"Double bed with storage",price:550,qty:1},{name:"3-seater sofa",price:450,qty:1},{name:"Study table",price:200,qty:1}],
+   monthly_rent:1200,deposit:2400,due_on_delivery:3600,address:"Flat 12, Tower B, Sector 62",pincode:"201301",city:"Noida",delivery_date:d(0),lat:null,lng:null,track_id:"demo",paid_until:d(30),
+   final:{rent:1100,deposit:2200},autopay:null}]}}
+
+/* ---------------- live: a change made by the team (discount, deposit, first payment, autopay) shows up by itself ---------------- */
+const busyHere=()=>{const e=document.activeElement;return !!pmap||!!(e&&e.closest&&e.closest("#cards")&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))};
+async function refresh(){if(!live||!A||document.hidden||$("acct").hidden)return;let n;try{n=await rpc("my_account")}catch(x){return}
+ const k=JSON.stringify(n);if(k===lastKey)return;const was=A.orders.find(x=>x.code===cur);A=n;lastKey=k;const now=A.orders.find(x=>x.code===cur);
+ if(was&&now&&(rentOf(was)!==rentOf(now)||depOf(was)!==depOf(now)))toast("Rentilla updated your rent and deposit: "+fmt(rentOf(now))+" a month, deposit "+fmt(depOf(now)));
+ if(busyHere())later=true;else render()}
+setInterval(refresh,8000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+document.addEventListener("focusout",()=>setTimeout(()=>{if(later&&!busyHere()){later=false;render()}},50));
+
+/* ---------------- start ---------------- */
+if(DEMO){const b=$("demoBar");b.hidden=false;enter()}
+else if(!live){$("e1").textContent="Not connected to the database yet."}
+else{sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{storageKey:"rentilla-customer",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+ sb.auth.getSession().then(({data})=>{const u=data.session&&data.session.user;if(u&&u.phone)enter();else{showLogin();if(u)sb.auth.signOut()}})}
+}
+</script></body></html>
