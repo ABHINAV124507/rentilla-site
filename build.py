@@ -9,6 +9,7 @@ import orders
 import admin_products
 import blog
 import citylocal
+import adlp
 
 CONFIG = {
     "domain": "https://rentilla.in",
@@ -1077,8 +1078,13 @@ def main():
     for c in CITY:
         d = f"{OUT}/rent/{c['slug']}"; os.makedirs(d, exist_ok=True)
         open(f"{d}/index.html","w").write(page(c))
+    # Google Ads landing pages (/furniture-for-rent/<town>/): towns within 100 km, out of Google's index and the sitemap
+    lp_towns = adlp.towns(CITY, km, HUB, CONFIG["near_km"], slug)
+    print("Ad landing pages:", adlp.write_all(OUT, lp_towns, CONFIG, ITEMS, CATS, km, FONT_CSS, orders.FONT_PRELOAD,
+                                              orders.TRACK_JS, WA_SVG, isrc, PHOTOS))
     os.makedirs(f"{OUT}/order", exist_ok=True); os.makedirs(f"{OUT}/admin", exist_ok=True)
-    open(f"{OUT}/order/index.html","w").write(orders.order_page(CONFIG, ITEMS, CATS, css(), cities=[(c["slug"], c["name"], zone_of(c)) for c in CITY]))
+    order_cities = [(c["slug"], c["name"], zone_of(c)) for c in CITY] + [(t["slug"], t["name"], t["zone"]) for t in lp_towns if not t["own"]]
+    open(f"{OUT}/order/index.html","w").write(orders.order_page(CONFIG, ITEMS, CATS, css(), cities=order_cities))
     open(f"{OUT}/admin/index.html","w").write(orders.admin_page(CONFIG, css()))
     os.makedirs(f"{OUT}/admin/products", exist_ok=True)
     open(f"{OUT}/admin/products/index.html","w").write(admin_products.page(CONFIG, STATIC_ITEMS, STATIC_CATS, css()))
