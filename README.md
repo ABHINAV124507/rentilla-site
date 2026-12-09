@@ -10,6 +10,7 @@ Furniture & appliance rental website for Delhi NCR and nearby cities (larger ord
 - `supabase/setup.sql` – a brand-new database, run once in Supabase → SQL Editor (safe to run again)
 - `supabase/upgrade.sql` – for the existing database: visitor counter, founder discounts, rent payments, complaints, order map, live van tracking, reminder emails and rent autopay (run once, safe to run again)
 - `supabase/functions/` – the two Razorpay autopay Edge Functions (deployed from the Supabase dashboard)
+- `docs/profile/` – customers' own page (made by `account.py` + `src/account.js`, database in `src/account.sql`): they log in with their mobile number and a 6-digit code sent on WhatsApp, then for each order ask for a lower deposit or a discount (the founder approves it in the dashboard), fill in their details, upload documents (Aadhaar front and back, PAN, selfie, rent agreement or electricity bill, office/college/business ID), give the exact location and the landlord's contact, and start rent autopay. `/profile/?demo` shows it with sample data
 - `docs/track/` – customers track their order (status, the van live on a map, rent paid-until) · `docs/driver/?run=…` – the driver's phone shares the van's location
 - `docs/furniture-for-rent/<town>/` – Google Ads landing pages for "furniture for rent in <town>", one per town within 100 km of central Delhi (made by `adlp.py`; list of all of them at `/furniture-for-rent/`). Kept out of Google search and the sitemap; the booking links carry the ad's tags (`utm_content=lp-<town>`) so each order shows where it came from
 - `src/` – scripts for the dashboard, orders map, tracking and driver pages · `vendor/leaflet` – map library (Leaflet 1.9.4, BSD-2) · `vendor/pincodes.json` – map position of every delivery-area pincode
@@ -31,6 +32,11 @@ Delivery run: tick "Add to a van" on orders → Start delivery run → send the 
 Payment reminder emails (Reminders tab): the database itself (pg_cron + pg_net) emails each customer from sales@rentilla.in through Resend,
 3 days before and on the due date, between 8:30 and 10:30 am; the founder sets the UPI ID, the Resend key (kept in Supabase Vault) and the on/off switch.
 The email's pay button opens the customer's tracking page, which shows the amount, a UPI app button and a QR code. Source: `src/reminders.sql`.
+At delivery: open the order → Customer profile → Send on WhatsApp (the link is rentilla.in/profile/?o=RNT-…). Mark the order Delivered and record the first payment;
+the customer's "Set up autopay" button then works by itself. Deposit and discount requests show on the order as "Asks: …"; only the founder login can approve, change or refuse them.
+Login codes on WhatsApp (Reminders tab → Login codes on WhatsApp): needs Meta's WhatsApp Cloud API: the phone number ID, a permanent access token (kept in Supabase Vault)
+and an approved "authentication" template with a copy-code button (default name rentilla_login, language en). In Supabase: Authentication → Sign In / Providers → Phone on,
+Authentication → Hooks → Send SMS = Postgres function public.hook_send_sms, and Before User Created = public.hook_before_user_created (new logins only for Indian mobile numbers).
 After changing `build.py`, rebuild with `RENTILLA_DOMAIN=rentilla.in python3 build.py` (it never overwrites `config.js`).
 
 ## Rent autopay (Razorpay)

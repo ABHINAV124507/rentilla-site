@@ -11,6 +11,7 @@ import blog
 import citylocal
 import adlp
 import paybadge
+import account
 
 CONFIG = {
     "domain": "https://rentilla.in",
@@ -821,7 +822,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <a class="btn amber" data-wa href="https://wa.me/{C["whatsapp"]}">Book now on WhatsApp</a></div></section>
 </main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
-<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
+<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}profile/">My profile</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
 {blog.footer_nav(pre, ITEMS)}
 <nav class="fcity" aria-label="Cities we deliver to">{fcities}</nav>
 {paybadge.footer_row(pre)}
@@ -923,7 +924,7 @@ def back(slug_, title, desc, h1, body, script=""):
 <main><section class="hero band" style="padding-block:clamp(36px,5vw,64px)"><div class="wrap"><div><div class="crumb"><a href="{home}">Home</a> / {E(title.split(" | ")[0])}</div><h1 style="font-size:clamp(34px,5vw,54px)">{h1}</h1></div></div></section>
 <section class="band light"><div class="wrap doc">{body}</div></section></main>
 <footer class="band" style="padding-block:28px"><div class="wrap"><div class="frow">{logo.replace('class="logo"','class="logo" style="color:#fff"')}<span>Just Move In, We’ve Got You Covered.</span></div>
-<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
+<nav class="fcity" aria-label="Company"><a href="{pre}about/">About us</a><a href="{pre}contact/">Contact</a><a href="{pre}complaints/">Complaints</a><a href="{pre}track/">Track your order</a><a href="{pre}profile/">My profile</a><a href="{pre}terms/">Terms &amp; conditions</a><a href="{pre}privacy/">Privacy policy</a><a href="{pre}refund-cancellation/">Cancellation &amp; refunds</a><a href="{pre}shipping-delivery/">Delivery &amp; installation</a><a href="{pre}autopay/">Rent autopay</a></nav>
 {blog.footer_nav(pre, ITEMS)}
 {paybadge.footer_row(pre)}
 <div class="frow"><span>© {datetime.date.today().year} Rentilla. All rights reserved.</span><span><a href="mailto:{C["email"]}">{C["email"]}</a> · <a href="mailto:{C["complaints"]}">{C["complaints"]}</a> · <a href="mailto:{C["founder"]}">{C["founder"]}</a></span></div></div></footer>
@@ -1094,6 +1095,9 @@ def main():
     os.makedirs(f"{OUT}/order", exist_ok=True); os.makedirs(f"{OUT}/admin", exist_ok=True)
     order_cities = [(c["slug"], c["name"], zone_of(c)) for c in CITY] + [(t["slug"], t["name"], t["zone"]) for t in lp_towns if not t["own"]]
     open(f"{OUT}/order/index.html","w").write(orders.order_page(CONFIG, ITEMS, CATS, css(), cities=order_cities))
+    # customer profile page: login with a WhatsApp code, details, documents, deposit/discount request, autopay (account.py)
+    os.makedirs(f"{OUT}/profile", exist_ok=True)
+    open(f"{OUT}/profile/index.html","w").write(account.profile_page(CONFIG, ITEMS, CATS, css()))
     open(f"{OUT}/admin/index.html","w").write(orders.admin_page(CONFIG, css()))
     os.makedirs(f"{OUT}/admin/products", exist_ok=True)
     open(f"{OUT}/admin/products/index.html","w").write(admin_products.page(CONFIG, STATIC_ITEMS, STATIC_CATS, css()))
@@ -1105,10 +1109,10 @@ def main():
     os.makedirs(f"{OUT}/vendor", exist_ok=True); shutil.copy("vendor/qrcode.js", f"{OUT}/vendor/qrcode.js")  # UPI QR codes (MIT)
     shutil.copy("src/map.js", f"{OUT}/admin/map.js")                                # orders map for the dashboard
     os.makedirs(SQL_DIR, exist_ok=True)
-    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(STATIC_ITEMS) + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG) + orders.autopay_sql(CONFIG))
+    open(f"{SQL_DIR}/setup.sql","w").write(orders.SQL + admin_products.sql(STATIC_ITEMS) + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG) + orders.autopay_sql(CONFIG) + orders.account_sql(CONFIG))
     # for a database that already has orders and products: everything added since (safe to run more than once)
-    open(f"{SQL_DIR}/upgrade.sql","w").write("-- Rentilla upgrade: live visitor counter, founder discounts, rent payments, complaints, live van tracking, payment reminder emails and rent autopay.\n"
-        "-- Run once in Supabase > SQL Editor (paste everything, then Run). Running it again does no harm.\n" + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG) + orders.autopay_sql(CONFIG))
+    open(f"{SQL_DIR}/upgrade.sql","w").write("-- Rentilla upgrade: live visitor counter, founder discounts, rent payments, complaints, live van tracking, payment reminder emails, rent autopay and the customer profile page.\n"
+        "-- Run once in Supabase > SQL Editor (paste everything, then Run). Running it again does no harm.\n" + orders.VISITORS_SQL + orders.OPS_SQL + orders.reminders_sql(CONFIG) + orders.autopay_sql(CONFIG) + orders.account_sql(CONFIG))
     if os.path.exists(f"{SQL_DIR}/visitors.sql"): os.remove(f"{SQL_DIR}/visitors.sql")  # now part of upgrade.sql
     os.makedirs(f"{OUT}/js", exist_ok=True)
     shutil.copy("vendor/supabase-2.119.2.js", f"{OUT}/js/supabase.js")  # self-hosted, pinned Supabase client
