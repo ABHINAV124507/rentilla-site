@@ -1,5 +1,5 @@
 {
-/* Customer profile page (/profile/): log in with a mobile number and a 6-digit code on WhatsApp, then everything
+/* Customer profile page (/profile/): log in with a mobile number and a 6-digit code (WhatsApp, or from the team), then everything
    for one order: rent and deposit (set by Rentilla, shown as they change), details, documents, address + location +
    landlord, rent autopay. The page checks for changes every few seconds, so a discount or deposit the founder sets
    at the door shows up by itself. Database: src/account.sql (my_* functions). ?o=RNT-XXXXXX opens that order, ?demo shows sample data. */
@@ -16,7 +16,7 @@ const ymd=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+Stri
 const dstr=d=>{if(!d)return"";const s=String(d),t=s.length>10,x=new Date(t?s.replace(/(\.\d{3})\d+/,"$1"):s.slice(0,10)+"T00:00:00");
  return isNaN(x)?s.slice(0,10):x.toLocaleDateString("en-IN",Object.assign({day:"numeric",month:"short",year:"numeric"},t?{timeZone:"Asia/Kolkata"}:{}))};
 const spaced=p=>String(p).replace(/^(\d{5})(\d{5})$/,"$1 $2");
-let sb=null,A=null,cur=null,openK=null,phone="",tmr=null,pmap=null,PINC=null,pmapP=null,lastKey="",later=false;
+let sb=null,A=null,cur=null,openK=null,phone="",tmr=null,pmap=null,PINC=null,pmapP=null,lastKey="",later=false,chan=null;
 function toast(t){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3800)}
 function says(x){const m=String(x&&x.message||x||"");
  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return"No connection. Please check your internet and try again.";
@@ -25,24 +25,33 @@ function says(x){const m=String(x&&x.message||x||"");
  return m.replace(/^(Error|Hook):\s*/,"")||"Something went wrong. Please try again."}
 async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw new Error(error.message);return data}
 
-/* ---------------- login: mobile number, then the code from WhatsApp ---------------- */
-function waitResend(s){const b=$("resend");let n=s;clearInterval(tmr);const t=()=>{b.disabled=n>0;b.textContent=n>0?"Send again in "+n+" s":"Send the code again";if(n<=0)clearInterval(tmr);n--};t();tmr=setInterval(t,1000)}
+/* ---------------- login: mobile number, then the 6-digit code ----------------
+   The code comes on WhatsApp once Rentilla has switched that on (login_channel() = "whatsapp"). Until then it waits in the
+   founder's dashboard ("team"), who reads it out at delivery or sends it to this same number. */
+const ourWa=()=>"+91 "+spaced(String(CFG.wa||"").replace(/^91/,""));
+function loginCopy(){const t=chan==="team";$("b1").textContent=t?"Get my login code":"Send code on WhatsApp";
+ $("h2").hidden=t;$("h1").textContent=t?"The Rentilla team member with you will read out your 6-digit code. Use the number you gave for your order.":"We send a 6-digit code to this number on WhatsApp. Use the number you gave for your order."}
+async function getChan(){try{const {data,error}=await sb.rpc("login_channel");if(!error&&(data==="team"||data==="whatsapp"))chan=data}catch(e){}loginCopy();return chan}
+function waitResend(s){const b=$("resend");let n=s;clearInterval(tmr);const t=()=>{b.disabled=n>0;b.textContent=n>0?(chan==="team"?"New code in ":"Send again in ")+n+" s":(chan==="team"?"Get a new code":"Send the code again");if(n<=0)clearInterval(tmr);n--};t();tmr=setInterval(t,1000)}
 async function sendCode(again){const e=again?$("e2"):$("e1");e.textContent="";if(!again)phone=ten($("ph").value);
  if(!phone){e.textContent="Please enter your 10-digit mobile number.";return}
  const b=again?$("resend"):$("b1");b.disabled=true;const was=b.textContent;b.textContent="Sending…";
- try{if(live){const {error}=await sb.auth.signInWithOtp({phone:"+91"+phone});if(error)throw error}
-  $("f1").hidden=true;$("f2").hidden=false;$("sentTo").innerHTML="We’ve sent a 6-digit code on WhatsApp to <b>+91 "+esc(spaced(phone))+"</b>. Open the message from Rentilla and copy the code.";
-  if(!again){$("otp").value="";$("otp").focus()}else toast("New code sent");waitResend(60)}
+ try{if(live){if(!chan)await getChan();const {error}=await sb.auth.signInWithOtp({phone:"+91"+phone});if(error)throw error}
+  const to="<b>+91 "+esc(spaced(phone))+"</b>",ask=WA+"?text="+encodeURIComponent("Hi Rentilla, please send my login code for +91 "+spaced(phone));
+  $("f1").hidden=true;$("f2").hidden=false;$("sentTo").innerHTML=chan==="team"
+   ?"Ask the Rentilla team member with you for your 6-digit code for "+to+". Not with us right now? <a href=\""+esc(ask)+"\" target=\"_blank\" rel=\"noopener\">WhatsApp us on "+esc(ourWa())+"</a> from this number and we’ll send it."
+   :"We’ve sent a 6-digit code on WhatsApp to "+to+". Open the message from Rentilla and copy the code. At delivery, our team can also tell you the code.";
+  if(!again){$("otp").value="";$("otp").focus()}else toast(chan==="team"?"New code ready: ask the Rentilla team":"New code sent");waitResend(60)}
  catch(x){e.textContent=says(x);b.disabled=false;b.textContent=was}
  finally{if(!again){b.disabled=false;b.textContent=was}}}
 async function verify(){if(verify.busy)return;const e=$("e2");e.textContent="";const t=$("otp").value.replace(/\D/g,"");
- if(t.length!==6){e.textContent="Enter the 6-digit code from WhatsApp.";return}
+ if(t.length!==6){e.textContent="Enter the 6-digit code.";return}
  const b=$("b2");b.disabled=true;b.textContent="Checking…";verify.busy=true;
  try{if(live){const {error}=await sb.auth.verifyOtp({phone:"+91"+phone,token:t,type:"sms"});if(error)throw error}await enter()}
  catch(x){e.textContent=/expired|invalid|token/i.test(x&&x.message||"")?"That code didn’t work. Check it, or send a new one.":says(x)}
  finally{verify.busy=false;b.disabled=false;b.textContent="Log in"}}
 async function enter(){$("login").hidden=true;$("acct").hidden=false;$("hsub").textContent="Everything for your rental in one place.";await loadAcct()}
-function showLogin(){$("acct").hidden=true;$("shop").hidden=true;$("login").hidden=false;$("f1").hidden=false;$("f2").hidden=true;$("hsub").textContent="Log in with your mobile number to see your order, add your details and set up rent autopay."}
+function showLogin(){loginCopy();$("acct").hidden=true;$("shop").hidden=true;$("login").hidden=false;$("f1").hidden=false;$("f2").hidden=true;$("hsub").textContent="Log in with your mobile number to see your order, add your details and set up rent autopay."}
 
 /* ---------------- the account ---------------- */
 async function loadAcct(sel){
@@ -272,6 +281,6 @@ document.addEventListener("focusout",()=>setTimeout(()=>{if(later&&!busyHere()){
 /* ---------------- start ---------------- */
 if(DEMO){const b=$("demoBar");b.hidden=false;enter()}
 else if(!live){$("e1").textContent="Not connected to the database yet."}
-else{sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{storageKey:"rentilla-customer",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+else{sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{storageKey:"rentilla-customer",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});getChan();
  sb.auth.getSession().then(({data})=>{const u=data.session&&data.session.user;if(u&&u.phone)enter();else{showLogin();if(u)sb.auth.signOut()}})}
 }
