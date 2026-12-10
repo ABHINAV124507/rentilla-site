@@ -1,7 +1,7 @@
 """Customer profile page (/profile/), imported by build.py.
 
-Customers log in with their mobile number and a 6-digit code sent on WhatsApp. For each order they then:
-ask for a lower deposit or a discount (the founder approves it in the dashboard), fill in their details,
+Customers log in with their mobile number and a 6-digit code: on WhatsApp once the founder switches that on, until then
+read out by the founder from the dashboard. For each order they then see the rent and deposit the founder set, fill in their details,
 upload their documents, give their address, exact location and landlord, and start rent autopay.
 The team sends the link at delivery: rentilla.in/profile/?o=RNT-XXXXXX (dashboard: order > Customer profile).
 Database: src/account.sql (my_* functions). Script: src/account.js. Sample data: /profile/?demo
@@ -69,10 +69,10 @@ def profile_page(CONFIG, ITEMS, CATS, css):
 <main class="box" id="top"><div class="demo" id="demoBar" hidden>Sample data: nothing you change here is saved.</div>
 <section class="card2" id="login"><h2>Log in</h2>
 <form class="fm" id="f1" novalidate><label>Your mobile number<span class="mob"><span>+91</span><input id="ph" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="98765 43210" required></span></label>
-<button class="btn" id="b1" type="submit">Send code on WhatsApp</button><p class="hint" style="margin:0">We send a 6-digit code to this number on WhatsApp. Use the number you gave for your order.</p><p class="err" id="e1" role="alert"></p></form>
+<button class="btn" id="b1" type="submit">Send code on WhatsApp</button><p class="hint" id="h1" style="margin:0">We send a 6-digit code to this number on WhatsApp. Use the number you gave for your order.</p><p class="err" id="e1" role="alert"></p></form>
 <form class="fm" id="f2" hidden novalidate><p id="sentTo" style="margin:0"></p><label>6-digit code<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required></label>
 <button class="btn" id="b2" type="submit">Log in</button><div class="row2"><button type="button" class="back" id="chg">← Change number</button><button type="button" class="back" id="resend" disabled>Send again</button></div>
-<p class="err" id="e2" role="alert"></p><p class="hint" style="margin:0">No code? Check that WhatsApp is on this number, or <a href="https://wa.me/{C['whatsapp']}">WhatsApp us</a>.</p></form></section>
+<p class="err" id="e2" role="alert"></p><p class="hint" id="h2" style="margin:0">No code? Check that WhatsApp is on this number, or <a href="https://wa.me/{C['whatsapp']}">WhatsApp us</a>.</p></form></section>
 <section id="acct" hidden><div class="who"><div><b id="hi"></b><span id="myPh"></span></div><button type="button" class="back" id="out">Log out</button></div>
 <div class="pick" id="pick"></div><div class="prog" id="prog" aria-live="polite"></div><div id="cards"></div><button type="button" class="btn line" id="newBtn" hidden>Rent more items</button></section>
 <section id="shop" hidden><h2>Choose what you’d like to <em style="color:var(--green)">rent</em></h2>

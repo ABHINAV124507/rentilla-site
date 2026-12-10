@@ -6,9 +6,9 @@
 -- 2 months' rent); the customer sees them. A customer login reads and changes only that customer's own records,
 -- and only through the my_* functions below: no table is readable by a customer.
 -- Login codes: Supabase phone login + two auth hooks (Supabase > Authentication > Hooks):
---   "Send SMS"            -> public.hook_send_sms: sends the code on WhatsApp through Meta's Cloud API
+--   "Send SMS"            -> public.hook_send_sms: shows the code to the founder, and sends it on WhatsApp (MSG91 or Meta) once switched on
 --   "Before User Created" -> public.hook_before_user_created: new logins only for Indian mobile numbers
--- The WhatsApp token is kept in Supabase Vault, saved from the dashboard by the founder.
+-- The MSG91 authkey or Meta token is kept in Supabase Vault, saved from the dashboard by the founder.
 -- ======================================================================================================
 
 -- ---------- the logged-in customer's mobile number (10 digits), or null for the team and visitors ----------
@@ -273,55 +273,112 @@ begin
 end $$;
 
 -- ======================================================================================================
--- Login codes on WhatsApp (Meta WhatsApp Cloud API, an approved "authentication" template with a copy-code button)
+-- Login codes. Customers get their 6-digit code on WhatsApp once the founder switches that on (through MSG91, which
+-- keeps the number on the WhatsApp Business app, or Meta's Cloud API; an approved "authentication" template with a
+-- copy-code button). Until then, and as a fallback at delivery, the founder sees each code in the dashboard for
+-- 5 minutes and tells the customer in person.
 -- ======================================================================================================
 create table if not exists public.otp_log (
   id bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
-  phone text not null,                                         -- 91 + 10 digits (the code itself is never stored)
+  phone text not null,                                         -- 91 + 10 digits (the code itself is never stored here)
   kind text not null default 'login' check (kind in ('login', 'test')),
   request_id bigint,                                           -- pg_net request, to read WhatsApp's answer
-  status text not null default 'queued' check (status in ('queued', 'sent', 'failed', 'blocked')),
+  status text not null default 'queued',                       -- queued / sent / failed / blocked, or team: waiting in the dashboard
   error text
 );
+alter table public.otp_log drop constraint if exists otp_log_status_check;
+alter table public.otp_log add constraint otp_log_status_check check (status in ('queued', 'sent', 'failed', 'blocked', 'team'));
 create index if not exists otp_log_phone_idx on public.otp_log (phone, created_at desc);
 alter table public.otp_log enable row level security;
 drop policy if exists "team reads code log" on public.otp_log;
 create policy "team reads code log" on public.otp_log for select to authenticated using (public.is_admin());
 
--- send one code; returns null when it's on its way, else a message for the customer
+-- the latest code for each number, for the founder to read out at delivery (shown for 5 minutes, deleted after 10).
+-- No policies: only the functions below can read it.
+create table if not exists public.login_codes (
+  phone text primary key,                                      -- 10 digits
+  code text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.login_codes enable row level security;
+revoke all on public.login_codes from anon, authenticated;
+
+-- the WhatsApp settings are complete for the chosen provider, with a key saved for that same provider
+create or replace function public.wa_ready() returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from vault.secrets where name = 'whatsapp_token')
+     and coalesce((select value from public.site_settings where key = 'wa_token_provider'), 'meta')
+         = coalesce((select value from public.site_settings where key = 'wa_provider'), 'meta')
+     and case coalesce((select value from public.site_settings where key = 'wa_provider'), 'meta')
+           when 'msg91' then coalesce((select value from public.site_settings where key = 'wa_number'), '') ~ '^91[6-9][0-9]{9}$'
+           else coalesce((select value from public.site_settings where key = 'wa_phone_id'), '') ~ '^[0-9]{8,30}$' end
+$$;
+
+-- how customers get their code right now: 'whatsapp' once the founder has switched it on, else 'team' (the profile page asks)
+create or replace function public.login_channel() returns text language sql stable security definer set search_path = public as $$
+  select case when coalesce((select value from public.site_settings where key = 'wa_on'), 'off') = 'on' and public.wa_ready()
+              then 'whatsapp' else 'team' end
+$$;
+
+-- one code: a login code is kept for the founder, then sent on WhatsApp if that's switched on (a test code always tries WhatsApp).
+-- Returns null when the code is on its way or waiting in the dashboard, else a message for the customer.
 create or replace function public.wa_send_code(p_to text, p_code text, p_kind text default 'login') returns text
 language plpgsql security definer set search_path = public as $$
-declare tok text; pid text; tpl text; lang text; ver text; rid bigint;
+declare tok text; prov text; pid text; num text; ns text; tpl text; lang text; ver text; rid bigint;
 begin
   if coalesce(p_to, '') !~ '^91[6-9][0-9]{9}$' then return 'Please use an Indian mobile number (10 digits).'; end if;
   if coalesce(p_code, '') !~ '^[0-9]{4,10}$' then return 'Something went wrong. Please try again.'; end if;
-  -- limits that protect the WhatsApp bill: 5 codes an hour for one number, 60 an hour in all
-  if p_kind = 'login' and (select count(*) from public.otp_log where phone = p_to and created_at > now() - interval '1 hour' and status in ('queued', 'sent')) >= 5 then
+  -- limits that protect the WhatsApp bill and stop code-spamming: 5 codes an hour for one number, 60 an hour in all
+  if p_kind = 'login' and (select count(*) from public.otp_log where phone = p_to and created_at > now() - interval '1 hour' and status in ('queued', 'sent', 'team')) >= 5 then
     insert into public.otp_log (phone, kind, status, error) values (p_to, p_kind, 'blocked', 'More than 5 codes in an hour for this number');
     return 'Too many codes for this number. Please try again in an hour, or WhatsApp us on __PHONE__.';
   end if;
-  if (select count(*) from public.otp_log where created_at > now() - interval '1 hour' and status in ('queued', 'sent')) >= 60 then
+  if (select count(*) from public.otp_log where created_at > now() - interval '1 hour' and status in ('queued', 'sent', 'team')) >= 60 then
     insert into public.otp_log (phone, kind, status, error) values (p_to, p_kind, 'blocked', 'More than 60 codes in an hour in all');
     return 'We’re sending a lot of codes right now. Please try again in a few minutes.';
   end if;
-  select decrypted_secret into tok from vault.decrypted_secrets where name = 'whatsapp_token' limit 1;
-  select value into pid from public.site_settings where key = 'wa_phone_id';
-  tpl := coalesce((select value from public.site_settings where key = 'wa_template'), 'rentilla_login');
-  lang := coalesce((select value from public.site_settings where key = 'wa_lang'), 'en');
-  ver := coalesce((select value from public.site_settings where key = 'wa_api_version'), 'v23.0');
-  if tok is null or pid is null then
-    insert into public.otp_log (phone, kind, status, error) values (p_to, p_kind, 'failed', 'WhatsApp isn’t set up yet: save the phone number ID and token in the dashboard');
+  if p_kind = 'login' then
+    delete from public.login_codes where created_at < now() - interval '10 minutes';
+    insert into public.login_codes (phone, code, created_at) values (right(p_to, 10), p_code, now())
+      on conflict (phone) do update set code = excluded.code, created_at = excluded.created_at;
+    if public.login_channel() <> 'whatsapp' then
+      insert into public.otp_log (phone, kind, status) values (p_to, p_kind, 'team');
+      return null;
+    end if;
+  end if;
+  if not public.wa_ready() then
+    insert into public.otp_log (phone, kind, status, error) values (p_to, p_kind, 'failed', 'WhatsApp isn’t set up yet: save the settings in the dashboard');
     return 'Login codes on WhatsApp aren’t switched on yet. Please WhatsApp us on __PHONE__.';
   end if;
-  rid := net.http_post(
-    url := 'https://graph.facebook.com/' || ver || '/' || pid || '/messages',
-    body := jsonb_build_object('messaging_product', 'whatsapp', 'recipient_type', 'individual', 'to', p_to, 'type', 'template',
-      'template', jsonb_build_object('name', tpl, 'language', jsonb_build_object('code', lang), 'components', jsonb_build_array(
-        jsonb_build_object('type', 'body', 'parameters', jsonb_build_array(jsonb_build_object('type', 'text', 'text', p_code))),
-        jsonb_build_object('type', 'button', 'sub_type', 'url', 'index', '0', 'parameters', jsonb_build_array(jsonb_build_object('type', 'text', 'text', p_code)))))),
-    headers := jsonb_build_object('Authorization', 'Bearer ' || tok, 'Content-Type', 'application/json'),
-    timeout_milliseconds := 8000);
+  select decrypted_secret into tok from vault.decrypted_secrets where name = 'whatsapp_token' limit 1;
+  prov := coalesce((select value from public.site_settings where key = 'wa_provider'), 'meta');
+  tpl := coalesce((select value from public.site_settings where key = 'wa_template'), 'rentilla_login');
+  lang := coalesce((select value from public.site_settings where key = 'wa_lang'), 'en');
+  if prov = 'msg91' then
+    num := (select value from public.site_settings where key = 'wa_number');
+    ns := nullif((select value from public.site_settings where key = 'wa_namespace'), '');
+    rid := net.http_post(
+      url := 'https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/',
+      body := jsonb_build_object('integrated_number', num, 'content_type', 'template', 'payload', jsonb_build_object(
+        'messaging_product', 'whatsapp', 'type', 'template', 'template', jsonb_strip_nulls(jsonb_build_object(
+          'name', tpl, 'language', jsonb_build_object('code', lang, 'policy', 'deterministic'), 'namespace', ns,
+          'to_and_components', jsonb_build_array(jsonb_build_object('to', jsonb_build_array(p_to), 'components', jsonb_build_object(
+            'body_1', jsonb_build_object('type', 'text', 'value', p_code),
+            'button_1', jsonb_build_object('subtype', 'url', 'type', 'text', 'value', p_code)))))))),
+      headers := jsonb_build_object('authkey', tok, 'Content-Type', 'application/json', 'Accept', 'application/json'),
+      timeout_milliseconds := 8000);
+  else
+    pid := (select value from public.site_settings where key = 'wa_phone_id');
+    ver := coalesce((select value from public.site_settings where key = 'wa_api_version'), 'v23.0');
+    rid := net.http_post(
+      url := 'https://graph.facebook.com/' || ver || '/' || pid || '/messages',
+      body := jsonb_build_object('messaging_product', 'whatsapp', 'recipient_type', 'individual', 'to', p_to, 'type', 'template',
+        'template', jsonb_build_object('name', tpl, 'language', jsonb_build_object('code', lang), 'components', jsonb_build_array(
+          jsonb_build_object('type', 'body', 'parameters', jsonb_build_array(jsonb_build_object('type', 'text', 'text', p_code))),
+          jsonb_build_object('type', 'button', 'sub_type', 'url', 'index', '0', 'parameters', jsonb_build_array(jsonb_build_object('type', 'text', 'text', p_code)))))),
+      headers := jsonb_build_object('Authorization', 'Bearer ' || tok, 'Content-Type', 'application/json'),
+      timeout_milliseconds := 8000);
+  end if;
   insert into public.otp_log (phone, kind, request_id) values (p_to, p_kind, rid);
   return null;
 end $$;
@@ -349,6 +406,7 @@ end $$;
 revoke execute on function public.signup_allowed(text, text) from public, anon, authenticated;
 revoke execute on function public.hook_send_sms(jsonb) from public, anon, authenticated;
 revoke execute on function public.hook_before_user_created(jsonb) from public, anon, authenticated;
+revoke execute on function public.wa_ready() from public, anon, authenticated;
 do $$ begin
   grant usage on schema public to supabase_auth_admin;
   grant execute on function public.hook_send_sms(jsonb) to supabase_auth_admin;
@@ -357,32 +415,63 @@ do $$ begin
   grant execute on function public.signup_allowed(text, text) to supabase_auth_admin;
 exception when undefined_object then null; end $$;
 
--- founder: the WhatsApp settings (the token goes into Supabase Vault and can't be read back from the website)
-create or replace function public.save_whatsapp(p_phone_id text, p_template text, p_lang text, p_token text default null) returns json
+-- founder: login codes asked for in the last 5 minutes (one number, or all), to tell a customer in person
+create or replace function public.login_codes_now(p_phone text default null) returns json
 language plpgsql security definer set search_path = public as $$
-declare pid text := btrim(coalesce(p_phone_id, '')); tpl text := lower(btrim(coalesce(p_template, ''))); lang text := btrim(coalesce(p_lang, ''));
-  tok text := btrim(coalesce(p_token, '')); sid uuid; who text := lower(auth.jwt() ->> 'email'); k text; v text;
+declare n text := public.mobile10(p_phone);
+begin
+  if not public.is_founder() then raise exception 'Only the founder can see login codes'; end if;
+  if n = 'bad' then raise exception 'Enter a 10-digit mobile number'; end if;
+  delete from public.login_codes where created_at < now() - interval '10 minutes';
+  return coalesce((select json_agg(x order by x.at desc) from (
+    select c.phone, c.code, c.created_at as at, greatest(0, 300 - extract(epoch from now() - c.created_at))::int as left_s,
+           coalesce((select p.name from public.customer_profiles p where p.phone = c.phone),
+                    (select o.name from public.orders o where o.phone = c.phone order by o.created_at desc limit 1)) as name
+    from public.login_codes c
+    where c.created_at > now() - interval '5 minutes' and (n is null or c.phone = n)) x), '[]'::json);
+end $$;
+
+-- founder: the WhatsApp settings. The MSG91 authkey or Meta token goes into Supabase Vault and can't be read back from the website.
+drop function if exists public.save_whatsapp(text, text, text, text);
+create or replace function public.save_whatsapp(p jsonb) returns json language plpgsql security definer set search_path = public as $$
+declare prov text := lower(btrim(coalesce(p ->> 'provider', ''))); tpl text := lower(btrim(coalesce(p ->> 'template', '')));
+  lang text := btrim(coalesce(p ->> 'lang', '')); tok text := btrim(coalesce(p ->> 'token', '')); pid text := btrim(coalesce(p ->> 'phone_id', ''));
+  num text := public.mobile10(p ->> 'number'); ns text := btrim(coalesce(p ->> 'namespace', ''));
+  want_on boolean := coalesce(p ->> 'on', 'false') = 'true'; sid uuid; who text := lower(auth.jwt() ->> 'email'); k text; v text; ready boolean;
 begin
   if not public.is_founder() then raise exception 'Only the founder can change the WhatsApp settings'; end if;
-  if pid !~ '^[0-9]{8,30}$' then raise exception 'The phone number ID is the long number shown under your WhatsApp number in Meta (digits only)'; end if;
+  if prov not in ('msg91', 'meta') then raise exception 'Choose MSG91 or Meta'; end if;
   if tpl !~ '^[a-z0-9_]{1,100}$' then raise exception 'The template name has only small letters, digits and _'; end if;
   if lang !~ '^[a-z]{2,3}(_[A-Z]{2})?$' then raise exception 'The language code looks like en or en_US'; end if;
-  for k, v in select * from (values ('wa_phone_id', pid), ('wa_template', tpl), ('wa_lang', lang)) x(a, b) loop
-    insert into public.site_settings (key, value, updated_at, updated_by) values (k, v, now(), who)
-      on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by;
-  end loop;
+  if prov = 'msg91' then
+    if num is null or num = 'bad' then raise exception 'Enter the WhatsApp number you connected in MSG91 (10 digits)'; end if;
+    if ns !~ '^[A-Za-z0-9_-]{0,100}$' then raise exception 'The namespace has only letters, digits, _ and -'; end if;
+  elsif pid !~ '^[0-9]{8,30}$' then raise exception 'The phone number ID is the long number shown under your WhatsApp number in Meta (digits only)';
+  end if;
   if tok <> '' then
-    if tok !~ '^EA[A-Za-z0-9]{30,}$' or char_length(tok) > 1000 then raise exception 'That doesn’t look like a WhatsApp access token (it starts with EA)'; end if;
+    if char_length(tok) > 1000 then raise exception 'That key is too long'; end if;
+    if prov = 'meta' and tok !~ '^EA[A-Za-z0-9]{30,}$' then raise exception 'That doesn’t look like a WhatsApp access token (it starts with EA)'; end if;
+    if prov = 'msg91' and tok !~ '^[A-Za-z0-9]{16,64}$' then raise exception 'That doesn’t look like an MSG91 authkey (letters and digits, from MSG91 → Authkey)'; end if;
     select id into sid from vault.secrets where name = 'whatsapp_token';
     if sid is null then perform vault.create_secret(tok, 'whatsapp_token', 'Rentilla: sends login codes on WhatsApp');
     else perform vault.update_secret(sid, tok); end if;
-    insert into public.site_settings (key, value, updated_at, updated_by) values ('wa_token_saved', now()::text, now(), who)
-      on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by;
   end if;
-  return json_build_object('ok', true);
+  for k, v in select * from (values ('wa_provider', prov), ('wa_template', tpl), ('wa_lang', lang),
+      ('wa_number', case when prov = 'msg91' then '91' || num end), ('wa_namespace', case when prov = 'msg91' then ns end),
+      ('wa_phone_id', case when prov = 'meta' then pid end),
+      ('wa_token_saved', case when tok <> '' then now()::text end), ('wa_token_provider', case when tok <> '' then prov end)) x(a, b) loop
+    if v is not null then
+      insert into public.site_settings (key, value, updated_at, updated_by) values (k, v, now(), who)
+        on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by;
+    end if;
+  end loop;
+  ready := public.wa_ready();
+  insert into public.site_settings (key, value, updated_at, updated_by) values ('wa_on', case when want_on and ready then 'on' else 'off' end, now(), who)
+    on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by;
+  return json_build_object('ok', true, 'on', want_on and ready, 'ready', ready);
 end $$;
 
--- founder: send a sample code to any mobile, to check that WhatsApp works
+-- founder: send a sample code to any mobile, to check that WhatsApp works (even before it's switched on for customers)
 create or replace function public.wa_test(p_to text) returns json language plpgsql security definer set search_path = public as $$
 declare n text := public.mobile10(p_to); e text;
 begin
@@ -393,23 +482,32 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- team: the settings and the latest codes, with WhatsApp's answer to each
+-- team: the settings and the latest codes, with WhatsApp's (or MSG91's) answer to each
 create or replace function public.wa_setup() returns json language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'Only the Rentilla team can see this'; end if;
   update public.otp_log l set
-    status = case when r.status_code between 200 and 299 then 'sent' else 'failed' end,
-    error = case when r.status_code between 200 and 299 then null
-                 else left(coalesce(substring(r.content from '"message"\s*:\s*"([^"]+)"'), r.error_msg, case when r.timed_out then 'No answer from WhatsApp' end,
-                                    'WhatsApp answered ' || r.status_code), 300) end
+    status = case when r.status_code between 200 and 299 and coalesce(r.content, '') !~ '"hasError"\s*:\s*true' and coalesce(r.content, '') !~ '"status"\s*:\s*"fail'
+                  then 'sent' else 'failed' end,
+    error = case when r.status_code between 200 and 299 and coalesce(r.content, '') !~ '"hasError"\s*:\s*true' and coalesce(r.content, '') !~ '"status"\s*:\s*"fail' then null
+                 else left(coalesce(substring(r.content from '"message"\s*:\s*"([^"]+)"'), substring(r.content from '"errors"\s*:\s*"([^"]+)"'),
+                                    r.error_msg, case when r.timed_out then 'No answer from WhatsApp' end, 'WhatsApp answered ' || r.status_code), 300) end
   from net._http_response r where r.id = l.request_id and l.status = 'queued';
   update public.otp_log set status = 'failed', error = 'No answer from WhatsApp' where status = 'queued' and created_at < now() - interval '5 hours';
   return json_build_object(
+    'provider', coalesce((select value from public.site_settings where key = 'wa_provider'), 'meta'),
+    'number', (select value from public.site_settings where key = 'wa_number'),
+    'namespace', (select value from public.site_settings where key = 'wa_namespace'),
     'phone_id', (select value from public.site_settings where key = 'wa_phone_id'),
     'template', coalesce((select value from public.site_settings where key = 'wa_template'), 'rentilla_login'),
     'lang', coalesce((select value from public.site_settings where key = 'wa_lang'), 'en'),
     'token_saved', (select updated_at from public.site_settings where key = 'wa_token_saved'),
+    'token_provider', (select coalesce((select value from public.site_settings where key = 'wa_token_provider'), 'meta')
+                       where exists (select 1 from public.site_settings where key = 'wa_token_saved')),
+    'ready', public.wa_ready(),
+    'on', public.login_channel() = 'whatsapp',
     'sent_24h', (select count(*) from public.otp_log where created_at > now() - interval '24 hours' and status in ('queued', 'sent')),
+    'team_24h', (select count(*) from public.otp_log where created_at > now() - interval '24 hours' and status = 'team'),
     'recent', coalesce((select json_agg(x) from (select l.created_at as at, 'xxxxxx' || right(l.phone, 4) as phone, l.kind, l.status, l.error
                                                  from public.otp_log l order by l.id desc limit 15) x), '[]'::json));
 end $$;
@@ -421,7 +519,9 @@ revoke execute on function public.my_doc_saved(text, text) from public, anon;
 revoke execute on function public.my_location(text, jsonb) from public, anon;
 revoke execute on function public.my_autopay_check(text) from public, anon;
 revoke execute on function public.check_doc(text, text, boolean, text) from public, anon;
-revoke execute on function public.save_whatsapp(text, text, text, text) from public, anon;
+revoke execute on function public.save_whatsapp(jsonb) from public, anon;
+revoke execute on function public.login_codes_now(text) from public, anon;
+revoke execute on function public.login_channel() from public;
 revoke execute on function public.wa_test(text) from public, anon;
 revoke execute on function public.wa_setup() from public, anon;
 grant execute on function public.my_account() to authenticated;
@@ -431,6 +531,8 @@ grant execute on function public.my_doc_saved(text, text) to authenticated;
 grant execute on function public.my_location(text, jsonb) to authenticated;
 grant execute on function public.my_autopay_check(text) to authenticated;
 grant execute on function public.check_doc(text, text, boolean, text) to authenticated;
-grant execute on function public.save_whatsapp(text, text, text, text) to authenticated;
+grant execute on function public.save_whatsapp(jsonb) to authenticated;
+grant execute on function public.login_codes_now(text) to authenticated;
+grant execute on function public.login_channel() to anon, authenticated;
 grant execute on function public.wa_test(text) to authenticated;
 grant execute on function public.wa_setup() to authenticated;

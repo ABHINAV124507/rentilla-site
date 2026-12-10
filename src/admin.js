@@ -377,9 +377,9 @@ function openCard(code){filt="All";$("q").value="";open1=null;render();const el=
 function pollVans(){if(!live||!ops)return;sb.from("delivery_runs").select("*").is("ended_at",null).then(({data})=>{if(data){runs=runs.filter(r=>r.ended_at).concat(data);if(view==="map")drawMap()}})}
 function showView(v){view=v;["list","map","runs","rem"].forEach(x=>{$("v-"+x).hidden=x!==v;document.querySelector('[data-view="'+x+'"]').setAttribute("aria-selected",x===v)});
  try{localStorage.setItem("rentilla-admin-view",v)}catch(e){}
- if(v==="map"){drawMap();pollVans()}if(v==="runs")renderRuns();if(v==="rem")renderRem();if(v==="list")render()}
+ if(v==="map"){drawMap();pollVans()}if(v==="runs")renderRuns();if(v==="rem"){renderRem();loadCodes()}if(v==="list")render()}
 /* ---------- customer profile (rentilla.in/profile/): details, documents, deposit/discount requests, login codes ---------- */
-let profs={},docsBy={},profReady=null,waSet=null;
+let profs={},docsBy={},profReady=null,waSet=null,codes={},codesAt=0;
 const DOCN={aadhaar_front:"Aadhaar, front",aadhaar_back:"Aadhaar, back",pan:"PAN card",selfie:"Selfie",address_proof:"Address proof",office_id:"Office / college / business ID"};
 async function loadProf(){if(!live)return;
  const r=await Promise.all([sb.from("customer_profiles").select("*"),sb.from("customer_docs").select("*"),sb.rpc("wa_setup")]);
@@ -392,11 +392,12 @@ function badges(o){const S=profReady?profScore(o):null;
  return badges0(o)+
   (S?'<span class="bd prof">Profile: '+(S.det?"details ✓":"no details")+' · '+S.docs+'/6 documents'+(S.home?" · landlord ✓":"")+'</span>':"")}
 function profPanel(o,close){const P=profs[o.phone]||{},D=docsBy[o.phone]||[],u=location.origin+"/profile/?o="+o.code,c=esc(o.code);
- const wa="https://wa.me/91"+o.phone+"?text="+encodeURIComponent("Hi "+firstName(o.name)+", please open your Rentilla profile to add your details and documents and set up rent autopay for order "+o.code+": "+u+" (log in with this mobile number, the code comes on WhatsApp).");
+ const wa="https://wa.me/91"+o.phone+"?text="+encodeURIComponent("Hi "+firstName(o.name)+", please open your Rentilla profile to add your details and documents and set up rent autopay for order "+o.code+": "+u+(waSet&&waSet.on?" (log in with this mobile number, the code comes on WhatsApp).":" (log in with this mobile number, I’ll tell you the code)."));
  const row=(k,v)=>v?'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>':"";
  return '<div class="pan"><h4>Customer profile <span class="meta">what the customer filled in on rentilla.in/profile/</span></h4>'+
-  '<p class="meta">At delivery, send this link. The customer logs in with '+esc(o.phone)+' and a code on WhatsApp, then adds details, documents and location, and starts autopay.</p>'+
+  '<p class="meta">At delivery, send this link. The customer logs in with '+esc(o.phone)+' and a 6-digit code ('+(waSet&&waSet.on?'on WhatsApp':'you read it out')+'), then adds details, documents and location, and starts autopay.</p>'+
   '<input readonly class="lnkbox" aria-label="Profile link" value="'+esc(u)+'"><div class="acts"><button type="button" class="btn" data-copy="'+esc(u)+'">Copy link</button><a class="btn line" target="_blank" rel="noopener" href="'+esc(wa)+'">Send on WhatsApp</a></div>'+
+  (isF()?'<h5>Login code <span class="meta">only your login sees it</span></h5><div data-lc="'+esc(o.phone)+'">'+codeHtml(o.phone)+'</div>':'')+
   '<h5>Rent &amp; deposit <span class="meta">the customer sees these on their page</span></h5><p class="money" style="margin:4px 0">'+money(o)+'</p>'+
   (isF()?'<div class="acts"><button type="button" class="btn line" data-op="disc" data-code="'+c+'">Change discount or deposit</button></div>':'<p class="meta">Only the founder login can change the rent or deposit.</p>')+
   '<h5>Details</h5>'+(profs[o.phone]?'<dl class="kv">'+row("Name",P.name)+row("Email",P.email)+row("Other mobile",P.alt_phone)+row("Work",[P.work,P.org_name,P.designation].filter(Boolean).join(" · "))+
@@ -408,29 +409,50 @@ function profPanel(o,close){const P=profs[o.phone]||{},D=docsBy[o.phone]||[],u=l
     (d?'<span class="res"><button type="button" class="btn line" data-kyc="'+esc(d.path)+'">View</button>'+(d.checked!=="ok"?'<button type="button" class="lnk" style="color:var(--green)" data-dok="'+key+'">Looks right</button>':'')+'<button type="button" class="lnk" data-dredo="'+key+'">Ask again</button></span>':'')+'</li>'}).join("")+'</ul>'+
   (D.length?'<div class="row"><label><span>Note for “Ask again” <span class="meta">(the customer sees it)</span></span><input id="docNote" maxlength="300" placeholder="e.g. the PAN photo is blurred"></label></div>':'')+
   '<div class="acts">'+close+'</div></div>'}
+/* login codes the customer asked for in the last 5 minutes (founder only): read out at delivery, or send only to the same number */
+async function loadCodes(){if(!live||!isF())return;const {data,error}=await sb.rpc("login_codes_now",{p_phone:null});if(error)return;
+ codes={};(data||[]).forEach(c=>codes[c.phone]=c);codesAt=Date.now();paintCodes()}
+const codeLeft=c=>Math.max(0,c.left_s-Math.round((Date.now()-codesAt)/1000)),code6=c=>esc(String(c.code).replace(/^(\d{3})(\d{3})$/,"$1 $2")),
+ mins=s=>(s>=60?Math.floor(s/60)+" min ":"")+(s%60)+" s left";
+function codeHtml(ph){const c=codes[ph];
+ if(!live)return '<p class="lcode"><b>482 913</b> <span class="meta">4 min 12 s left (sample)</span></p>';
+ if(!c||!codeLeft(c))return '<p class="meta">No code asked for in the last 5 minutes. When the customer taps <b>'+(waSet&&waSet.on?'Send code on WhatsApp':'Get my login code')+'</b>, it shows here within a few seconds.</p>';
+ return '<p class="lcode"><b>'+code6(c)+'</b> <span class="meta">'+mins(codeLeft(c))+'</span></p><p class="meta">Tell it to the customer in person, or send it only to '+esc(ph)+' on WhatsApp.</p>'}
+function codeList(){const L=Object.values(codes).filter(codeLeft);if(!L.length)return '<p class="meta">No login codes asked for in the last 5 minutes.</p>';
+ return '<ul class="hist">'+L.map(c=>'<li><span><b class="lcode">'+code6(c)+'</b> · '+esc(c.phone)+(c.name?' · '+esc(c.name):'')+'</span><span class="meta">'+mins(codeLeft(c))+'</span></li>').join("")+'</ul>'}
+function paintCodes(){document.querySelectorAll("[data-lc]").forEach(e=>e.innerHTML=codeHtml(e.dataset.lc));document.querySelectorAll("[data-lcall]").forEach(e=>e.innerHTML=codeList())}
 async function checkDoc(key,ok){if(!live){toast("Works once the database is connected (demo mode)");return}const [ph,kind]=key.split("|"),note=ok?null:(($("docNote")||{}).value||"").trim()||null;
  if(!ok&&!note){toast("Write what’s wrong in the note box first, so the customer knows");return}
  const {error}=await sb.rpc("check_doc",{p_phone:ph,p_kind:kind,p_ok:ok,p_note:note});if(error){toast(error.message);return}toast(ok?"Marked as checked":"The customer will be asked to upload it again");await load(true)}
 function waCard(it){const W=waSet;
- if(!W)return '<article class="rcard"><h3>Login codes on WhatsApp</h3><p class="meta">For the customer profile page. Switches on after you run <b>supabase/upgrade.sql</b> again in Supabase → SQL Editor.</p></article>';
- const F=isF(),last=(W.recent||[]).find(x=>x.status!=="blocked");
- return '<article class="rcard"><h3>Login codes on WhatsApp</h3><p class="meta">Customers log in to rentilla.in/profile/ with their mobile number. The 6-digit code is sent on WhatsApp from your WhatsApp Business number, with your approved “authentication” template.</p>'+
- '<ul class="chk">'+it(!!W.phone_id,W.phone_id?"Phone number ID saved: "+W.phone_id:"Phone number ID not saved","Meta → WhatsApp Manager → Phone numbers: the ID under your number.")+
- it(!!W.token_saved,W.token_saved?"Access token saved "+dt(W.token_saved):"Access token not saved","Meta Business settings → System users → Generate token with the WhatsApp permissions, then paste it below.")+
- it(!!(last&&last.status==="sent"),last?(last.status==="sent"?"Last code reached WhatsApp "+dt(last.at):last.status==="queued"?"Last code is on its way: press Check delivery":"Last code failed: "+(last.error||"")):"No code sent yet","Send a test code below to see WhatsApp’s answer.")+'</ul>'+
- '<p class="meta">'+esc(W.sent_24h)+' code'+(W.sent_24h===1?"":"s")+' sent in the last 24 hours · template “'+esc(W.template)+'” ('+esc(W.lang)+')</p>'+
- (F?'<h4>Settings <span class="meta">only the founder login can change these</span></h4><div class="row"><label>Phone number ID<input id="waPid" inputmode="numeric" value="'+esc(W.phone_id||"")+'" placeholder="e.g. 123456789012345"></label>'+
-  '<label>Template name<input id="waTpl" value="'+esc(W.template||"rentilla_login")+'" autocapitalize="off" spellcheck="false"></label><label>Language code<input id="waLang" value="'+esc(W.lang||"en")+'" autocapitalize="off" spellcheck="false"></label></div>'+
-  '<details class="fix"'+(W.token_saved?'':' open')+'><summary>'+(W.token_saved?"Replace the access token":"Add the access token")+'</summary><div class="row"><label>WhatsApp access token<input id="waTok" type="password" autocomplete="off" placeholder="EAA…" spellcheck="false"></label></div>'+
-  '<p class="meta">Stored encrypted in Supabase Vault. Nobody can read it back from the website, including the team.</p></details><div class="acts"><button type="button" class="btn" data-wasave>Save</button></div>'+
-  '<h4>Check it works</h4><div class="row"><label>Send a test code to<input id="waTo" inputmode="tel" placeholder="10-digit mobile"></label></div><div class="acts"><button type="button" class="btn line" data-watest>Send test code</button><button type="button" class="btn line" data-wacheck>Check delivery</button></div>'
+ if(!W)return '<article class="rcard"><h3>Login codes</h3><p class="meta">For the customer profile page. Switches on after you run <b>supabase/upgrade.sql</b> again in Supabase → SQL Editor.</p></article>';
+ const F=isF(),P=W.token_saved||W.phone_id||W.number?W.provider:"msg91",M=P==="msg91",tokOk=!!W.token_saved&&W.token_provider===P,
+  last=(W.recent||[]).find(x=>x.status!=="blocked"&&x.status!=="team"),hid=k=>k===P?'':' hidden',num=String(W.number||"918510006470").replace(/^91/,"");
+ return '<article class="rcard"><h3>Login codes</h3><p class="meta">Customers log in to rentilla.in/profile/ with their mobile number and a 6-digit code. '+
+  (W.on?'The code goes to them on WhatsApp'+(W.provider==="msg91"?' through MSG91':'')+', and also shows in their order’s Customer profile for you.':'WhatsApp codes are off, so each code shows here and in the order’s Customer profile for you to read out.')+'</p>'+
+  (F?'<h4>Codes right now <span class="meta">last 5 minutes, only your login sees them</span></h4><div data-lcall>'+codeList()+'</div>':'')+
+  '<ul class="chk">'+it(!!W.ready,W.ready?(W.provider==="msg91"?"MSG91 connected: "+W.number:"Meta connected: phone number ID "+W.phone_id):(M?"MSG91 not connected yet":"Meta not connected yet"),
+   M?"In MSG91 → WhatsApp, connect your number with “WhatsApp Business App” (coexistence), then save the number and the MSG91 authkey below.":"Meta → WhatsApp Manager: save the phone number ID and a permanent access token below.")+
+  it(!!(last&&last.status==="sent"),last?(last.status==="sent"?"Last code reached "+(W.provider==="msg91"?"MSG91":"WhatsApp")+" "+dt(last.at):last.status==="queued"?"Last code is on its way: press Check delivery":"Last code failed: "+(last.error||"")):"No WhatsApp code sent yet","Send a test code below and check it arrives on WhatsApp.")+
+  it(!!W.on,W.on?"Customers get their code on WhatsApp":"WhatsApp codes are off for customers","Tick “Send login codes to customers on WhatsApp” once a test code arrives.")+'</ul>'+
+  '<p class="meta">Last 24 hours: '+esc(W.sent_24h)+' on WhatsApp, '+esc(W.team_24h||0)+' shown to you · template “'+esc(W.template)+'” ('+esc(W.lang)+')</p>'+
+  (F?'<h4>Settings <span class="meta">only the founder login can change these</span></h4>'+
+   '<div class="row"><label>Send codes through<select id="waProv"><option value="msg91"'+(M?" selected":"")+'>MSG91: your WhatsApp Business number (coexistence)</option><option value="meta"'+(M?"":" selected")+'>Meta Cloud API: a number used only for the API</option></select></label></div>'+
+   '<div class="row" data-wp="msg91"'+hid("msg91")+'><label>WhatsApp number connected in MSG91<input id="waNum" inputmode="tel" value="'+esc(num)+'"></label><label>Template namespace <span class="meta">(if MSG91 asks for it)</span><input id="waNs" value="'+esc(W.namespace||"")+'" autocapitalize="off" spellcheck="false"></label></div>'+
+   '<div class="row" data-wp="meta"'+hid("meta")+'><label>Phone number ID<input id="waPid" inputmode="numeric" value="'+esc(W.phone_id||"")+'" placeholder="e.g. 123456789012345"></label></div>'+
+   '<div class="row"><label>Template name<input id="waTpl" value="'+esc(W.template||"rentilla_login")+'" autocapitalize="off" spellcheck="false"></label><label>Language code<input id="waLang" value="'+esc(W.lang||"en")+'" autocapitalize="off" spellcheck="false"></label></div>'+
+   '<details class="fix"'+(tokOk?'':' open')+'><summary>'+(tokOk?"Replace the key":"Add the key")+'</summary><div class="row"><label><span data-wp="msg91"'+hid("msg91")+'>MSG91 authkey</span><span data-wp="meta"'+hid("meta")+'>WhatsApp access token</span><input id="waTok" type="password" autocomplete="off" spellcheck="false"></label></div>'+
+   '<p class="meta">Stored encrypted in Supabase Vault. Nobody can read it back from the website, including the team.</p></details>'+
+   '<label class="pick"><input type="checkbox" id="waOn"'+(W.on?" checked":"")+'> Send login codes to customers on WhatsApp</label><div class="acts"><button type="button" class="btn" data-wasave>Save</button></div>'+
+   '<h4>Check it works</h4><div class="row"><label>Send a test code to<input id="waTo" inputmode="tel" placeholder="10-digit mobile"></label></div><div class="acts"><button type="button" class="btn line" data-watest>Send test code</button><button type="button" class="btn line" data-wacheck>Check delivery</button></div>'
   :'<p class="meta">Only the founder login can change these settings.</p>')+
  ((W.recent||[]).length?'<ul class="hist">'+W.recent.slice(0,8).map(x=>'<li><span>'+esc(dt(x.at))+' · '+esc(x.phone)+(x.kind==="test"?" · test":"")+(x.error?'<br><span class="meta'+(x.status==="failed"?" red":"")+'">'+esc(String(x.error).slice(0,160))+'</span>':'')+'</span>'+
-  '<span class="rs '+({sent:"ok",queued:"wait",failed:"bad",blocked:"warn"}[x.status]||"")+'">'+esc({sent:"Sent",queued:"Sending",failed:"Failed",blocked:"Blocked"}[x.status]||x.status)+'</span></li>').join("")+'</ul>':'')+'</article>'}
+  '<span class="rs '+({sent:"ok",queued:"wait",failed:"bad",blocked:"warn"}[x.status]||"")+'">'+esc({sent:"Sent",queued:"Sending",failed:"Failed",blocked:"Blocked",team:"Shown to you"}[x.status]||x.status)+'</span></li>').join("")+'</ul>':'')+'</article>'}
 /* ---------- events ---------- */
 document.addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(s){const o=byCode(s.dataset.st),ch={status:s.value};if(on()&&s.value==="Delivered"&&o&&!o.rent_start)ch.rent_start=isoToday();patch(s.dataset.st,ch);
   if(o&&["Returned","Cancelled"].includes(s.value)&&apOf(o))apCall("cancel",{code:o.code,reason:"Rental ended ("+s.value+")"},"Autopay cancelled too, so "+firstName(o.name)+" isn’t debited again");return}
  const k=e.target.closest("[data-sel]");if(k){k.checked?sel.add(k.dataset.sel):sel.delete(k.dataset.sel);selBar();return}
+ if(e.target.id==="waProv"){document.querySelectorAll("[data-wp]").forEach(x=>x.hidden=x.dataset.wp!==e.target.value);return}
  if(e.target.id==="grp")drawMap()});
 document.addEventListener("input",e=>{const id=e.target.id;if(id==="dAmt"||id==="dDep"){const o=byCode($("dAmt").dataset.of),v=Math.round(+$("dAmt").value);
  if(id==="dDep")$("dDep").dataset.touched="1";else if(!$("dDep").dataset.touched)$("dDep").value=v*2;const dp=Math.round(+$("dDep").value);
@@ -440,7 +462,7 @@ document.addEventListener("focusout",e=>{const n=e.target.closest("[data-note]")
 document.addEventListener("click",async e=>{const t=e.target.closest("button,a");if(!t)return;const d=t.dataset,o=d.code?byCode(d.code):null;
  if(d.f){filt=d.f;render();return}
  if(d.view){showView(d.view);return}
- if(d.op){open1=open1&&open1.code===d.code&&open1.op===d.op?null:{code:d.code,op:d.op};armed="";render();const p=document.querySelector(".pan input,.pan select");if(p&&open1)p.focus({preventScroll:true});return}
+ if(d.op){open1=open1&&open1.code===d.code&&open1.op===d.op?null:{code:d.code,op:d.op};armed="";render();const p=document.querySelector(".pan input,.pan select");if(p&&open1)p.focus({preventScroll:true});if(open1&&open1.op==="prof")loadCodes();return}
  if("close" in d){open1=null;render();return}
  if(d.round){$("dAmt").value=d.round;$("dAmt").dispatchEvent(new Event("input",{bubbles:true}));return}
  if("depm" in d){$("dDep").value=Math.round(+$("dAmt").value)*+d.depm;$("dDep").dispatchEvent(new Event("input",{bubbles:true}));return}
@@ -455,9 +477,11 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button,a")
  if(d.apsend){remCall("autopay_resend_invite",{p_id:d.apsend},"Link emailed again");return}
  if("apstat" in d){apConn={checking:true};renderRem();const r=await apCall("status",{},"",false);apConn=r||{failed:true};renderRem();return}
  if(d.dok){checkDoc(d.dok,true);return}if(d.dredo){checkDoc(d.dredo,false);return}
- if("wasave" in d){const a={p_phone_id:$("waPid").value,p_template:$("waTpl").value,p_lang:$("waLang").value,p_token:$("waTok").value.trim()||null};
-  remCall("save_whatsapp",a,"WhatsApp settings saved"+(a.p_token?" (token stored in Vault)":""));return}
- if("watest" in d){remCall("wa_test",{p_to:$("waTo").value},"Test code handed to WhatsApp. Press Check delivery in a few seconds.");return}
+ if("wasave" in d){if(!live){toast("Works once the database is connected (demo mode)");return}const pv=$("waProv").value,
+  a={provider:pv,number:$("waNum").value,namespace:$("waNs").value.trim(),phone_id:$("waPid").value.trim(),template:$("waTpl").value.trim(),lang:$("waLang").value.trim(),token:$("waTok").value.trim()||null,on:$("waOn").checked};
+  t.disabled=true;const {data,error}=await sb.rpc("save_whatsapp",{p:a});t.disabled=false;if(error){toast(error.message);return}
+  toast("Saved"+(a.token?", key stored in Vault":"")+(data&&data.on?". Customers now get their code on WhatsApp":a.on?". WhatsApp codes stay off until the "+(pv==="msg91"?"MSG91 authkey":"access token")+" is saved":". Codes show here for you to read out"));await load(true);return}
+ if("watest" in d){remCall("wa_test",{p_to:$("waTo").value},"Test code sent. Check the phone, and press Check delivery in a few seconds.");return}
  if("wacheck" in d){await loadProf();renderRem();toast("Updated");return}
  if(d.csave){saveComp(byCode(d.csave));return}if(d.resolve){resolveComp(d.resolve);return}
  if(d.copy){copy(d.copy);return}
@@ -494,6 +518,7 @@ function start(){$("lf").hidden=true;$("app").hidden=false;$("sp").hidden=false;
  load().then(()=>showView(v));clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState!=="hidden")load()},30000);
  setInterval(()=>{if(view==="map"&&document.visibilityState!=="hidden")pollVans()},10000);
  liveVisitors();clearInterval(lvT);lvT=setInterval(liveVisitors,15000);
+ setInterval(()=>{if(!document.querySelector("[data-lc],[data-lcall]"))return;if(live&&isF()&&document.visibilityState!=="hidden")loadCodes();else paintCodes()},4000);
  if(live)sb.channel("orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},()=>load())
   .on("postgres_changes",{event:"*",schema:"public",table:"customer_docs"},()=>load())
   .on("postgres_changes",{event:"*",schema:"public",table:"customer_profiles"},()=>load()).subscribe()}
