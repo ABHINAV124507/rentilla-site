@@ -303,6 +303,7 @@ $("form").addEventListener("submit",async e=>{e.preventDefault();const err=$("er
    try{const a=JSON.parse(localStorage.getItem("rentilla-demo-orders")||"[]");a.unshift(row);localStorage.setItem("rentilla-demo-orders",JSON.stringify(a))}catch(x){}}
   $("dCode").textContent=c;$("dSum").innerHTML=summaryHTML();$("dProf").href="../profile/?o="+encodeURIComponent(c);
   $("dH").innerHTML=special?'Request <em style="color:var(--green)">sent!</em>':'Order <em style="color:var(--green)">placed!</em>';
+  if(live)try{window.rentillaTrackBooking&&window.rentillaTrackBooking(t.mo,c)}catch(x){} /* Google Ads booking conversion (config.js) */
   $("dP").textContent=special?"Our team will call you shortly to confirm whether we can deliver this order.":"Our team will call you shortly to confirm delivery and KYC.";
   const msg="Hi Rentilla, I just "+(special?"sent special order request ":"placed order ")+c+" for "+t.n+" item(s), "+fmt(t.mo)+"/month. Name: "+row.name+", pincode "+row.pincode+".";
   $("dWa").href="https://wa.me/"+CFG.wa+"?text="+encodeURIComponent(msg);
