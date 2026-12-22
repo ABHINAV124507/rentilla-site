@@ -103,12 +103,17 @@ def cards(c, keys, best=None, city=None, where=""):
             f'<a class="btn" href="{href}">Book this</a></div>')
     return f'<div class="pcards">{"".join(out)}</div>'
 
+def pick(c, k):
+    """A key, or the first of several alternatives (a tuple), that is in the live catalogue; None if none is."""
+    return next((x for x in (k if isinstance(k, tuple) else (k,)) if c.has(x)), None)
+
 def kit(c, rows, city):
     """A sample set-up: each item (linked to its card on the city page), quantity and monthly rent, with the total.
     Items that aren't in the live catalogue are left out. Returns (html, total)."""
     lines, total = [], 0
     for k, q in rows:
-        if not c.has(k): continue
+        k = pick(c, k)
+        if not k: continue
         p = c.p(k) * q
         total += p
         lines.append([f'<a href="{c.at_in(city, k)}">{E(c.name(k))}</a>', str(q), rs(p)])
@@ -535,7 +540,7 @@ def hw_terms(c):
             "deposit (two months’ rent) only once everything is installed and working. There is one plan: a 6-month lock-in, then month to month.</p>")
 
 def g_hw_areas(c):
-    k_html, k_total = kit(c, [("db66", 1), ("m63", 2), ("w2", 1), ("s3", 1), ("f1", 1), ("wm1", 1), ("g2", 1), ("fan", 1)], HW)
+    k_html, k_total = kit(c, [("db66", 1), ("m63", 2), (("w2", "w1", "a1"), 1), ("s3", 1), ("f1", 1), ("wm1", 1), ("g2", 1), ("fan", 1)], HW)
     return dict(
         answer=("The best area to live in Haridwar depends on where you work. <strong>Shivalik Nagar</strong> and the colonies around "
                 "<strong>BHEL Ranipur</strong> suit people working at SIDCUL or BHEL. <strong>Jwalapur</strong> puts the city’s busiest market on your doorstep, "
@@ -613,8 +618,13 @@ def g_hw_areas(c):
         ])
 
 def g_hw_sidcul(c):
-    solo_html, solo = kit(c, [("sb64", 1), ("m64", 1), ("w1", 1), ("st2", 1), ("ch1", 1), ("f1", 1), ("wm1", 1), ("ind", 1)], HW)
-    share = sum(c.p(k) * q for k, q in [("sb64", 2), ("m64", 2), ("w1", 2), ("f1", 1), ("wm1", 1), ("g2", 1)] if c.has(k))
+    solo_rows = [("sb64", 1), ("m64", 1), (("w1", "w2", "a1"), 1), ("st2", 1), ("ch1", 1), ("f1", 1), ("wm1", 1), (("ind", "g2"), 1)]
+    solo_html, solo = kit(c, solo_rows, HW)
+    WORD = {"sb64": "a bed", "m64": "a mattress", "w1": "a wardrobe", "w2": "a wardrobe", "a1": "an almirah", "st2": "a study table", "ch1": "a chair",
+            "f1": "a fridge", "wm1": "a washing machine", "ind": "an induction cooktop", "g2": "a gas stove"}
+    got = [WORD[x] for x in (pick(c, k) for k, _ in solo_rows) if x]
+    solo_list = (", ".join(got[:-1]) + " and " + got[-1]) if len(got) > 1 else "".join(got)
+    share = sum(c.p(pick(c, k)) * q for k, q in [("sb64", 2), ("m64", 2), (("w1", "w2", "a1"), 2), ("f1", 1), ("wm1", 1), ("g2", 1)] if pick(c, k))
     return dict(
         answer=("If you work at <strong>SIDCUL Haridwar</strong>, the most convenient place to live is <strong>Shivalik Nagar</strong>, which borders "
                 "the industrial estate; <strong>BHEL Ranipur</strong>, <strong>Jwalapur</strong> and <strong>Bahadrabad</strong> are the other options nearby. "
@@ -643,7 +653,7 @@ def g_hw_sidcul(c):
              "<p>Here is a typical set-up for one person near SIDCUL, at our current prices:</p>"
              + solo_html
              + f"<p>That’s {rs(solo)} a month, with a refundable deposit of two months’ rent ({rs(2 * solo)}). Delivery and installation are free, and repairs are included for as long as you rent.</p>"
-             + f"<p><b>Sharing a 2 BHK?</b> Two colleagues, each with their own bed, mattress and small wardrobe, sharing a fridge, a semi-automatic washing machine and a gas stove, "
+             + f"<p><b>Sharing a 2 BHK?</b> Two colleagues, each with their own bed, mattress and wardrobe, sharing a fridge, a semi-automatic washing machine and a gas stove, "
                f"come to {rs(share)} a month, or about {rs(share // 2)} each. One of you books and completes the KYC, and you can split the rent however you like.</p>"),
             ("first-week", "Moving in: your first week",
              f"<ol><li><b>Sign the rent agreement.</b> Tenant verification by the police is mandatory in Uttarakhand under the Uttarakhand Police Act, 2007 "
@@ -663,7 +673,7 @@ def g_hw_sidcul(c):
              "Shivalik Nagar, which borders the industrial estate, is the closest. BHEL Ranipur is next door, Jwalapur is about 5 km from Shivalik Nagar, "
              "and Bahadrabad suits people who travel towards Roorkee."),
             ("How much does it cost to furnish a flat near SIDCUL on rent?",
-             f"A one-person set-up with a bed, mattress, wardrobe, study table, chair, fridge, washing machine and induction cooktop costs about {rs(solo)} a month at Rentilla, "
+             f"A one-person set-up with {solo_list} costs about {rs(solo)} a month at Rentilla, "
              "with free delivery, installation and repairs. The deposit is two months’ rent and is refundable."),
             ("Can two flatmates share one rental order?",
              "Yes. One person books and completes the KYC, and you can split the monthly rent between you however you like."),
@@ -674,7 +684,7 @@ def g_hw_sidcul(c):
         ])
 
 def g_hw_moving(c):
-    k_html, k_total = kit(c, [("sb64", 1), ("m64", 1), ("w2", 1), ("s2", 1), ("f1", 1), ("wm1", 1), ("g2", 1), ("fan", 1)], HW)
+    k_html, k_total = kit(c, [("sb64", 1), ("m64", 1), (("w2", "w1", "a1"), 1), ("s2", 1), ("f1", 1), ("wm1", 1), ("g2", 1), ("fan", 1)], HW)
     return dict(
         answer=("Moving to Haridwar goes smoothly if you do four things in order: <strong>pick your area</strong>, <strong>plan the date</strong> around the "
                 f"Kumbh Mela ({KUMBH}) and the Kanwar Yatra in Sawan, <strong>get the rent agreement and police tenant verification done</strong>, and "
@@ -776,7 +786,9 @@ def g_hw_weather(c):
             ("seasonal-plan", "Renting by season with a 6-month plan",
              "<p>Our plan has a 6-month lock-in, which lines up neatly with Haridwar’s seasons:</p>"
              "<ul><li><b>Rent a cooler in April</b> and your six months run through the summer and the monsoon to September.</li>"
-             "<li><b>Rent a geyser and a heater in October</b> and they cover the whole winter, to March.</li>"
+             + ("<li><b>Rent a geyser and a heater in October</b> and they cover the whole winter, to March.</li>" if c.has("ht") else
+                "<li><b>Rent a geyser in October</b> and it covers the whole winter, to March.</li>")
+             + 
              "<li><b>Keep the fridge, washing machine and fans</b> all year, and add or return seasonal items as the weather turns.</li></ul>"
              f"<p>Running a guest house? Every room needs hot water in winter and air in summer: our guide to <a href=\"{c.guide('furnish-guest-house-haridwar')}\">furnishing a guest house in Haridwar</a> shows what a room costs.</p>"
              + s6 + "The refundable deposit is two months’ rent, and delivery, installation and repairs are free.</p>"
@@ -802,11 +814,11 @@ def g_hw_weather(c):
         ])
 
 def g_hw_guesthouse(c):
-    room_html, room = kit(c, [("db66", 1), ("m63", 2), ("w1", 1), ("gy", 1)], HW)
+    room_html, room = kit(c, [("db66", 1), ("m63", 2), (("w1", "w2", "a1"), 1), ("gy", 1)], HW)
     fan = c.p("fan") if c.has("fan") else 0
     four = 4 * room + 2 * fan
     adds = ([f"a cooler ({c.R('co')} a month) for summer"] if c.has("co") else []) + ([f"a room heater ({c.R('ht')}) for winter"] if c.has("ht") else [])
-    adds = ("Add " + " or ".join(adds) + " where you need them, and a") if adds else "Add a"
+    adds = ("Add " + " or ".join(adds) + " where needed, and a") if adds else "Add a"
     return dict(
         answer=("To furnish a guest house, homestay or PG in Haridwar without buying everything, rent it room by room. A double room with a bed, two mattresses, "
                 f"a wardrobe and a geyser costs about <strong>{rs(room)} a month</strong> at Rentilla, delivered and installed free. Before you open, check the registration "
@@ -820,11 +832,11 @@ def g_hw_guesthouse(c):
              "keep them month to month or return them.</p>"),
             ("room", "What each guest room needs",
              "<ul><li><b>A good bed and mattress.</b> Guests judge a room by its bed. A 6×6 double bed with two single mattresses works for couples and families.</li>"
-             "<li><b>Storage:</b> a small wardrobe or almirah, so guests can unpack for a longer stay.</li>"
+             "<li><b>Storage:</b> a wardrobe or almirah, so guests can unpack for a longer stay.</li>"
              f"<li><b>Air:</b> {c.gl('ceiling-fan-on-rent-delhi', 'ceiling fans')}, and a cooler for April to June.</li>"
              f"<li><b>Hot water:</b> a {c.gl('geyser-on-rent-delhi', 'geyser')} in each bathroom, essential from November to February.</li>"
              "<li><b>Warmth:</b> a room heater for winter nights.</li>"
-             "<li><b>Light:</b> tube lights and bulbs, if the rooms have none.</li></ul>"
+             + ("<li><b>Light:</b> tube lights and bulbs, if the rooms have none.</li>" if c.has("tl") or c.has("bl") else "") + "</ul>"
              f"<p>Our <a href=\"{c.guide('haridwar-weather-home-guide')}\">Haridwar weather guide</a> explains which months need what.</p>"),
             ("cost", "What it costs per room on rent",
              "<p>One double room, at our current prices:</p>"
@@ -854,7 +866,7 @@ def g_hw_guesthouse(c):
         ],
         faqs=[
             ("How much does it cost to furnish a guest room in Haridwar on rent?",
-             f"A double room with a 6×6 bed, two mattresses, a small wardrobe and a geyser costs about {rs(room)} a month at Rentilla, with free delivery, installation and repairs."),
+             f"A double room with a 6×6 bed, two mattresses, a wardrobe and a geyser costs about {rs(room)} a month at Rentilla, with free delivery, installation and repairs."),
             ("Can I register a homestay in Haridwar city?",
              "The Uttarakhand Tourism and Travel Business Registration Rules, 2026 limit homestay registration to rural and nagar panchayat areas. Haridwar city has a "
              "municipal corporation, so if your property is inside city limits, ask Uttarakhand Tourism which registration applies to you, such as a guest house."),
