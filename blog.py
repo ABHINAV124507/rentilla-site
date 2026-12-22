@@ -295,7 +295,8 @@ def g_ro(c):
              "<p>It depends on the TDS (total dissolved solids) in the water at your tap. India’s drinking water standard, "
              f"{ext(SRC['bis'], 'IS 10500')}, sets an acceptable limit of 500 mg/L for TDS, and allows up to 2,000 mg/L only where no other source is available.</p>"
              "<p>Water from borewells and tankers in many parts of Delhi NCR has high TDS, which is why RO purifiers are so common here. Treated piped water is often lower. "
-             "A TDS meter tells you in seconds; if you’re not sure, ask us when you book.</p>"),
+             f"A TDS meter tells you in seconds; if you’re not sure, ask us when you book. For what’s in Delhi’s groundwater and what boiling can’t remove, read "
+             f"{c.gl('why-ro-water-is-essential', 'why RO water is essential')}.</p>"),
             ("ro-or-uv", "RO, UV or both?",
              "<p>RO pushes water through a very fine membrane that removes dissolved salts and many other impurities. UV uses light to kill bacteria and viruses, "
              "but it does not lower TDS. Our purifier is a multi-stage RO with a storage tank, so purified water is ready when you need it.</p>" + photo),
@@ -507,6 +508,126 @@ def g_fans(c):
         ])
 
 # ---------------------------------------------------------------------------------------------
+# Why RO water is essential: an informational guide built around the RO purifier we rent.
+# Delhi figures are from CGWB's December 2024 report on Delhi (103 groundwater samples).
+# ---------------------------------------------------------------------------------------------
+SRC.update({
+    "cgwb_delhi": "https://www.cgwb.gov.in/cgwbpnm/public/uploads/documents/17422999301875928722file.pdf",
+    "bs_delhi": "https://www.business-standard.com/health/uranium-lead-rising-delhi-groundwater-how-families-can-stay-safe-125120300549_1.html",
+    "cgwb_national": "https://india.mongabay.com/2025/01/government-report-highlights-groundwater-contamination-across-india/",
+    "cdc_boil": "https://www.cdc.gov/global-water-sanitation-hygiene/about/about-household-water-treatment.html",
+    "who_fluoride": "https://who.int/publications/m/item/chemical-fact-sheets--fluoride",
+    "who_nitrate": "https://who.int/publications/m/item/chemical-fact-sheets--nitrate-nitrite",
+    "who_tds": "https://guidelines.nhmrc.gov.au/australian-drinking-water-guidelines/part-5/physical-chemical-characteristics/total-dissolved-solids",
+    "ngt_ro": "https://www.downtoearth.org.in/news/water/ban-ro-systems-if-dissolved-solids-are-less-than-500-mg-l-ngt-64795",
+    "ngt_panel": "https://www.deccanherald.com/india/ngt-pulls-up-moef-for-delay-in-banning-ro-purifiers-776842.html",
+    "ngt_order": "https://www.greentribunal.gov.in/sites/default/files/all_documents/134-2015.pdf",
+    "ngt_recovery": "https://www.downtoearth.org.in/amp/story/water/no-relief-to-ro-companies-from-supreme-court-67879",
+})
+
+def g_ro_essential(c):
+    tested = table(["What was tested (India’s limit)", "Samples over the limit", "Why it matters"], [
+        ["Salinity (EC above 3,000 µS/cm)", "23.3%", "Water that tastes salty or bitter. Boiling makes it saltier."],
+        ["Nitrate (above 45 mg/L)", "20.4%", f"The {ext(SRC['who_nitrate'], 'WHO')} sets its nitrate limit to protect bottle-fed babies from methaemoglobinaemia (blue baby syndrome)."],
+        ["Fluoride (above 1.5 mg/L)", "16.5%", f"Above 1.5 mg/L the risk of dental fluorosis rises, and years of water with 3–6 mg/L can harm bones ({ext(SRC['who_fluoride'], 'WHO')})."],
+        ["Uranium (above 30 ppb)", "10.7%", "A health risk with long-term exposure."],
+        ["Arsenic (above 10 ppb)", "2.9%", "A health risk with long-term exposure, found at a few places."]])
+    tds = table(["TDS reading (mg/L)", "What it means"], [
+        ["Under 300", "Excellent taste, on the WHO’s scale"],
+        ["300–500", "Good, and within India’s acceptable limit"],
+        ["500–2,000", "Over India’s acceptable limit; allowed only where there’s no other source"],
+        ["Over 2,000", "Over India’s maximum for drinking water"]])
+    stages = table(["Stage", "What it deals with"], [
+        ["Pre-filters (sediment and carbon)", "Sand, rust and silt, plus chlorine and odour. They protect the RO membrane."],
+        ["Reverse osmosis (RO) membrane", "Dissolved salts (TDS), nitrate, fluoride, uranium and heavy metals such as lead"],
+        ["UV lamp", "Kills bacteria and viruses"],
+        ["UF membrane", "Fine particles and cysts: a second barrier against germs"],
+        ["Mineral cartridge and TDS controller", "Put back some minerals and let you set the taste, so the water isn’t flat"]])
+    return dict(
+        answer=("RO water is essential when your water carries things you can’t see, taste or boil away: dissolved salts, nitrate, fluoride, uranium and heavy metals. "
+                "That’s common in Delhi. In the Central Ground Water Board’s December 2024 report on the city, almost one groundwater sample in four was too salty "
+                "and one in five had too much nitrate. A reverse osmosis membrane removes these, and UV and UF stages deal with germs. "
+                f"Rentilla’s 10-stage RO + UV + UF purifier does both, and you can rent it for <strong>{c.R('ro')} a month</strong>, installed and serviced free."),
+        sections=[
+            ("delhi-water", "What’s in Delhi’s groundwater",
+             "<p>Not every home in Delhi NCR drinks treated piped water. Lakhs of households depend on borewells, hand pumps, private tankers or mixed supply, "
+             f"where piped water is topped up from a borewell, and groundwater is where the problems are ({ext(SRC['bs_delhi'], 'Business Standard')}).</p>"
+             "<p>For its December 2024 report on Delhi, the Central Ground Water Board (CGWB) tested 103 groundwater samples from across the city. "
+             "This is how many were over India’s limits for drinking water:</p>"
+             + tested
+             + f"<p>Source: {ext(SRC['cgwb_delhi'], 'CGWB, Ground Water Quality of Delhi, 2024')}. The problems aren’t limited to one corner of the city: the report found "
+               "nitrate over the limit at places in seven of Delhi’s districts and fluoride in six. CGWB’s national report adds that arsenic, fluoride, uranium and nitrate "
+               f"are serious health risks through long-term exposure ({ext(SRC['cgwb_national'], 'Mongabay')}).</p>"),
+            ("boiling", "Why boiling isn’t enough",
+             f"<p>Boiling kills germs, but it can’t take chemicals out of water ({ext(SRC['cdc_boil'], 'CDC')}). Salts, nitrate, fluoride, uranium and metals stay in the pot, "
+             f"and as some of the water boils off, what’s left gets more concentrated, so the TDS goes up ({ext(SRC['bs_delhi'], 'Business Standard')}). "
+             "Candle and carbon filters on their own don’t remove heavy metals, nitrate or fluoride either.</p>"
+             "<p>Taking out what’s dissolved in water needs a membrane fine enough to hold back dissolved salts and metals. That’s what reverse osmosis does.</p>"),
+            ("what-ro-removes", "What RO removes, and what the other stages do",
+             "<p>A good purifier for Delhi’s water combines RO with stages that handle what RO doesn’t:</p>"
+             + stages
+             + f"<p>RO is the stage that matters most for groundwater: it reduces salinity, nitrate, uranium and heavy metals ({ext(SRC['bs_delhi'], 'Business Standard')}). "
+               "UV and UF matter when water is stored in tanks or comes by tanker, where germs can get in.</p>"),
+            ("when-not-needed", "When you may not need RO",
+             "<p>RO isn’t right for every home. In 2019 the National Green Tribunal told the government to restrict RO purifiers where water has less than 500 mg/L of TDS, "
+             f"and to require purifiers to recover more than 60% of the water ({ext(SRC['ngt_ro'], 'Down To Earth')}). An expert panel had told the tribunal that below 500 mg/L, "
+             f"RO removes useful minerals and wastes water without doing much good ({ext(SRC['ngt_panel'], 'Deccan Herald')}).</p>"
+             "<p>A TDS meter gives you a reading in seconds. This is what it means:</p>"
+             + tds
+             + f"<p>Limits from India’s drinking water standard, {ext(SRC['bis'], 'IS 10500')}; taste ratings from the WHO, as summarised in "
+               f"{ext(SRC['who_tds'], 'Australia’s drinking water guidelines')}.</p>"
+               "<ul><li><b>Only treated piped water, with TDS under 500 mg/L?</b> You may not need RO.</li>"
+               "<li><b>Borewell, tanker or mixed supply, or TDS over 500 mg/L?</b> RO is the right choice.</li>"
+               "<li><b>TDS isn’t the whole story.</b> A TDS meter can’t pick out nitrate, fluoride or uranium. If your home relies on groundwater, "
+               f"get it tested at a lab at least once a year ({ext(SRC['bs_delhi'], 'Business Standard')}).</li></ul>"),
+            ("rentilla-ro", "Inside Rentilla’s 10-stage RO purifier",
+             "<p>The purifier we rent is a wall-mounted RO + UV + UF unit with 10 stages of purification, a storage tank and a water-level indicator. "
+             "In plain terms, its stages do four jobs:</p>"
+             "<ol><li><b>Pre-filtration:</b> sediment and carbon stages catch sand, rust and silt and take out chlorine and odour, so the RO membrane lasts.</li>"
+             "<li><b>Reverse osmosis:</b> the membrane removes dissolved salts, nitrate, fluoride, uranium and heavy metals.</li>"
+             "<li><b>UV and UF:</b> UV light kills bacteria and viruses, and the UF membrane holds back fine particles and cysts.</li>"
+             "<li><b>Taste and minerals:</b> a mineral cartridge and a TDS controller keep the water from tasting flat. The National Green Tribunal has also asked for RO water "
+             f"to keep a minimum TDS of 150 mg/L, or minimum levels of calcium and magnesium ({ext(SRC['ngt_order'], 'NGT order, 2019')}).</li></ol>"
+             + cards(c, ["ro"], {"ro": "10-stage RO + UV + UF, with storage tank"})),
+            ("how-to-use", "How to use your RO purifier",
+             "<ul><li><b>Keep it switched on.</b> The pump and the UV lamp run on electricity, and the tank refills by itself; the water-level indicator shows how much is stored. "
+             "If power cuts are common where you live, keep a covered jug of purified water aside.</li>"
+             "<li><b>Run off the first tankful</b> after installation or a service, to flush the new filters.</li>"
+             "<li><b>Set the TDS controller for your water.</b> If your water has high nitrate, fluoride or uranium, keep it at the lowest setting, so almost all the water "
+             "you drink has been through the RO membrane.</li>"
+             "<li><b>Use RO water for cooking too.</b> Dal, rice and tea take in the water they’re cooked in.</li>"
+             "<li><b>Reuse the reject water.</b> Purifiers send part of the water down the drain with the salts they remove; the tribunal noted that many recovered only about "
+             f"20% ({ext(SRC['ngt_recovery'], 'Down To Earth')}). Collect it for mopping, flushing or washing the car.</li>"
+             "<li><b>Message us if anything changes:</b> slower flow, a new taste or smell, a tank that won’t fill, or a leak. Servicing and repairs are free while you rent.</li></ul>"),
+            ("rent", "Renting Rentilla’s RO: cost and how it works",
+             f"<p>Rentilla’s 10-stage RO costs {c.R('ro')} a month, with a refundable deposit of two months’ rent ({c.D('ro')}). We install it free: we mount it on the wall, "
+             "connect it to your water line and set up the drain line for the reject water. Servicing and repairs are free for as long as you rent, and there’s one plan: "
+             "a 6-month lock-in, then month to month.</p>"
+             f"<ol><li><b>Book</b> <a href=\"{c.order('ro')}\">online</a> or on WhatsApp. You don’t pay anything to book.</li>"
+             "<li><b>Complete KYC:</b> share a photo ID and address proof before delivery.</li>"
+             "<li><b>We deliver and install it free,</b> and check that it gives clean water.</li>"
+             "<li><b>Pay the first month’s rent and the refundable deposit</b> only once it’s working.</li></ol>"
+             f"<p>For prices, what’s included and renting versus buying, see our guide to the {c.gl('ro-water-purifier-on-rent-delhi', 'RO water purifier on rent in Delhi')}.</p>"),
+            ("areas", "Where we deliver", areas(c, "RO purifier")),
+        ],
+        faqs=[
+            ("Is RO water necessary in Delhi?",
+             "If your home uses borewell, tanker or mixed supply, or your water’s TDS is over 500 mg/L, yes. In CGWB’s 2024 tests, almost a quarter of Delhi’s groundwater "
+             "samples were too salty and a fifth had too much nitrate, and boiling removes neither. If you get only treated piped water with low TDS, you may not need RO."),
+            ("Is RO water good for health?",
+             "RO water is safe to drink, and it removes dissolved contaminants that boiling can’t. Because RO also removes some minerals, our purifier has a mineral cartridge "
+             "and a TDS controller to keep the water from tasting flat."),
+            ("What TDS is good for drinking water?",
+             "India’s standard, IS 10500, sets 500 mg/L as the acceptable limit and allows up to 2,000 mg/L only when there’s no other source. On the WHO’s taste scale, "
+             "water under 300 mg/L is excellent."),
+            ("What are the 10 stages in Rentilla’s RO purifier?",
+             "They do four jobs: pre-filtration (sediment and carbon), reverse osmosis, UV and UF disinfection, and a mineral cartridge with a TDS controller for taste. "
+             "The purifier also has a storage tank and a water-level indicator."),
+            ("How much does it cost to rent Rentilla’s 10-stage RO?",
+             f"{c.R('ro')} a month, with free installation, servicing and repairs. The deposit is two months’ rent ({c.D('ro')}) and is refundable, and the plan has a 6-month lock-in."),
+        ])
+
+# ---------------------------------------------------------------------------------------------
 # City guides: Haridwar. Local, informational posts that link to the city page (/rent/haridwar/), which
 # targets "furniture & appliances on rent in Haridwar" itself, so the two don't compete.
 # Facts are checked against the sources linked in each post (state and district sites where possible).
@@ -713,7 +834,7 @@ def g_hw_moving(c):
              "<ul><li><b>Electricity</b> comes from UPCL (Uttarakhand Power Corporation Ltd). In a rented flat the connection usually stays in the owner’s name, so agree in writing how "
              "you’ll pay the bill, and photograph the meter reading on the day you move in.</li>"
              "<li><b>Water:</b> ask whether your taps are fed by the municipal supply or a borewell. It tells you whether a water purifier is worth it: "
-             f"our {c.gl('ro-water-purifier-on-rent-delhi', 'RO purifier guide')} explains TDS.</li>"
+             f"our {c.gl('ro-water-purifier-on-rent-delhi', 'RO purifier guide')} explains TDS, and {c.gl('why-ro-water-is-essential', 'why RO water is essential')} covers what boiling can’t remove.</li>"
              "<li><b>Cooking gas:</b> transfer your LPG connection to a distributor in Haridwar, or apply for a new one; the distributor will tell you which address proof they accept. "
              "Until it arrives, an induction cooktop gets you cooking from day one.</li>"
              "<li><b>Internet:</b> check which broadband providers serve your building before you sign, and ask the neighbours which one works best.</li></ul>"),
@@ -894,11 +1015,20 @@ GUIDES = [
          hero=("washing-machine-on-rent-delhi", "Rex, Rentilla’s mascot, connecting the inlet hose of a new front-loading washing machine", "Our mascot Rex, connecting a washing machine’s inlet hose."),
          related=["fridge-on-rent-delhi", "geyser-on-rent-delhi", "ro-water-purifier-on-rent-delhi"], body=g_washing),
     dict(slug="ro-water-purifier-on-rent-delhi", kw="RO water purifier on rent in Delhi", short="RO purifier on rent", label="RO purifier",
-         title="RO Water Purifier on Rent in Delhi: Price & Servicing", main="ro", items=["ro"],
+         title="RO Water Purifier on Rent in Delhi: Price & Servicing", main="ro", items=["ro"], a_thing="an RO purifier",
          desc=lambda c: (f"RO water purifier on rent in Delhi NCR for {c.R('ro')}/month, with free installation and servicing. "
                          "TDS basics, what’s included and how renting works."),
          hero=("ro-water-purifier-on-rent-delhi", "Rex, Rentilla’s mascot, fitting a wall-mounted RO water purifier in a Delhi kitchen", "Our mascot Rex, fitting an RO water purifier."),
-         related=["fridge-on-rent-delhi", "washing-machine-on-rent-delhi", "gas-stove-on-rent-delhi"], body=g_ro),
+         related=["why-ro-water-is-essential", "fridge-on-rent-delhi", "washing-machine-on-rent-delhi"], body=g_ro),
+    dict(slug="why-ro-water-is-essential", kw="why RO water is essential", short="Why RO water is essential", label="RO water",
+         title="Why RO Water Is Essential: Inside Rentilla’s 10-Stage RO", main="ro", items=["ro"], a_thing="the 10-stage RO water purifier",
+         desc=lambda c: (f"Why RO water is essential in Delhi NCR, what boiling can’t remove, and how Rentilla’s 10-stage RO + UV + UF purifier works. "
+                         f"On rent for {c.R('ro')}/month."),
+         photo=("ro-uv-water-purifier", "Rentilla’s 10-stage RO + UV + UF water purifier, sealed before delivery",
+                "An actual photo from our stock: our RO + UV + UF purifier, sealed before delivery."),
+         keywords=["why RO water is essential", "is RO water necessary", "10 stage RO water purifier", "RO water purifier on rent", "Delhi groundwater quality"],
+         faq_h="RO water: FAQs", cta="Get 10-stage RO water at home", published="2026-12-22", modified="2026-12-22",
+         related=["ro-water-purifier-on-rent-delhi", "fridge-on-rent-delhi", "moving-to-haridwar-checklist"], body=g_ro_essential),
     dict(slug="geyser-on-rent-delhi", kw="geyser on rent in Delhi", short="Geyser on rent", label="Geyser",
          title="Geyser on Rent in Delhi: Price, Installation & Safety", main="gy", items=["gy"],
          desc=lambda c: (f"Wall-mount geyser on rent in Delhi NCR for {c.R('gy')}/month, installed free, with free repairs. "
@@ -919,7 +1049,7 @@ GUIDES = [
          desc=lambda c: (f"Portable air cooler on rent in Delhi NCR for {c.R('co')}/month, with free delivery and repairs. "
                          "When a cooler works best and how to use it safely."),
          hero=None, related=["ceiling-fan-on-rent-delhi", "fridge-on-rent-delhi", "ro-water-purifier-on-rent-delhi"], body=g_cooler),
-    dict(slug="ceiling-fan-on-rent-delhi", kw="ceiling fan on rent in Delhi", short="Ceiling fans on rent", label="Ceiling fans",
+    dict(slug="ceiling-fan-on-rent-delhi", kw="ceiling fan on rent in Delhi", short="Ceiling fans on rent", label="Ceiling fans", a_thing="ceiling fans",
          title="Ceiling Fans on Rent in Delhi: Price, Installation & Tips", main="fan", items=["fan"],
          desc=lambda c: (f"Two ceiling fans on rent for {c.R('fan')}/month in Delhi NCR, installed free, with free repairs. "
                          "What installation needs and tips for your rented fans."),
@@ -1153,10 +1283,11 @@ def article(g, c, cfg, items, cities, css, font_preload, track_js, wa_svg):
                f'<a class="btn line" href="{c.city(g["city"])}">See {E(cn)} prices</a>'
                f'<a class="btn line" href="{c.wa("Hi Rentilla, I want to rent furniture and appliances in " + cn + ".")}">Chat on WhatsApp</a></div></div>')
     else:
-        thing = g["label"].lower()
-        cta = (f'<div class="cta"><h2>Ready to rent a {E(thing)}?</h2><p>Book online or on WhatsApp. No prepayment: you pay after it’s installed and working.</p>'
+        thing = g.get("thing") or g["label"].lower()
+        a_thing = g.get("a_thing") or ("an " if thing[:1] in "aeiou" else "a ") + thing
+        cta = (f'<div class="cta"><h2>{E(g.get("cta") or "Ready to rent " + a_thing + "?")}</h2><p>Book online or on WhatsApp. No prepayment: you pay after it’s installed and working.</p>'
                f'<div class="row"><a class="btn amber" href="{c.order(g["main"])}">Book now</a>'
-               f'<a class="btn line" href="{c.wa("Hi Rentilla, I want to rent a " + thing + ".")}">Chat on WhatsApp</a></div></div>')
+               f'<a class="btn line" href="{c.wa("Hi Rentilla, I want to rent " + a_thing + ".")}">Chat on WhatsApp</a></div></div>')
     faq_h = g.get("faq_h") or f'{g["label"]} on rent: FAQs'
     content_html = (f'<article class="post">{lead}<div class="answer"><p>{b["answer"]}</p></div>'
                     f'<nav class="toc" aria-label="On this page"><b>On this page</b><ol>{toc}</ol></nav>'
@@ -1207,7 +1338,7 @@ def hub(cfg, items, ctxs, css, font_preload, track_js, wa_svg):
         c = ctxs[g["slug"]]
         if g.get("photo"):
             img = f'<img src="{pre}img/real/t/{g["photo"][0]}.webp" alt="{E(g["photo"][1])}" width="640" height="480" loading="lazy" decoding="async">'
-            eyebrow = f'{E(g["city_name"])} guide'
+            eyebrow = f'{E(g["city_name"])} guide' if g.get("city") else f"From {c.R(g['main'])}/month"
         elif g.get("hero"):
             img = f'<img src="{pre}img/blog/{g["hero"][0]}.webp" alt="{E(g["hero"][1])}" width="1024" height="576" loading="lazy" decoding="async">'
             eyebrow = f"From {c.R(g['main'])}/month"
