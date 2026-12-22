@@ -628,6 +628,518 @@ def g_ro_essential(c):
         ])
 
 # ---------------------------------------------------------------------------------------------
+# Appliance explainers: one per appliance type, on why it matters and how to get the most from the one we rent.
+# They target informational searches; each links to (and from) the matching "<appliance> on rent" guide.
+# ---------------------------------------------------------------------------------------------
+SRC.update({
+    # fridge
+    "fda_storage": "https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely",
+    "danger_zone": "https://www.betterhealth.vic.gov.au/health/HealthyLiving/food-safety-and-storage",
+    "frost_survey": "https://foodstandards.gov.scot/consumers/food-safety/at-home/chilling",
+    "outage": "https://www.foodsafety.gov/blog/avoid-foodborne-illness-during-temporary-power-outages",
+    "leftovers": "https://www.fsis.usda.gov/es/node/3288",
+    "fssai_fridge": "https://fssai.gov.in/faqs/?p=2462",
+    # washing machine
+    "wm_steps": "https://www.bajajfinserv.in/bmall/washing-machines/semi-automatic-washing-machine",
+    "wm_fill": "https://croma.com/unboxed/how-to-use-semi-automatic-washing-machines",
+    "wm_twin": "https://www.croma.com/unboxed/twin-tub-washing-machine-explained",
+    "wm_manual": "https://manuals.online/lifelong/washer/llswm70d/user-manual/ujv0",
+    "wm_care": "https://www.intex.in/blogs/post/how-to-clean-semi-automatic-washing-machine-step-by-step-guide",
+    "wm_spin": "https://www.intex.in/blogs/post/semi-automatic-washing-machine-buying-guide-everything-you-need-to-know-before-you-buy",
+    "wm_load": "https://www.vijaysales.com/blog-listing/how-to-use-semi-automatic-washing-machine",
+    # electricity in Delhi
+    "delhi_tariff": "https://housing.com/news/electricity-rates-in-delhi/",
+    "standing_loss": "https://consumeraffairs.nic.in/sites/default/files/file-uploads/ctocpas/Geysers_13.pdf",
+    # LPG
+    "pcra_pressure": "https://supergas.com/blog/nine-useful-tips-to-save-fuel-while-cooking",
+    "ioc_cooker": "https://www.freepressjournal.in/mumbai/attention-mumbaikars-heres-how-you-can-reduce-your-lpg-consumption-at-home-amid-reports-of-shortage",
+    "flame_size": "https://www.freepressjournal.in/india/how-to-make-your-lpg-cylinders-last-longer-amid-coronavirus-lockdown",
+    "blue_flame": "https://energy.gov.lk/knowledge/resources/your-home/cooking",
+    "yellow_flame": "https://deshgujarat.com/2026/03/13/13-smart-kitchen-tips-to-cut-your-lpg-consumption-by-nearly-50/",
+    # microwave
+    "epa_mw": "https://www.epa.gov/radtown/non-ionizing-radiation-used-microwave-ovens",
+    "fda_mw": "https://www.fda.gov/Radiation-EmittingProducts/ResourcesforYouRadiationEmittingProducts/ucm252762.htm",
+    "hc_mw": "https://www.canada.ca/en/health-canada/services/general-food-safety-tips/microwaves.html",
+    "clemson_mw": "https://hgic.clemson.edu/factsheet/microwave-food-safety/",
+    "ucsf_mw": "https://cchp.ucsf.edu/resources/fact-sheets-families/microwave-ovens-and-your-health",
+    # cooler
+    "doe_evap": "https://www.energy.gov/energysaver/evaporative-coolers",
+    "aedes": "https://ncvbdc.mohfw.gov.in/Doc/Guidelines/Operational-Guidelines-Hospitals-to-Conrol-Aedes-Breeding-2022.pdf",
+    "dry_day": "https://cdnbbsr.s3waas.gov.in/s31177967c7957072da3dc1db4ceb30e7a/uploads/2024/04/202404021774673990.pdf",
+    # fans
+    "doe_fans": "https://www.energy.gov/energysaver/fans-cooling",
+    "fan_speeds": "https://www.crompton.co.in/blogs/fans/5-star-rated-fans-vs-normal-fans-power-consumption-save-big-on-your-electricity-bills",
+    "fan_ceew": "https://www.ceew.in/blogs/how-mandatory-standard-and-labelling-programme-affects-indian-fan-market",
+    "fan_bldc": "https://www.bajajfinserv.in/5-star-rated-fan-vs-normal-fan-power-consumption",
+    "fan_regulator": "https://consumeraffairs.nic.in/sites/default/files/file-uploads/ctocpas/BLDC_Ceiling_Fans_Choosing_Efficiency.pdf",
+})
+
+DELHI_SLABS = [("0–200", 3.00), ("201–400", 4.50), ("401–800", 6.50), ("801–1,200", 7.00), ("Above 1,200", 8.00)]
+EX_RATES = (3.00, 4.50, 6.50)
+
+def inr(x): return f"₹{round(x):,}"
+
+def kwh_heat(litres, t_in, t_out):
+    """Electricity to heat water: 4.186 kJ per litre per °C, 3,600 kJ to a kWh."""
+    return litres * (t_out - t_in) * 4.186 / 3600
+
+def live(c, keys): return [k for k in keys if c.has(k)]
+
+def price_from(c, keys):
+    ks = live(c, keys)
+    return rs(min(c.p(k) for k in ks)) if ks else ""
+
+def ex_rent(c, keys, noun, setup, guide_slug, guide_text):
+    """The 'renting it from Rentilla' section of an explainer."""
+    ks = live(c, keys)
+    if len(ks) == 1:
+        price = f"{noun} costs {c.R(ks[0])} a month, with a refundable deposit of two months’ rent ({c.D(ks[0])})"
+    else:
+        price = f"{noun} start at {price_from(c, ks)} a month, with a refundable deposit of two months’ rent"
+    return (f"<p>{price}. {setup} Servicing and repairs are free for as long as you rent, and there’s one plan: a 6-month lock-in, then month to month.</p>"
+            f"<ol><li><b>Book</b> <a href=\"{c.order(ks[0])}\">online</a> or on WhatsApp. You don’t pay anything to book.</li>"
+            "<li><b>Complete KYC:</b> share a photo ID and address proof before delivery.</li>"
+            "<li><b>We deliver and install it free,</b> and check that it works.</li>"
+            "<li><b>Pay the first month’s rent and the refundable deposit</b> only once it’s working.</li></ol>"
+            f"<p>For prices, what’s included and renting versus buying, see our guide to {c.gl(guide_slug, guide_text)}.</p>")
+
+def price_faq(c, keys, thing):
+    ks = live(c, keys)
+    lead = f"{c.R(ks[0])} a month" if len(ks) == 1 else f"From {price_from(c, ks)} a month"
+    return (f"How much does it cost to rent {thing} from Rentilla?",
+            f"{lead}, with free delivery, installation and repairs. The deposit is two months’ rent and is refundable, and the plan has a 6-month lock-in.")
+
+# --------------------------------------------------------------------------------------------- fridge
+def g_fridge_temp(c):
+    temps = table(["Where", "Keep it at", "Why"], [
+        ["Fridge", "4°C or colder", "Slows the bacteria that cause food poisoning"],
+        ["Freezer", "−18°C", "Stops bacteria growing, so food keeps for months"],
+        ["Kitchen counter", "No more than 2 hours for cooked or perishable food (1 hour above 32°C)", "Bacteria multiply fastest between 5°C and 60°C"]])
+    shelves = table(["Part of the fridge", "What to keep there"], [
+        ["Top and middle shelves", "Leftovers, cooked food, milk, curd, paneer and anything ready to eat, in covered containers"],
+        ["Bottom shelf", "Raw meat, chicken and fish, sealed, so nothing drips onto other food"],
+        ["Vegetable crisper", "Vegetables and fruit"],
+        ["Door", "Water, drinks, sauces and pickles: the door is the warmest part of the fridge"],
+        ["Freezer", "Frozen food, ice, and anything you won’t use within a few days"]])
+    both = c.has("f1") and c.has("f2")
+    return dict(
+        answer=("A fridge is essential because the bacteria that cause food poisoning multiply fastest between 5°C and 60°C, and an Indian kitchen sits in that "
+                "range all year. Keep your fridge at <strong>4°C or colder</strong> and the freezer at <strong>−18°C</strong>, put cooked food away within two hours "
+                "(one hour on a day above 32°C), and eat leftovers within three to four days. "
+                f"Rentilla’s fridges are on rent from <strong>{price_from(c, ['f1', 'f2'])} a month</strong>, delivered and installed free."),
+        sections=[
+            ("why", "Why a fridge is essential in an Indian kitchen",
+             f"<p>Food poisoning bacteria grow and multiply fastest between 5°C and 60°C, a range known as the danger zone ({ext(SRC['danger_zone'], 'Better Health Channel')}). "
+             "Room temperature in an Indian kitchen is inside that range all year, and in summer it’s well inside it.</p>"
+             "<p>That’s why the US Food and Drug Administration says food that needs refrigeration shouldn’t sit at room temperature for more than two hours, "
+             f"or one hour when it’s above 32°C ({ext(SRC['fda_storage'], 'FDA')}). On a Delhi summer afternoon, that means an hour.</p>"
+             "<p>A fridge buys you time. Milk, curd, cooked dal, sabzi, rice and cut fruit keep for days instead of hours, so you cook less often and throw away less.</p>"),
+            ("temperature", "The right fridge temperature", temps
+             + f"<p>Fridge and freezer temperatures from the {ext(SRC['fda_storage'], 'FDA')}; the danger zone from {ext(SRC['danger_zone'], 'Victoria’s Better Health Channel')}.</p>"
+               "<p>Fridges often run warmer than people think. When Food Standards Scotland monitored home fridges, more than half averaged between 5°C and 11°C "
+               f"({ext(SRC['frost_survey'], 'Food Standards Scotland')}). A cheap fridge thermometer on the middle shelf tells you where yours stands.</p>"
+               "<p><b>Setting the dial:</b> single door fridges have a thermostat dial inside, and on most of them a higher number means colder. Start in the middle, "
+               "check the thermometer the next day, and turn it up a step in peak summer if the fridge reads above 4°C.</p>"),
+            ("where", "What to keep where", shelves
+             + f"<p>Keep raw food below cooked and ready-to-eat food, and keep everything covered ({ext(SRC['danger_zone'], 'Better Health Channel')}). "
+               f"Don’t pack the fridge so tightly that air can’t move around the food ({ext(SRC['fda_storage'], 'FDA')}).</p>"),
+            ("leftovers", "How long leftovers keep",
+             "<ul><li><b>Cool it fast.</b> Don’t leave cooked food out for more than two hours. Split big batches of dal, rice or sabzi into smaller, shallow containers "
+             "so they cool quickly, then refrigerate them.</li>"
+             f"<li><b>Eat leftovers within three to four days,</b> and freeze anything you won’t finish by then ({ext(SRC['leftovers'], 'USDA')}).</li>"
+             f"<li><b>Reheat until steaming hot,</b> and reheat only what you’ll eat. Our {c.gl('is-microwave-cooking-safe', 'microwave guide')} explains how.</li>"
+             "<li><b>When in doubt, throw it out.</b> Smell and looks don’t tell you whether food is safe.</li></ul>"),
+            ("power-cut", "Power cuts: what’s still safe",
+             "<p>Keep the doors shut. A closed fridge keeps food safe for about four hours without power; a full freezer holds for about 48 hours and a half-full one "
+             f"for about 24 ({ext(SRC['outage'], 'FoodSafety.gov')}). After four hours without power, throw away perishable food from the fridge, such as cooked food, "
+             "milk, meat and eggs.</p>"),
+            ("rentilla-fridges", "Rentilla’s fridges: single door or double door",
+             cards(c, ["f1", "f2"], {"f1": "About 190 litres, glass shelves: for 1–2 people", "f2": "Separate freezer: for families"})
+             + "<p>A single door fridge suits one or two people who mostly keep milk, curd, vegetables and leftovers. Choose a double door if you’re a family, "
+               f"freeze a lot or store meat. Our {c.gl('fridge-on-rent-delhi', 'fridge rental guide')} compares them in detail.</p>"),
+            ("using", "Getting the most from a rented fridge",
+             "<ul><li>Leave a few inches of space behind and beside it so it can release heat.</li>"
+             f"<li>Keep the door seals (gaskets), shelves and trays clean ({ext(SRC['fssai_fridge'], 'FSSAI')}), and check that the door shuts firmly.</li>"
+             "<li>Defrost a single door fridge when the ice in the freezer gets thick: switch it off, empty it and let the ice melt.</li>"
+             "<li>Open the door only as long as you need to, especially in summer.</li>"
+             "<li>If it stops cooling, leaks or makes an unusual noise, message us. Repairs are free while you rent.</li></ul>"),
+            ("rent", "Renting a fridge from Rentilla",
+             ex_rent(c, ["f1", "f2"], "Rentilla’s fridges", "We deliver it, set it up and check that it’s cooling.", "fridge-on-rent-delhi", "renting a fridge in Delhi")),
+            ("areas", "Where we deliver", areas(c, "fridges")),
+        ],
+        faqs=[
+            ("What temperature should my fridge be?",
+             "4°C or colder, with the freezer at −18°C. Food poisoning bacteria multiply fastest between 5°C and 60°C, so a fridge running warmer than 5°C isn’t keeping food safe for long."),
+            ("How long can cooked food stay in the fridge?",
+             "Three to four days for most leftovers. Refrigerate cooked food within two hours, or one hour on a day above 32°C, and freeze what you won’t eat in time."),
+            ("Is food in the fridge safe after a power cut?",
+             "If the door stayed shut, food in the fridge stays safe for about four hours. A full freezer holds for about 48 hours and a half-full one for about 24. "
+             "After four hours without power, throw away perishable food from the fridge."),
+            ("Should I rent a single door or double door fridge?",
+             (f"A single door (about 190 litres, {c.R('f1')} a month) suits one or two people. A double door ({c.R('f2')} a month) has a separate freezer and suits families."
+              if both else "A single door suits one or two people; a double door, with a separate freezer, suits families.")),
+            price_faq(c, ["f1", "f2"], "a fridge"),
+        ])
+
+# --------------------------------------------------------------------------------------------- washing machine
+def g_wm_howto(c):
+    wm2 = f" A fully automatic one is {c.R('wm2')} a month." if c.has("wm2") else ""
+    return dict(
+        answer=("To use a semi-automatic washing machine, fill the wash tub about two-thirds with water, add detergent, load the clothes and set the wash timer. "
+                "Drain, rinse in clean water, then move the clothes to the spin tub, close the lid and set the spin timer. "
+                f"Rentilla’s 6 kg semi-automatic machine is on rent for <strong>{c.R('wm1')} a month</strong>, delivered and installed free.{wm2}"),
+        sections=[
+            ("why", "Why a washing machine is worth having",
+             "<p>Washing by hand takes time and effort every few days, and hand-wrung clothes take a long time to dry in the monsoon. A machine’s spin tub squeezes out much "
+             f"more water; in humid months a weak spin leaves clothes damp and slow to dry ({ext(SRC['wm_spin'], 'Intex')}).</p>"
+             "<p>A semi-automatic machine also works where water pressure is low or supply is irregular, because you can fill it with a hose or a bucket "
+             f"({ext(SRC['wm_steps'], 'Bajaj Finserv')}).</p>"),
+            ("before", "Before you start",
+             "<ul><li><b>Sort the clothes:</b> whites, colours and delicates separately, and check the care labels.</li>"
+             "<li><b>Empty the pockets</b> and close zips and hooks.</li>"
+             "<li><b>Don’t overload.</b> A 6 kg machine takes 6 kg of dry clothes, and clothes need room to move around to get clean "
+             f"({ext(SRC['wm_load'], 'Vijay Sales')}).</li>"
+             "<li><b>Place it near a tap and a drain,</b> on a level floor, plugged into an earthed socket, with the drain hose hanging into the drain.</li></ul>"),
+            ("steps", "How to use a semi-automatic washing machine, step by step",
+             "<ol><li><b>Set the knob to wash.</b> Turn the drain selector to ‘wash’ so the water stays in the tub.</li>"
+             f"<li><b>Fill the wash tub about two-thirds</b> with water, through the inlet hose or with a bucket ({ext(SRC['wm_fill'], 'Croma')}).</li>"
+             f"<li><b>Add detergent</b> straight into the water in the wash tub ({ext(SRC['wm_steps'], 'Bajaj Finserv')}), in the amount on the pack.</li>"
+             "<li><b>Add the clothes</b> and choose a wash program, such as gentle, normal or strong.</li>"
+             "<li><b>Set the wash timer.</b> Timers usually run up to about 15 minutes; use less for lightly soiled clothes and more for dirty ones "
+             f"({ext(SRC['wm_manual'], 'a typical user manual')}).</li>"
+             "<li><b>Drain.</b> Turn the knob to ‘drain’ and let the dirty water out.</li>"
+             "<li><b>Rinse.</b> Set it back to wash, refill with clean water, run the wash for a few minutes and drain again. Repeat if the water still looks soapy.</li>"
+             "<li><b>Spin.</b> Move the clothes into the spin tub and spread them evenly so the machine doesn’t shake "
+             f"({ext(SRC['wm_twin'], 'Croma')}). Put the inner cover on, close the lid and set the spin timer for a few minutes.</li>"
+             f"<li><b>Wait for the spin tub to stop</b> completely before you open it or reach in ({ext(SRC['wm_care'], 'Intex')}).</li>"
+             "<li><b>Finish up.</b> Hang the clothes, switch off and unplug, and leave both lids open for a while so the tubs dry and don’t smell.</li></ol>"),
+            ("fully-automatic", "If you have a fully automatic machine",
+             "<p>A fully automatic machine does all of this by itself. Load the clothes, add detergent to the dispenser, choose a program and press start: it fills, washes, "
+             "rinses and spins without you moving anything. It needs a tap connection and a drain where it stands, and a detergent made for automatic machines.</p>"
+             f"<p>Not sure which suits you? Our {c.gl('washing-machine-on-rent-delhi', 'washing machine rental guide')} compares semi and fully automatic machines.</p>"),
+            ("care", "Cleaner clothes and a fresher machine",
+             f"<ul><li><b>Clean the lint filter</b> every few washes ({ext(SRC['wm_care'], 'Intex')}).</li>"
+             "<li><b>Use the right amount of detergent.</b> More doesn’t clean better; it leaves residue that needs extra rinsing.</li>"
+             "<li><b>Go gently with delicates</b> and follow the care label.</li>"
+             "<li><b>Leave the lids open</b> after each wash so the tubs dry out.</li>"
+             "<li><b>If it leaks, won’t drain or won’t spin,</b> stop and message us. Repairs are free while you rent.</li></ul>"),
+            ("rentilla-machines", "Rentilla’s washing machines",
+             cards(c, ["wm1", "wm2"], {"wm1": "6 kg, on wheels, multiple wash programs", "wm2": "Fully automatic: load it and go"})),
+            ("rent", "Renting a washing machine from Rentilla",
+             ex_rent(c, ["wm1", "wm2"], "Rentilla’s washing machines", "We deliver it, connect it and check that it fills, washes and drains.",
+                     "washing-machine-on-rent-delhi", "renting a washing machine in Delhi")),
+            ("areas", "Where we deliver", areas(c, "washing machines")),
+        ],
+        faqs=[
+            ("How much water should I fill in a semi-automatic washing machine?",
+             "About two-thirds of the wash tub, or the level your machine’s manual recommends for the size of the load."),
+            ("How long should I set the wash timer?",
+             "Most semi-automatic timers go up to about 15 minutes. Use a shorter wash for lightly soiled clothes and the full time for heavily soiled ones, then spin for a few minutes."),
+            ("Can I fill a semi-automatic machine with a bucket?",
+             "Yes. You can fill the wash tub with a hose or a bucket, which is why semi-automatic machines work well where water pressure is low."),
+            ("Why does my washing machine shake during the spin?",
+             "Usually because the clothes are bunched on one side of the spin tub. Stop it, spread the clothes evenly and start the spin again."),
+            price_faq(c, ["wm1", "wm2"], "a washing machine"),
+        ])
+
+# --------------------------------------------------------------------------------------------- geyser
+def g_geyser_power(c):
+    k15, k25 = kwh_heat(15, 15, 45), kwh_heat(25, 15, 45)
+    mins = round(k15 / 2 * 60)
+    u1 = k15 * 30
+    rows = [[label, f"about {k15 * n * 30:.0f}"] + [inr(k15 * n * 30 * r) for r in EX_RATES]
+            for n, label in ((1, "1 tankful"), (2, "2 tankfuls"), (3, "3 tankfuls"))]
+    cost = ("<p>For a 15-litre tank heated from 15°C to 45°C, at three of Delhi’s slab rates:</p>"
+            + table(["Hot water a day", "Units a month", "At ₹3", "At ₹4.50", "At ₹6.50"], rows))
+    slabs = table(["Units used in the month", "Energy charge per unit"], [[a, f"₹{r:.2f}"] for a, r in DELHI_SLABS])
+    return dict(
+        answer=(f"Heating a 15-litre geyser tank from 15°C to 45°C takes about {k15:.1f} kWh, which is half a unit of electricity. One tankful a day comes to about "
+                f"<strong>{u1:.0f} units a month</strong>: roughly {inr(u1 * 3)} to {inr(u1 * 6.5)} at Delhi’s slab rates, before fixed charges and surcharges. "
+                "Colder water, a hotter setting or leaving it on all day push that up. "
+                f"Rentilla’s wall-mount geyser is on rent for <strong>{c.R('gy')} a month</strong>, installed free."),
+        sections=[
+            ("why", "Why a geyser is essential in a Delhi winter",
+             "<p>From December to February, the water in rooftop tanks and pipes gets cold, and a cold bath at 7 a.m. is nobody’s idea of fun. A storage geyser heats "
+             "a tankful in minutes and keeps it hot for hours, so a family can bathe one after another in the morning.</p>"
+             "<p>It’s also often the biggest addition to a winter electricity bill, so it’s worth knowing what it uses.</p>"),
+            ("units", "How much electricity a geyser uses",
+             "<p>The energy depends on how much water you heat and by how many degrees, not on the brand. Heating a litre of water by 1°C takes about 4.2 kilojoules, so:</p>"
+             f"<ul><li>A <b>15-litre tank</b> heated from 15°C to 45°C needs about <b>{k15:.2f} kWh</b>, about half a unit.</li>"
+             f"<li>A <b>25-litre tank</b> needs about {k25:.2f} kWh for the same job.</li>"
+             f"<li>With a 2,000-watt heating element, common on 15-litre geysers, a full 15-litre tank heats in about {mins} minutes.</li></ul>"
+             "<p>Two things add to that. Colder winter water needs more heat, and a geyser left switched on keeps replacing the heat its tank loses. "
+             "In a test of 25-litre storage geysers published by India’s Department of Consumer Affairs, every model lost less than about 0.7 kWh over 24 hours while standing "
+             f"({ext(SRC['standing_loss'], 'Department of Consumer Affairs')}).</p>"),
+            ("cost", "What a geyser costs to run in Delhi", cost
+             + "<p>Which column applies depends on your home’s total use for the month, not just the geyser: Delhi charges by slab, so the geyser’s units cost "
+               "whatever your top slab costs.</p>" + slabs
+             + f"<p>Energy charges for Delhi homes ({ext(SRC['delhi_tariff'], 'Housing.com')}). Your bill also adds fixed charges, a power purchase adjustment charge (PPAC) "
+               "and taxes. Delhi’s power subsidy has made the first 200 units free for households that opt in, with half off for homes using 201–400 units, so check "
+               "what your bill shows. In winter, a geyser can be what pushes a home over 200 units.</p>"),
+            ("save", "How to cut your geyser’s bill",
+             "<ul><li><b>Switch it on 15–20 minutes before you need hot water</b> and off when you’re done, instead of leaving it on all day.</li>"
+             "<li><b>Heat it only as hot as you need.</b> If your geyser has a temperature knob, a lower setting uses less power and is safer.</li>"
+             "<li><b>Bathe one after another</b> so one heating serves the whole family before the tank cools.</li>"
+             "<li><b>Use a bucket:</b> a bucket bath uses less hot water than a long shower.</li>"
+             "<li><b>Fix dripping hot taps:</b> every drip is water you paid to heat.</li>"
+             f"<li><b>Look for the BEE star label:</b> electric storage geysers sold in India carry one, and more stars mean less heat lost ({ext(SRC['bee'], 'BEE')}).</li></ul>"),
+            ("safety", "Use it safely",
+             "<p>Make sure the geyser’s power point is earthed and protected by an MCB, and switch it off if you see a leak or the water comes out far too hot. "
+             f"Our {c.gl('geyser-on-rent-delhi', 'geyser rental guide')} covers installation and safety in more detail.</p>"),
+            ("rentilla-geyser", "Rentilla’s wall-mount geyser",
+             cards(c, ["gy"], {"gy": "Wall-mounted, fast heating, installed free"})
+             + "<p>Our 6-month plan covers a whole winter: rent it in October and it runs to March, then keep it month to month or return it.</p>"),
+            ("rent", "Renting a geyser from Rentilla",
+             ex_rent(c, ["gy"], "Rentilla’s wall-mount geyser", "We mount it, connect it to your water lines and check that it heats.",
+                     "geyser-on-rent-delhi", "renting a geyser in Delhi")),
+            ("areas", "Where we deliver", areas(c, "geysers")),
+        ],
+        faqs=[
+            ("How many units does a geyser use in a day?",
+             f"Heating a 15-litre tank from 15°C to 45°C takes about {k15:.1f} kWh, about half a unit. A home that heats one to three tankfuls a day uses about half a unit "
+             "to one and a half units a day, plus some heat lost if the geyser is left on."),
+            ("How long does a geyser take to heat water?",
+             f"A 15-litre geyser with a 2,000-watt element takes about {mins} minutes to heat a full tank from 15°C to 45°C. Colder water takes longer."),
+            ("Should I leave the geyser on all day?",
+             "No. A switched-on geyser keeps reheating to replace the heat its tank loses. Switch it on 15–20 minutes before you need hot water and off afterwards."),
+            ("How much does a geyser add to an electricity bill in Delhi?",
+             f"About {u1:.0f} units a month for one tankful a day: roughly {inr(u1 * 3)} at ₹3 a unit to {inr(u1 * 6.5)} at ₹6.50, before fixed charges, PPAC and taxes."),
+            price_faq(c, ["gy"], "a geyser"),
+        ])
+
+# --------------------------------------------------------------------------------------------- gas stove
+def g_lpg_save(c):
+    return dict(
+        answer=("You can make an LPG cylinder last longer by cooking in a pressure cooker, soaking dal and rice first, covering your pans, turning the flame down once "
+                "food boils, matching the burner to the vessel and keeping the burners clean so the flame burns blue. Pressure cooking alone saves about 20% of the gas "
+                "for rice and about half for soaked pulses and vegetables, according to Petroleum Conservation Research Association figures. "
+                f"Rentilla’s 2 and 3 burner stoves come with a safety pipe and regulator, on rent from <strong>{price_from(c, ['g2', 'g3'])} a month</strong>."),
+        sections=[
+            ("why", "Why saving LPG is worth the effort",
+             "<p>The gas stove is the one appliance an Indian kitchen uses every day, so small habits add up over a cylinder. The same habits cut cooking time, "
+             "and a well-kept stove with clean burners is safer to use.</p>"),
+            ("tips", "10 ways to save LPG gas",
+             "<ol><li><b>Use a pressure cooker.</b> Pressure cooking saves about 20% of the gas on rice, 46% on soaked pulses and 50–70% on vegetables "
+             f"({ext(SRC['pcra_pressure'], 'PCRA figures, via SuperGas')}). Indian Oil suggests separators so rice, dal and vegetables cook together "
+             f"({ext(SRC['ioc_cooker'], 'Free Press Journal')}).</li>"
+             "<li><b>Soak first.</b> Soaked dal, rajma, chana and rice cook faster.</li>"
+             "<li><b>Cover the pan.</b> A lid keeps the heat in and food cooks sooner.</li>"
+             "<li><b>Turn the flame down once it boils.</b> A rolling boil doesn’t cook food faster than a steady simmer.</li>"
+             "<li><b>Keep the flame under the vessel.</b> Flames licking up the sides mean the flame is too high "
+             f"({ext(SRC['flame_size'], 'Free Press Journal')}). Use the small burner for small pans.</li>"
+             "<li><b>Use wide, flat-bottomed vessels,</b> which sit over more of the flame.</li>"
+             f"<li><b>Keep burners clean</b> so you get a blue flame ({ext(SRC['blue_flame'], 'Sri Lanka Sustainable Energy Authority')}).</li>"
+             "<li><b>Get everything ready before you light the stove:</b> chopped, measured and within reach.</li>"
+             "<li><b>Use only as much water as you need.</b> Extra water is extra gas to boil it.</li>"
+             "<li><b>Switch off a minute early</b> and let the heat in the vessel finish the job.</li></ol>"),
+            ("flame", "What your flame colour tells you",
+             "<p>A healthy LPG flame is blue. A yellow or orange flame means the gas isn’t burning completely, usually because food or grease is blocking the burner holes "
+             f"({ext(SRC['yellow_flame'], 'DeshGujarat')}). You waste gas, blacken your pans with soot and get less heat, and gas that burns poorly gives off more "
+             "carbon monoxide, so keep the kitchen ventilated.</p>"),
+            ("clean", "How to clean gas stove burners",
+             "<ol><li>Turn off the burners and the regulator, and let everything cool.</li>"
+             "<li>Lift off the pan supports and the burner caps.</li>"
+             "<li>Soak the caps in warm soapy water for 15–20 minutes.</li>"
+             "<li>Scrub them with an old toothbrush, and clear any blocked holes with a pin.</li>"
+             "<li>Rinse and dry them completely before you put them back: a wet burner won’t light evenly.</li>"
+             "<li>Wipe the stove top, without letting water run into the burner openings.</li>"
+             "<li>Light each burner and check for an even blue flame. If it stays yellow or uneven, message us.</li></ol>"),
+            ("safety", "Gas safety in brief",
+             "<p>Use the safety pipe that comes with the stove, keep it away from the flame, and turn the regulator off after cooking and at night. If you smell gas, "
+             "don’t touch any electrical switch: turn off the regulator, open the doors and windows, and call the LPG emergency helpline, 1906 "
+             f"({ext(SRC['lpg'], 'PMUY consumer guidance')}). There’s more in our {c.gl('gas-stove-on-rent-delhi', 'gas stove rental guide')}.</p>"),
+            ("rentilla-stoves", "Rentilla’s 2 and 3 burner stoves",
+             cards(c, ["g2", "g3"], {"g2": "With safety pipe and regulator", "g3": "With safety pipe and regulator: for family cooking"})
+             + "<p>You’ll need your own LPG connection: the cylinder comes from your gas distributor. If your flat has piped natural gas (PNG), tell us before delivery, "
+               "because stoves made for LPG need different burner jets to run on PNG.</p>"),
+            ("rent", "Renting a gas stove from Rentilla",
+             ex_rent(c, ["g2", "g3"], "Rentilla’s gas stoves", "Each comes with a safety pipe and regulator.", "gas-stove-on-rent-delhi", "renting a gas stove in Delhi")),
+            ("areas", "Where we deliver", areas(c, "gas stoves")),
+        ],
+        faqs=[
+            ("How can I make my LPG cylinder last longer?",
+             "Cook in a pressure cooker, soak dal and rice, cover your pans, turn the flame down once food boils, match the burner to the vessel and keep the burners clean."),
+            ("Why is my gas stove flame yellow?",
+             "Usually because the burner holes are blocked and the gas isn’t burning completely. Clean the burner caps; if the flame stays yellow, get the stove checked."),
+            ("How much gas does a pressure cooker save?",
+             "According to PCRA figures, about 20% on rice, 46% on soaked pulses and 50–70% on vegetables, compared with cooking in an open pan."),
+            ("Does Rentilla’s stove come with an LPG cylinder?",
+             "No. You need your own LPG connection from a gas distributor. The stove comes with a safety pipe and regulator."),
+            price_faq(c, ["g2", "g3"], "a gas stove"),
+        ])
+
+# --------------------------------------------------------------------------------------------- microwave
+def g_mw_safe(c):
+    myths = table(["Myth", "Fact"], [
+        ["Microwaved food becomes radioactive", f"It doesn’t. The microwaves are absorbed by the food and turned into heat ({ext(SRC['epa_mw'], 'US EPA')})."],
+        ["Microwaves leak out while it runs", "Ovens are built to keep the microwaves inside, and safety interlocks switch them off when the door opens. "
+         f"Only a damaged door, hinge or seal is a concern ({ext(SRC['fda_mw'], 'FDA')})."],
+        ["Microwaves cook food from the inside out", "They heat the outer layer first, and the heat then spreads to the centre. That’s why stirring and standing time matter."],
+        ["Any bowl will do", "Use glass, ceramic or plastic marked microwave-safe. Never steel, foil or plates with metallic rims."]])
+    return dict(
+        answer=("Yes, microwave cooking is safe. A microwave oven heats food with non-ionising radiation that doesn’t make food radioactive, and safety interlocks stop "
+                "the microwaves the moment the door opens. The real risks are burns from overheated food or liquids and food that’s heated unevenly, which you avoid by "
+                "stirring, letting it stand and checking it’s steaming hot. "
+                f"Rentilla’s microwave oven is on rent for <strong>{c.R('mw')} a month</strong>."),
+        sections=[
+            ("why", "Why a microwave earns its place in the kitchen",
+             "<p>A microwave reheats last night’s dal in a couple of minutes, defrosts frozen food and steams vegetables with no pan to wash. For students and working "
+             "people, it turns a fridge full of leftovers into quick meals, and it saves gas for the cooking that needs a flame.</p>"),
+            ("myths", "Microwave myths and facts", myths
+             + f"<p>Most injuries from microwave ovens are burns from overheated food or liquids ({ext(SRC['epa_mw'], 'US EPA')}), which is where the care below comes in.</p>"),
+            ("reheat", "How to reheat food safely in a microwave",
+             f"<ul><li><b>Cover the dish loosely</b> so steam can escape, and don’t let plastic wrap touch the food ({ext(SRC['ucsf_mw'], 'UCSF')}).</li>"
+             "<li><b>Stir or turn the food halfway through:</b> microwaves heat unevenly.</li>"
+             f"<li><b>Let it stand for a few minutes</b> after the beep, because cooking carries on while it stands ({ext(SRC['clemson_mw'], 'Clemson University')}).</li>"
+             "<li><b>Reheat leftovers until steaming hot</b> all the way through, 74°C if you have a food thermometer, and reheat them only once "
+             f"({ext(SRC['hc_mw'], 'Health Canada')}).</li>"
+             f"<li><b>Don’t overheat water or milk</b> in a smooth cup: superheated liquid can erupt and scald ({ext(SRC['fda_mw'], 'FDA')}).</li>"
+             f"<li><b>Don’t warm baby bottles or baby food</b> in a microwave ({ext(SRC['ucsf_mw'], 'UCSF')}).</li></ul>"
+             f"<p>Storing the food right matters as much as reheating it: our {c.gl('fridge-temperature-food-safety', 'fridge and food safety guide')} covers how long leftovers keep.</p>"),
+            ("what-to-make", "What you can make in a solo microwave",
+             "<p>A solo microwave heats, reheats, defrosts and cooks simple dishes. Everyday uses:</p>"
+             "<ul><li>Reheating dal, sabzi, rice and rotis (sprinkle a little water on rice and cover it)</li>"
+             "<li>Steaming vegetables or boiling potatoes in a covered bowl with a little water</li>"
+             "<li>Quick poha, upma or instant noodles in a deep microwave-safe bowl</li>"
+             "<li>Scrambled eggs, stirred every 30 seconds (never microwave an egg in its shell: it can burst)</li>"
+             "<li>Defrosting frozen food, which you then cook straight away</li></ul>"
+             "<p>For baking or grilling you need a convection or grill model; ours is a solo microwave for heating and quick cooking.</p>"),
+            ("care", "Keeping your microwave safe and clean",
+             "<ul><li>Never run it empty.</li>"
+             "<li>No steel utensils, foil or plates with metallic rims.</li>"
+             "<li>Wipe spills after each use. To loosen dried splashes, heat a bowl of water with a slice of lemon for two or three minutes, then wipe.</li>"
+             "<li>Keep the vents clear and plug it into an earthed socket.</li>"
+             "<li>If the door doesn’t close properly, it sparks or it stops heating, stop using it and message us. Repairs are free while you rent.</li></ul>"),
+            ("rentilla-microwave", "Rentilla’s microwave oven",
+             cards(c, ["mw"], {"mw": "Solo microwave: heating, reheating and quick cooking"})
+             + f"<p>More on what’s included in our {c.gl('microwave-on-rent-delhi', 'microwave rental guide')}.</p>"),
+            ("rent", "Renting a microwave from Rentilla",
+             ex_rent(c, ["mw"], "Rentilla’s microwave oven", "We deliver it and check that it heats.", "microwave-on-rent-delhi", "renting a microwave in Delhi")),
+            ("areas", "Where we deliver", areas(c, "microwaves")),
+        ],
+        faqs=[
+            ("Is microwave food bad for health?",
+             "No. Microwaves don’t make food radioactive or toxic; they just heat it. Heat food evenly, use microwave-safe dishes and reheat leftovers until steaming hot."),
+            ("Is it safe to stand near a microwave while it runs?",
+             "A microwave in good condition keeps the microwaves inside. Don’t use one with a damaged door, hinge or seal, and avoid standing pressed up against it while it runs."),
+            ("Can I put steel utensils in a microwave?",
+             "No. Metal reflects microwaves and can spark. Use glass, ceramic or plastic marked microwave-safe."),
+            ("How do I reheat rice and dal in a microwave?",
+             "Cover them, add a splash of water to the rice, stir halfway and heat until steaming hot all the way through. Let them stand for a minute or two before eating."),
+            price_faq(c, ["mw"], "a microwave"),
+        ])
+
+# --------------------------------------------------------------------------------------------- air cooler
+def g_cooler_dengue(c):
+    return dict(
+        answer=("Empty, scrub and dry your air cooler’s tank once a week before you refill it. Dengue mosquitoes breed in clean standing water, and Delhi’s dengue "
+                "advisories ask every household to clean coolers weekly. Looked after like this, a cooler is one of the cheapest ways to cool a room in dry heat: evaporative "
+                "coolers use about a quarter of the energy of central air conditioning. "
+                f"Rentilla’s portable air cooler is on rent for <strong>{c.R('co')} a month</strong>."),
+        sections=[
+            ("why", "Why a cooler is essential in a dry Delhi summer",
+             "<p>A cooler cools air by evaporating water, which works best when the air is dry, like Delhi’s April-to-June heat. It also pulls in fresh outside air "
+             "instead of recirculating the same air. The US Department of Energy puts evaporative coolers at about a quarter of the energy use of central air "
+             f"conditioning ({ext(SRC['doe_evap'], 'US Department of Energy')}).</p>"
+             "<p>The catch: in humid weather they cool less and add moisture to the room, and their tanks need weekly care.</p>"),
+            ("dengue", "Coolers and dengue: why weekly cleaning matters",
+             "<p>The Aedes mosquito that spreads dengue breeds in clean, stagnant water, and an uncleaned cooler tank is an ideal spot. Aedes bites during the day and "
+             f"can fly up to about 400 metres ({ext(SRC['aedes'], 'NCVBDC, Government of India')}), so one neglected cooler can affect a whole building.</p>"
+             "<p>That’s why Delhi’s dengue advisories ask everyone to empty, scrub and dry coolers every week before refilling them, and to paint the inside of coolers "
+             f"before summer ({ext(SRC['dengue'], 'Delhi government advisory')}). Health departments often suggest one ‘dry day’ a week, usually Sunday, for the job "
+             f"({ext(SRC['dry_day'], 'district advisory')}).</p>"),
+            ("clean", "How to clean an air cooler, step by step",
+             "<ol><li>Switch off and unplug the cooler.</li>"
+             "<li>Drain the tank completely through the drain plug, or empty it.</li>"
+             "<li>Scrub the walls, base and corners of the tank with a brush and mild detergent: mosquito eggs stick to the sides.</li>"
+             "<li>Rinse with clean water and drain again.</li>"
+             "<li>Dry the tank completely with a cloth before refilling.</li>"
+             "<li>Rinse the cooling pads with water to wash off dust, and let them dry.</li>"
+             "<li>Check that the pump’s filter isn’t clogged.</li>"
+             "<li>Refill with fresh water, then switch on the fan and the pump.</li></ol>"),
+            ("use", "Getting more cooling from your cooler",
+             "<ul><li>Put it at or near an open window so it draws in fresh outside air, and keep a door or window open on the other side so humid air can escape.</li>"
+             f"<li>Run a ceiling fan with it to spread the cool air; our {c.gl('ceiling-fan-power-consumption', 'ceiling fan guide')} shows what a fan costs to run.</li>"
+             "<li>On humid monsoon days, use fan mode without water: wet pads only add moisture.</li>"
+             "<li>Keep the tank topped up, and switch off the pump when it runs low.</li></ul>"
+             f"<p>More tips, and when a cooler beats an AC, in our {c.gl('air-cooler-on-rent-delhi', 'air cooler rental guide')}.</p>"),
+            ("season-end", "At the end of summer",
+             "<p>When you stop using the cooler, drain it, scrub it and leave it completely dry. A cooler left with water in it can breed mosquitoes right through the "
+             "post-monsoon dengue season.</p>"),
+            ("rentilla-cooler", "Rentilla’s portable air cooler",
+             cards(c, ["co"], {"co": "Portable, no installation"})
+             + "<p>It needs no installation: plug it in and fill the tank. On our 6-month plan, a cooler rented in April covers the summer and the monsoon, to September.</p>"),
+            ("rent", "Renting an air cooler from Rentilla",
+             ex_rent(c, ["co"], "Rentilla’s portable air cooler", "We deliver it and check that the fan and pump work.", "air-cooler-on-rent-delhi", "renting an air cooler in Delhi")),
+            ("areas", "Where we deliver", areas(c, "coolers")),
+        ],
+        faqs=[
+            ("How often should I clean my air cooler?",
+             "Once a week: empty it, scrub the tank, dry it and refill it with fresh water. Delhi’s dengue advisories ask for this every week."),
+            ("Can dengue mosquitoes breed in a cooler?",
+             "Yes. The Aedes mosquito breeds in clean, stagnant water, and a cooler tank that isn’t emptied is an ideal spot."),
+            ("Does an air cooler work in the monsoon?",
+             "Less well. Coolers work by evaporation, which slows when the air is humid, and they add moisture to the room. On humid days, use fan mode without water."),
+            ("Does Rentilla’s cooler need installation?",
+             "No. It’s portable: plug it in, fill the tank and switch it on."),
+            price_faq(c, ["co"], "an air cooler"),
+        ])
+
+# --------------------------------------------------------------------------------------------- ceiling fans
+def g_fan_power(c):
+    w = 75
+    u10 = w * 10 * 30 / 1000
+    speeds = table(["Speed", "Regular fan", "BEE 5-star fan"], [
+        ["1", "14 W", "12 W"], ["2", "26 W", "24 W"], ["3", "39 W", "30 W"], ["4", "48 W", "40 W"], ["5 (top)", "76 W", "55 W"]])
+    rows = [[f"{h} hours", f"about {w * h * 30 / 1000:.0f}"] + [inr(w * h * 30 / 1000 * r) for r in EX_RATES] for h in (6, 10, 14)]
+    cost = (f"<p>For one {w} W fan at top speed, at three of Delhi’s slab rates:</p>"
+            + table(["Use a day", "Units a month", "At ₹3", "At ₹4.50", "At ₹6.50"], rows))
+    return dict(
+        answer=(f"A regular ceiling fan draws about {w} watts at top speed, so running one for 10 hours a day uses about <strong>{u10:.0f} units a month</strong>: "
+                f"roughly {inr(u10 * 3)}–{inr(u10 * 6.5)} at Delhi’s slab rates. At a lower speed it uses much less, and because fans cool people, not rooms, switching "
+                "them off in empty rooms is the easiest saving. "
+                f"Rentilla’s ceiling fans come as a set of two for <strong>{c.R('fan')} a month</strong>, installed free."),
+        sections=[
+            ("why", "Why ceiling fans are essential",
+             "<p>A ceiling fan doesn’t lower the room’s temperature. It moves air across your skin, which makes you feel cooler, and that makes it the cheapest cooling "
+             "there is. With a fan running, people with air conditioning can set the thermostat about 2°C (4°F) higher with no loss of comfort "
+             f"({ext(SRC['doe_fans'], 'US Department of Energy')}). With a cooler, a fan spreads the cool air around the room.</p>"),
+            ("watts", "How much power a ceiling fan uses", speeds
+             + f"<p>Typical figures for a 1200 mm fan, from a fan maker ({ext(SRC['fan_speeds'], 'Crompton')}). An older induction fan typically uses about 75 W at top "
+               f"speed, and improved designs bring that down to around 53 W ({ext(SRC['fan_ceew'], 'CEEW')}). BLDC fans can run on about 28–35 W "
+               f"({ext(SRC['fan_bldc'], 'Bajaj Finserv')}). Since January 2023, every ceiling fan sold in India must carry a BEE star label.</p>"),
+            ("cost", "What a fan costs to run in Delhi", cost
+             + f"<p>Delhi charges by slab, so a fan’s units cost whatever your top slab costs; our {c.gl('geyser-electricity-consumption', 'geyser electricity guide')} "
+               f"lists the slab rates and the power subsidy. Two fans running 10 hours a day use about {2 * u10:.0f} units a month.</p>"),
+            ("save", "How to save power with ceiling fans",
+             f"<ul><li><b>Switch fans off when you leave a room:</b> they cool people, not rooms ({ext(SRC['doe_fans'], 'US Department of Energy')}).</li>"
+             "<li><b>Use a lower speed when it’s enough.</b> At speed 3, a regular fan uses about half its top-speed power.</li>"
+             "<li><b>Mind the regulator.</b> Conventional fans control speed through capacitor or resistor-based regulators, which lose some power in the regulator "
+             f"itself ({ext(SRC['fan_regulator'], 'Department of Consumer Affairs')}).</li>"
+             "<li><b>Wipe the blades</b> every few weeks in dusty months; dust makes a fan work harder and wobble.</li>"
+             "<li><b>With an AC,</b> run the fan and set the AC about 2°C higher.</li>"
+             f"<li><b>With a cooler,</b> run the fan to spread the cool air. Keep the cooler clean, too: see our {c.gl('air-cooler-cleaning-dengue', 'cooler cleaning guide')}.</li></ul>"),
+            ("rentilla-fans", "Rentilla’s ceiling fans",
+             cards(c, ["fan"], {"fan": "A set of two, installed free"})
+             + f"<p>Our {c.gl('ceiling-fan-on-rent-delhi', 'ceiling fan rental guide')} explains what installation needs.</p>"),
+            ("rent", "Renting ceiling fans from Rentilla",
+             ex_rent(c, ["fan"], "A set of two Rentilla ceiling fans", "We install both and check that they run smoothly.", "ceiling-fan-on-rent-delhi",
+                     "renting ceiling fans in Delhi")),
+            ("areas", "Where we deliver", areas(c, "ceiling fans")),
+        ],
+        faqs=[
+            ("How many units does a ceiling fan use per day?",
+             f"A regular {w} W fan running 10 hours at top speed uses {w * 10 / 1000:.2f} units a day, about {u10:.0f} a month. A 5-star or BLDC fan uses less."),
+            ("Does a fan use less electricity at low speed?",
+             "Yes. A regular fan that draws about 76 W at top speed draws about 39 W at speed 3 and 14 W at speed 1."),
+            ("Should I leave the fan on when I leave the room?",
+             "No. Fans cool people, not rooms, so a fan in an empty room only adds to your bill."),
+            ("What is a BLDC fan?",
+             "A fan with a brushless DC motor and electronic speed control. BLDC fans can run on about 28–35 W at top speed, against about 75 W for an older induction fan."),
+            price_faq(c, ["fan"], "ceiling fans"),
+        ])
+
+# ---------------------------------------------------------------------------------------------
 # City guides: Haridwar. Local, informational posts that link to the city page (/rent/haridwar/), which
 # targets "furniture & appliances on rent in Haridwar" itself, so the two don't compete.
 # Facts are checked against the sources linked in each post (state and district sites where possible).
@@ -1020,7 +1532,7 @@ GUIDES = [
                          "TDS basics, what’s included and how renting works."),
          hero=("ro-water-purifier-on-rent-delhi", "Rex, Rentilla’s mascot, fitting a wall-mounted RO water purifier in a Delhi kitchen", "Our mascot Rex, fitting an RO water purifier."),
          related=["why-ro-water-is-essential", "fridge-on-rent-delhi", "washing-machine-on-rent-delhi"], body=g_ro),
-    dict(slug="why-ro-water-is-essential", kw="why RO water is essential", short="Why RO water is essential", label="RO water",
+    dict(slug="why-ro-water-is-essential", kind="explainer", kw="why RO water is essential", short="Why RO water is essential", label="RO water",
          title="Why RO Water Is Essential: Inside Rentilla’s 10-Stage RO", main="ro", items=["ro"], a_thing="the 10-stage RO water purifier",
          desc=lambda c: (f"Why RO water is essential in Delhi NCR, what boiling can’t remove, and how Rentilla’s 10-stage RO + UV + UF purifier works. "
                          f"On rent for {c.R('ro')}/month."),
@@ -1028,7 +1540,7 @@ GUIDES = [
                 "An actual photo from our stock: our RO + UV + UF purifier, sealed before delivery."),
          keywords=["why RO water is essential", "is RO water necessary", "10 stage RO water purifier", "RO water purifier on rent", "Delhi groundwater quality"],
          faq_h="RO water: FAQs", cta="Get 10-stage RO water at home", published="2026-12-22", modified="2026-12-22",
-         related=["ro-water-purifier-on-rent-delhi", "fridge-on-rent-delhi", "moving-to-haridwar-checklist"], body=g_ro_essential),
+         related=["ro-water-purifier-on-rent-delhi", "fridge-temperature-food-safety", "moving-to-haridwar-checklist"], body=g_ro_essential),
     dict(slug="geyser-on-rent-delhi", kw="geyser on rent in Delhi", short="Geyser on rent", label="Geyser",
          title="Geyser on Rent in Delhi: Price, Installation & Safety", main="gy", items=["gy"],
          desc=lambda c: (f"Wall-mount geyser on rent in Delhi NCR for {c.R('gy')}/month, installed free, with free repairs. "
@@ -1055,6 +1567,67 @@ GUIDES = [
                          "What installation needs and tips for your rented fans."),
          hero=None, related=["air-cooler-on-rent-delhi", "geyser-on-rent-delhi", "fridge-on-rent-delhi"], body=g_fans),
 ]
+# Appliance explainers ("why it matters + how to use ours"). `pair` is the rental guide each one links with, both ways.
+EX_DATE = "2026-12-23"
+GUIDES += [
+    dict(slug="fridge-temperature-food-safety", kind="explainer", pair="fridge-on-rent-delhi", kw="fridge temperature for food safety",
+         short="Fridge temperature and food safety", label="Fridge temperature", main="f1", items=["f1", "f2"], a_thing="a fridge",
+         title="Fridge Temperature & Food Safety: Why a Fridge Is Essential",
+         desc=lambda c: "The right fridge temperature, how long leftovers keep, what’s safe after a power cut and why a fridge is essential in an Indian summer.",
+         photo=("lg-single-door-fridge-wine", "Single door LG fridge from Rentilla’s rental stock", "An actual photo from our stock: one of our single door fridges."),
+         keywords=["fridge temperature", "fridge temperature for food safety", "how long leftovers last in fridge", "fridge on rent Delhi"],
+         faq_h="Fridge temperature and food safety: FAQs", cta="Keep your food fresh: rent a fridge", published=EX_DATE, modified=EX_DATE,
+         related=["fridge-on-rent-delhi", "is-microwave-cooking-safe", "why-ro-water-is-essential"], body=g_fridge_temp),
+    dict(slug="how-to-use-semi-automatic-washing-machine", kind="explainer", pair="washing-machine-on-rent-delhi", kw="how to use semi automatic washing machine",
+         short="How to use a semi-automatic washing machine", label="Using a washing machine", main="wm1", items=["wm1", "wm2"], a_thing="a washing machine",
+         title="How to Use a Semi-Automatic Washing Machine: Step by Step",
+         desc=lambda c: "How to use a semi-automatic washing machine step by step: how much water, wash and spin times, rinsing and care, plus fully automatic basics.",
+         keywords=["how to use semi automatic washing machine", "semi automatic washing machine steps", "spin tub", "washing machine on rent Delhi"],
+         faq_h="Using a washing machine: FAQs", cta="Ready for easier laundry?", published=EX_DATE, modified=EX_DATE,
+         related=["washing-machine-on-rent-delhi", "fridge-temperature-food-safety", "why-ro-water-is-essential"], body=g_wm_howto),
+    dict(slug="geyser-electricity-consumption", kind="explainer", pair="geyser-on-rent-delhi", kw="geyser electricity consumption",
+         short="Geyser electricity consumption", label="Geyser electricity", main="gy", items=["gy"], a_thing="a geyser",
+         title="Geyser Electricity Consumption: Units & Monthly Cost",
+         desc=lambda c: (f"How many units a geyser uses, what it costs on Delhi’s slab rates, and simple ways to cut your winter bill. "
+                         f"Rentilla’s geyser on rent for {c.R('gy')}/month."),
+         keywords=["geyser electricity consumption", "geyser units per day", "geyser electricity bill Delhi", "geyser on rent Delhi"],
+         faq_h="Geyser electricity: FAQs", cta="Hot water all winter", published=EX_DATE, modified=EX_DATE,
+         related=["geyser-on-rent-delhi", "ceiling-fan-power-consumption", "haridwar-weather-home-guide"], body=g_geyser_power),
+    dict(slug="how-to-save-lpg-gas", kind="explainer", pair="gas-stove-on-rent-delhi", kw="how to save LPG gas",
+         short="How to save LPG gas", label="Saving LPG", main="g2", items=["g2", "g3"], a_thing="a gas stove",
+         title="How to Save LPG Gas: Cooking Tips & Burner Care",
+         desc=lambda c: "How to save LPG gas: pressure cooking, soaking, the right flame and clean burners. What a yellow flame means and how to clean gas stove burners.",
+         keywords=["how to save LPG gas", "save cooking gas tips", "gas stove yellow flame", "clean gas stove burner", "gas stove on rent Delhi"],
+         faq_h="Saving LPG: FAQs", cta="Need a gas stove?", published=EX_DATE, modified=EX_DATE,
+         related=["gas-stove-on-rent-delhi", "is-microwave-cooking-safe", "fridge-temperature-food-safety"], body=g_lpg_save),
+    dict(slug="is-microwave-cooking-safe", kind="explainer", pair="microwave-on-rent-delhi", kw="is microwave cooking safe",
+         short="Is microwave cooking safe?", label="Microwave safety", main="mw", items=["mw"], a_thing="a microwave",
+         title="Is Microwave Cooking Safe? Facts, Myths & How to Use One",
+         desc=lambda c: "Is microwave cooking safe? Myths vs facts from health agencies, how to reheat food safely, what you can cook, and Rentilla’s microwave on rent.",
+         keywords=["is microwave cooking safe", "microwave myths", "how to reheat food in microwave", "microwave on rent Delhi"],
+         faq_h="Microwave safety: FAQs", cta="Quick, safe reheating at home", published=EX_DATE, modified=EX_DATE,
+         related=["microwave-on-rent-delhi", "fridge-temperature-food-safety", "how-to-save-lpg-gas"], body=g_mw_safe),
+    dict(slug="air-cooler-cleaning-dengue", kind="explainer", pair="air-cooler-on-rent-delhi", kw="how to clean air cooler",
+         short="Air cooler cleaning and dengue", label="Cooler cleaning", main="co", items=["co"], a_thing="an air cooler",
+         title="Air Cooler Cleaning & Dengue: Keep Your Cooler Safe",
+         desc=lambda c: "How to clean an air cooler step by step, why weekly cleaning stops dengue mosquitoes, and how to get more cooling from a cooler in a Delhi summer.",
+         keywords=["how to clean air cooler", "cooler dengue mosquito", "air cooler cleaning", "air cooler on rent Delhi"],
+         faq_h="Cooler cleaning: FAQs", cta="Beat the heat for less", published=EX_DATE, modified=EX_DATE,
+         related=["air-cooler-on-rent-delhi", "ceiling-fan-power-consumption", "haridwar-weather-home-guide"], body=g_cooler_dengue),
+    dict(slug="ceiling-fan-power-consumption", kind="explainer", pair="ceiling-fan-on-rent-delhi", kw="ceiling fan power consumption",
+         short="Ceiling fan power consumption", label="Fan electricity", main="fan", items=["fan"], a_thing="ceiling fans",
+         title="Ceiling Fan Power Consumption: Units, Cost & Tips",
+         desc=lambda c: "How many units a ceiling fan uses at each speed, what it costs to run in Delhi, and easy ways to save power, from regulators to BLDC fans.",
+         keywords=["ceiling fan power consumption", "fan units per day", "ceiling fan electricity cost", "BLDC fan", "ceiling fan on rent Delhi"],
+         faq_h="Ceiling fan electricity: FAQs", cta="Ceiling fans, installed free", published=EX_DATE, modified=EX_DATE,
+         related=["ceiling-fan-on-rent-delhi", "air-cooler-cleaning-dengue", "geyser-electricity-consumption"], body=g_fan_power),
+]
+# each rental guide links back to its explainer first
+for _x in GUIDES:
+    _r = next((g for g in GUIDES if g["slug"] == _x.get("pair")), None)
+    if _r and _x["slug"] not in _r["related"]:
+        _r["related"] = [_x["slug"]] + _r["related"][:2]
+
 # City guides: not tied to one product, so they're always published. `photo` is a real stock photo in img/real/ (1200×900).
 HW_DATE = "2026-12-22"
 GUIDES += [
@@ -1133,7 +1706,7 @@ SITE_CSS = (".sguide{font-size:14px;color:var(--mut);margin:-6px 0 16px}.sguide 
             ".cgh{font-size:20px;margin:22px 0 6px}.cguide{margin:0 0 6px;padding-left:1.2em}.cguide li{margin:.35em 0}.cguide a{color:var(--green);font-weight:600}")
 
 def section_links(cat, pre, items):
-    gs = [g for g in published(items) if cat_of(g, items) == cat]
+    gs = [g for g in published(items) if cat_of(g, items) == cat and g.get("kind") != "explainer"]
     if not gs: return ""
     return ('<p class="sguide">Renting guides: ' + " · ".join(f'<a href="{pre}blog/{g["slug"]}/">{E(g["label"])}</a>' for g in gs) + "</p>")
 
@@ -1146,7 +1719,7 @@ def city_block(slug, pre):
 
 def footer_nav(pre, items):
     # the site-wide footer lists the appliance guides; city guides are linked from their city page and the guides hub
-    gs = [g for g in published(items) if not g.get("city")]
+    gs = [g for g in published(items) if not g.get("city") and g.get("kind") != "explainer"]
     if not gs: return ""
     return ('<nav class="fcity" aria-label="Renting guides"><a href="' + pre + 'blog/">Renting guides</a>'
             + "".join(f'<a href="{pre}blog/{g["slug"]}/">{E(g["short"])}</a>' for g in gs) + "</nav>")
@@ -1167,6 +1740,7 @@ BLOG_CSS = """
 .lead figcaption,.duo figcaption{font-size:14px;color:var(--mut);margin-top:8px;grid-column:1/-1}
 .lead.small{max-width:420px;margin:18px 0}.lead.small img{background:#fff;border:1px solid var(--line)}
 .answer{background:var(--mint);border-radius:16px;padding:18px 20px;margin:0 0 22px}.answer p{margin:0;font-size:18px}
+.readnext{background:var(--mint);border-left:4px solid var(--green);border-radius:10px;padding:12px 16px;margin:6px 0 18px}
 .toc{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:0 0 8px}
 .toc b{display:block;margin-bottom:6px;font-size:15px}.toc ol{margin:0;padding-left:1.2em;columns:2 230px;column-gap:28px}.toc li{margin:.2em 0;font-size:15px;line-height:1.5}
 .pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin:18px 0}
@@ -1272,10 +1846,14 @@ def article(g, c, cfg, items, cities, css, font_preload, track_js, wa_svg):
         og_img, og_alt = f"{D}/img/og.jpg", "Rentilla: furniture and appliances on rent in Delhi NCR"
         preload = ""
     toc = "".join(f'<li><a href="#{sid}">{E(h)}</a></li>' for sid, h, _ in b["sections"]) + '<li><a href="#faq">FAQs</a></li>'
-    secs = "".join(f'<h2 id="{sid}">{E(h)}</h2>\n{content}\n' for sid, h, content in b["sections"])
+    blocks = [f'<h2 id="{sid}">{E(h)}</h2>\n{content}\n' for sid, h, content in b["sections"]]
+    ex = next((x for x in published(items) if x.get("pair") == g["slug"]), None)
+    if ex and blocks:
+        blocks.insert(1, f'<p class="readnext">Read next: <a href="{c.guide(ex["slug"])}">{E(ex["title"])}</a></p>\n')
+    secs = "".join(blocks)
     faqs = "".join(f"<h3>{E(q)}</h3><p>{E(a)}</p>" for q, a in b["faqs"])
     rel_g = [x for x in published(items) if x["slug"] in g["related"]]
-    rel = "".join(f'<a href="{c.guide(x["slug"])}">{E(x["title"])}<small>{E(x["city_name"]) + " guide" if x.get("city") else "Renting guide"}</small></a>' for x in rel_g)
+    rel = "".join(f'<a href="{c.guide(x["slug"])}">{E(x["title"])}<small>{E(x["city_name"]) + " guide" if x.get("city") else ("How-to guide" if x.get("kind") == "explainer" else "Renting guide")}</small></a>' for x in rel_g)
     if g.get("city"):
         cn = g["city_name"]
         cta = (f'<div class="cta"><h2>{E(g["cta"])}</h2><p>We deliver and install across {E(cn)}, free. No prepayment: you pay after everything is installed and working.</p>'
@@ -1328,9 +1906,10 @@ def hub(cfg, items, ctxs, css, font_preload, track_js, wa_svg):
     D = cfg["domain"]; pre = "../"; url = f"{D}/blog/"
     gs = published(items)
     cityg = [g for g in gs if g.get("city")]
-    appg = [g for g in gs if not g.get("city")]
+    expg = [g for g in gs if g.get("kind") == "explainer"]
+    appg = [g for g in gs if not g.get("city") and g.get("kind") != "explainer"]
     title = "Renting Guides for Delhi NCR & Haridwar | Rentilla" if cityg else "Appliance Rental Guides for Delhi NCR | Rentilla"
-    desc = ("Plain-English guides to renting a fridge, washing machine, RO purifier, geyser and more in Delhi NCR, plus guides to setting up home "
+    desc = ("Plain-English guides to renting and using a fridge, washing machine, RO purifier, geyser and more in Delhi NCR, plus guides to living "
             "in Haridwar." if cityg else
             "Plain-English guides to renting a fridge, washing machine, RO purifier, geyser and more in Delhi NCR: "
             "prices, what’s included and how to choose.")
@@ -1338,7 +1917,7 @@ def hub(cfg, items, ctxs, css, font_preload, track_js, wa_svg):
         c = ctxs[g["slug"]]
         if g.get("photo"):
             img = f'<img src="{pre}img/real/t/{g["photo"][0]}.webp" alt="{E(g["photo"][1])}" width="640" height="480" loading="lazy" decoding="async">'
-            eyebrow = f'{E(g["city_name"])} guide' if g.get("city") else f"From {c.R(g['main'])}/month"
+            eyebrow = f'{E(g["city_name"])} guide' if g.get("city") else ("How-to guide" if g.get("kind") == "explainer" else f"From {c.R(g['main'])}/month")
         elif g.get("hero"):
             img = f'<img src="{pre}img/blog/{g["hero"][0]}.webp" alt="{E(g["hero"][1])}" width="1024" height="576" loading="lazy" decoding="async">'
             eyebrow = f"From {c.R(g['main'])}/month"
@@ -1346,7 +1925,7 @@ def hub(cfg, items, ctxs, css, font_preload, track_js, wa_svg):
             it = c.item(g["main"])
             src = c._img(it, pre)
             img = f'<img class="fit" src="{src}" alt="{E(it["name"])} on rent" width="300" height="225" loading="lazy" decoding="async">'
-            eyebrow = f"From {c.R(g['main'])}/month"
+            eyebrow = "How-to guide" if g.get("kind") == "explainer" else f"From {c.R(g['main'])}/month"
         return (f'<a class="hcard" href="{g["slug"]}/">{img}<div><span class="eyebrow" style="align-self:start;margin:0">{eyebrow}</span>'
                 f'<h3>{E(g["title"])}</h3><p>{E(g["desc"](c))}</p><span>Read the guide →</span></div></a>')
     n = cfg["founder_name"]
@@ -1361,7 +1940,9 @@ def hub(cfg, items, ctxs, css, font_preload, track_js, wa_svg):
     body = (f'<div class="hub-intro"><p class="mut" style="font-size:18px">Practical guides to renting furniture and appliances, written by {E(n)}, '
             f'who delivers and installs them himself. Each one uses our real terms: one monthly plan, a refundable deposit of two months’ rent, '
             f'and payment only after installation.</p></div>'
-            f'{city_html}<div class="hubgrid">{"".join(hcard(g) for g in appg)}</div>')
+            f'{city_html}<div class="hubgrid">{"".join(hcard(g) for g in appg)}</div>'
+            + (f'<h2 id="how-to" class="hubh">Using your appliances</h2><p class="mut">Why each appliance matters, what it costs to run and how to get the most from it.</p>'
+               f'<div class="hubgrid">{"".join(hcard(g) for g in expg)}</div>' if expg else ""))
     h1 = "Renting <em>guides</em>" if cityg else "Appliance rental <em>guides</em>"
     hero = (f'<div class="crumb"><a href="{pre}">Home</a> / Guides</div><h1 style="font-size:clamp(34px,5vw,56px)">{h1}</h1>'
             f'<p class="byline"><span>By <a href="{pre}about/#founder">{E(n)}</a>, founder</span><span>{len(gs)} guides</span></p>')
