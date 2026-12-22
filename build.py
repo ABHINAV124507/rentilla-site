@@ -728,7 +728,8 @@ def page(city=None):
 <p>There is one simple monthly plan (6-month lock-in) with a refundable deposit of two months’ rent. No term plans, no confusing tiers.
 All repairs and maintenance are free throughout your rental.</p>
 <p>{also_p} For larger orders we can often go further too. Call or WhatsApp
-{ph1} or {ph2} and our team will build your package for {cn} within hours, not days.</p></div>
+{ph1} or {ph2} and our team will build your package for {cn} within hours, not days.</p>
+{blog.city_block(city["slug"], pre)}</div>
 <div class="wrap"><aside class="author" aria-label="About the author"><span class="mono" aria-hidden="true">{initials}</span>
 <p><small>Written by</small><b>{E(C["founder_name"])}</b>, founder of Rentilla, based in {E(C["founder_city"])}. {E(FOUNDER_SHORT)}
 <a href="{pre}about/#founder">More about {E(C["founder_name"].split()[0])}</a></p></aside></div></section>'''
