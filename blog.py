@@ -51,12 +51,23 @@ class Ctx:
         return m.group(1) if m else None
     # links
     def order(self, *ks): return f"{self.pre}order/?items={','.join(ks)}"
+    def order_in(self, city, *ks):
+        """The order page with the city already chosen (and items in the plan, if any)."""
+        return f"{self.pre}order/?city={city}" + (f"&amp;items={','.join(ks)}" if ks else "")
     def at(self, k): return f"{self.pre}#item-{k}"
+    def at_in(self, city, k): return f"{self.pre}rent/{city}/#item-{k}"
     def guide(self, slug): return f"{self.pre}blog/{slug}/"
+    def gl(self, slug, text):
+        """A link to another guide, only while that guide is published (its product is in the catalogue)."""
+        if not hasattr(self, "_pub"):
+            self._pub = {g["slug"] for g in published(list(self.live.values()))}
+        return f'<a href="{self.guide(slug)}">{text}</a>' if slug in self._pub else text
     def city(self, slug): return f"{self.pre}rent/{slug}/"
     def wa(self, text): return f"https://wa.me/{self.cfg['whatsapp']}?text=" + _q(text)
     @property
     def min_order(self): return rs(self.cfg["min_order"])
+    @property
+    def package_from(self): return rs(self.cfg.get("package_from", 2500))
 
 def rs(n): return f"₹{n:,}"
 def _q(s):
@@ -76,20 +87,33 @@ SRC = {
     "dengue": "https://edudel.nic.in/upload/upload_2025_26/22_27_dt_15042025.pdf",
 }
 
-def cards(c, keys, best=None):
-    """Price cards: photo, name, monthly rent, deposit and a booking link."""
+def cards(c, keys, best=None, city=None, where=""):
+    """Price cards: photo, name, monthly rent, deposit and a booking link (for a city, the city is preselected)."""
     best = best or {}
     out = []
     for k in keys:
         if not c.has(k): continue
         i = c.item(k)
+        href = c.order_in(city, k) if city else c.order(k)
         out.append(
-            f'<div class="pc"><img src="{c.img(k)}" alt="{E(i["name"])} on rent" width="300" height="225" loading="lazy" decoding="async">'
+            f'<div class="pc"><img src="{c.img(k)}" alt="{E(i["name"])} on rent{" in " + E(where) if where else ""}" width="300" height="225" loading="lazy" decoding="async">'
             f'<h3>{E(i["name"])}</h3>'
             + (f'<p class="pcb">{E(best[k])}</p>' if k in best else "")
             + f'<p class="pcp"><b>{c.R(k)}</b> / month</p><p class="pcd">Refundable deposit {c.D(k)} · 6-month lock-in</p>'
-            f'<a class="btn" href="{c.order(k)}">Book this</a></div>')
+            f'<a class="btn" href="{href}">Book this</a></div>')
     return f'<div class="pcards">{"".join(out)}</div>'
+
+def kit(c, rows, city):
+    """A sample set-up: each item (linked to its card on the city page), quantity and monthly rent, with the total.
+    Items that aren't in the live catalogue are left out. Returns (html, total)."""
+    lines, total = [], 0
+    for k, q in rows:
+        if not c.has(k): continue
+        p = c.p(k) * q
+        total += p
+        lines.append([f'<a href="{c.at_in(city, k)}">{E(c.name(k))}</a>', str(q), rs(p)])
+    lines.append(["Total", "", f"<b>{rs(total)}</b> a month"])
+    return table(["Item", "Qty", "Monthly rent"], lines), total
 
 def table(head, rows):
     th = "".join(f"<th scope=\"col\">{h}</th>" for h in head)
@@ -477,6 +501,372 @@ def g_fans(c):
             LOCKIN_FAQ("set of fans"), DEPOSIT_FAQ,
         ])
 
+# ---------------------------------------------------------------------------------------------
+# City guides: Haridwar. Local, informational posts that link to the city page (/rent/haridwar/), which
+# targets "furniture & appliances on rent in Haridwar" itself, so the two don't compete.
+# Facts are checked against the sources linked in each post (state and district sites where possible).
+# ---------------------------------------------------------------------------------------------
+HW = "haridwar"
+SRC.update({
+    "iie": "https://siidcul.com/integrated-industrial-estate-haridwar",
+    "bhel": "https://haridwar.nic.in/?p=23417",
+    "nigam": "https://nnharidwar.uk.gov.in/?p=6618",
+    "shivalik": "https://en.wikipedia.org/wiki/Shivalik_Nagar",
+    "ranipur": "https://en.wikipedia.org/wiki/Ranipur,_Uttarakhand",
+    "kankhal": "https://www.incredibleindia.gov.in/en/uttarakhand/haridwar/daksh-mahadev-temple-and-sati-kund",
+    "uop": "https://universityofpatanjali.com/Campus-Overview.php",
+    "kumbh": "https://deccanchronicle.com/nation/haridwar-kumbh-2027-to-be-held-from-january-14-to-april-20-1920343",
+    "kumbh_dates": "https://oneindia.com/india/kumbh-mela-2027-preparations-haridwar-012-7929357.html",
+    "kanwar": "https://www.businesstoday.in/india/story/kanwar-yatra-2026-delhi-haridwar-highway-reserved-for-kanwariyas-check-list-of-traffic-restrictions-here-545692-2026-07-29",
+    "tenant_act": "https://newsable.asianetnews.com/india/uttarakhand-police-to-enforce-strict-tenant-verification-boost-safety-articleshow-lid8dwe",
+    "tenant_portal": "https://policecitizenportal.uk.gov.in/Citizen/AboutCitizen.aspx",
+    "homestay_rules": "https://www.gktoday.in/uttarakhand-notifies-revised-homestay-rules/",
+    "utdb": "https://uttarakhandtourism.gov.in/",
+    "climate": "https://www.weather-atlas.com/en/india/haridwar-climate",
+    "imd": "https://city.imd.gov.in/citywx/city_weather.php?id=99918",
+})
+KUMBH = "14 January to 20 April 2027"
+HW_LOCKIN = ("How long do I have to rent for?",
+             "Six months is the minimum. After that you can keep the items month to month for as long as you like, or return them.")
+
+def hw_terms(c):
+    return (f"<p>In Haridwar the minimum order is {c.min_order} a month in rent, and a complete 1 BHK package from {c.package_from} a month already covers it. "
+            "Delivery, assembly and installation are free, repairs are free for as long as you rent, and you pay the first month’s rent and the refundable "
+            "deposit (two months’ rent) only once everything is installed and working. There is one plan: a 6-month lock-in, then month to month.</p>")
+
+def g_hw_areas(c):
+    k_html, k_total = kit(c, [("db66", 1), ("m63", 2), ("w2", 1), ("s3", 1), ("f1", 1), ("wm1", 1), ("g2", 1), ("fan", 1)], HW)
+    return dict(
+        answer=("The best area to live in Haridwar depends on where you work. <strong>Shivalik Nagar</strong> and the colonies around "
+                "<strong>BHEL Ranipur</strong> suit people working at SIDCUL or BHEL. <strong>Jwalapur</strong> puts the city’s busiest market on your doorstep, "
+                "<strong>Kankhal</strong> is older and more residential, and <strong>Bahadrabad</strong> works if you travel towards Roorkee. "
+                f"Wherever you settle, you can furnish the flat on rent, with complete packages from {c.package_from} a month."),
+        sections=[
+            ("how-to-choose", "How to choose an area in Haridwar",
+             f"<p>Haridwar is several towns grown into one. The municipality was formed in 1868 by merging Haridwar, Kankhal and Jwalapur "
+             f"({ext(SRC['nigam'], 'Nagar Nigam Haridwar')}). The BHEL township at Ranipur came up in the early 1960s, and the SIDCUL industrial estate next to it in the early 2000s, "
+             "about 10 km from the old city and its ghats. So the right area comes down to three questions:</p>"
+             "<ul><li><b>Where will you work?</b> If it’s SIDCUL or BHEL, living near Shivalik Nagar saves you a daily drive across the city. "
+             "If it’s in the old town, near the station or the ghats, look at Jwalapur, Kankhal or the city centre.</li>"
+             f"<li><b>How much crowd can you live with?</b> The lanes near Har Ki Pauri and the ghats fill up on bathing days and festivals, and the Kumbh Mela runs from {KUMBH}.</li>"
+             "<li><b>What do you need nearby?</b> Markets, schools, hospitals and a railway station. Around BHEL Ranipur, the nearest railway stations are Jwalapur and Haridwar.</li></ul>"),
+            ("shivalik-nagar", "Shivalik Nagar: closest to SIDCUL and BHEL",
+             f"<p>Shivalik Nagar was developed in the 1980s by the state housing board as a residential colony for BHEL employees. It sits right next to the SIDCUL "
+             f"Integrated Industrial Estate, about 10 km from Haridwar city ({ext(SRC['shivalik'], 'Wikipedia')}), and is laid out in residential clusters. "
+             "Being right next to the industrial estate, it is the most convenient base for people who work in its factories and offices.</p>"
+             "<ul><li><b>Good for:</b> SIDCUL and BHEL staff, shift workers, and families who want a planned colony.</li>"
+             "<li><b>Keep in mind:</b> you’re about 10 km from the station and the ghats, so trips into the old city take planning, especially on festival days.</li></ul>"
+             f"<p>Starting a job at the industrial estate? Read our guide to <a href=\"{c.guide('living-near-sidcul-haridwar')}\">living near SIDCUL Haridwar</a>.</p>"),
+            ("bhel-ranipur", "BHEL Ranipur: the township and around it",
+             f"<p>BHEL’s township at Ranipur was built around the company’s Haridwar works, which today has two plants: the Heavy Electrical Equipment Plant and "
+             f"the Central Foundry Forge Plant ({ext(SRC['bhel'], 'Haridwar district administration')}). The area has schools including Kendriya Vidyalaya BHEL and "
+             f"Delhi Public School Ranipur, and its nearest railway stations are Jwalapur and Haridwar ({ext(SRC['ranipur'], 'Wikipedia')}).</p>"
+             "<ul><li><b>Good for:</b> BHEL employees, and families who want schools close by.</li>"
+             "<li><b>Keep in mind:</b> housing inside public-sector townships is usually allotted to employees. If you don’t work for BHEL, look at the private colonies around it, such as Shivalik Nagar.</li></ul>"),
+            ("jwalapur", "Jwalapur: the busiest market",
+             "<p>Jwalapur is one of the three old towns that make up Haridwar, and it is the city’s main shopping and trading area. It has its own railway station "
+             "and is about 5 km from Shivalik Nagar, so it also works for people who are employed at SIDCUL but want shops, banks and services within walking distance.</p>"
+             "<ul><li><b>Good for:</b> everyday convenience: markets, banks and services nearby.</li>"
+             "<li><b>Keep in mind:</b> it’s busy. Look at the lane outside your building before you sign: a narrow lane makes moving in, and every delivery after that, harder.</li></ul>"),
+            ("kankhal", "Kankhal and Jagjeetpur: older and more residential",
+             f"<p>Kankhal, about 4 km from central Haridwar, is one of the city’s oldest neighbourhoods. It is known for the Daksh Mahadev temple and Sati Kund "
+             f"({ext(SRC['kankhal'], 'Incredible India')}), and for its ashrams and old havelis. Jagjeetpur is about 2 km from Kankhal.</p>"
+             "<ul><li><b>Good for:</b> families and long-stay residents who want a settled, residential feel close to the river.</li>"
+             "<li><b>Keep in mind:</b> the temple area gets very busy in Sawan and on Mahashivratri, and Mahashivratri on 6 March 2027 is also one of the Kumbh Mela’s three Amrit Snan days.</li></ul>"),
+            ("bahadrabad", "Bahadrabad and the Roorkee road",
+             f"<p>Bahadrabad sits on the Delhi–Haridwar highway between Haridwar and Roorkee. Patanjali Yogpeeth and the University of Patanjali are here, "
+             f"about 18 km from Haridwar and 12 km from Roorkee ({ext(SRC['uop'], 'University of Patanjali')}).</p>"
+             f"<ul><li><b>Good for:</b> people working or studying at Patanjali, and anyone who travels to <a href=\"{c.city('roorkee')}\">Roorkee</a> often.</li>"
+             "<li><b>Keep in mind:</b> it’s a highway location, so you’ll drive or take a bus for most errands, and the highway is crowded during the Kanwar Yatra every Sawan.</li></ul>"),
+            ("city-centre", "Near Har Ki Pauri and the station",
+             "<p>The old city between Haridwar Junction and Har Ki Pauri, around Upper Road, Moti Bazar and Bada Bazar, is the heart of Haridwar’s pilgrim trade. "
+             "Living here puts the station, the ghats and the old markets on your doorstep.</p>"
+             "<ul><li><b>Good for:</b> people working in hotels, ashrams, shops or travel, and anyone who wants to live close to the Ganga.</li>"
+             f"<li><b>Keep in mind:</b> it’s the most crowded part of the city on bathing days. If you’re moving in early 2027, plan the day around the "
+             f"{ext(SRC['kumbh_dates'], 'Kumbh Mela bathing dates')}.</li></ul>"),
+            ("compare", "Haridwar areas compared",
+             table(["Area", "Best for", "Keep in mind"], [
+                 ["Shivalik Nagar", "SIDCUL and BHEL staff, families", "About 10 km from the station and the ghats"],
+                 ["BHEL Ranipur", "BHEL employees, schools nearby", "Township housing is mostly for employees"],
+                 ["Jwalapur", "Markets and everyday services", "Busy streets: check the lane outside"],
+                 ["Kankhal and Jagjeetpur", "A settled, residential feel", "Temple crowds in Sawan and on Mahashivratri"],
+                 ["Bahadrabad", "Patanjali, trips to Roorkee", "Highway location; Kanwar Yatra traffic"],
+                 ["Old city", "The station, the ghats, the pilgrim trade", "Crowds on bathing days and during the Kumbh"]])),
+            ("furnish", "Furnishing your flat, wherever you live",
+             "<p>If your flat comes unfurnished, you don’t have to buy everything: rent it. We deliver and install "
+             "across Haridwar, including every area above. Here is what a furnished 1 BHK for a couple could look like:</p>"
+             + k_html
+             + hw_terms(c)
+             + f"<p>See the full catalogue and prices on our <a href=\"{c.city(HW)}\">furniture and appliances on rent in Haridwar</a> page, and before you shift, "
+               f"go through our <a href=\"{c.guide('moving-to-haridwar-checklist')}\">moving to Haridwar checklist</a>.</p>"),
+        ],
+        faqs=[
+            ("Which is the best area in Haridwar for SIDCUL employees?",
+             "Shivalik Nagar, which borders the SIDCUL Integrated Industrial Estate, is the most convenient. BHEL Ranipur is next door, and Jwalapur is about 5 km from Shivalik Nagar."),
+            ("Which areas of Haridwar are good for families?",
+             "Shivalik Nagar is a planned residential colony, the BHEL Ranipur area has schools such as Kendriya Vidyalaya BHEL, and Kankhal and Jagjeetpur have an older, residential feel."),
+            ("Is Haridwar crowded during the 2027 Kumbh?",
+             f"The Kumbh Mela runs from {KUMBH}, with ten main bathing days. The old city near Har Ki Pauri and the ghats is the most crowded; Shivalik Nagar and BHEL Ranipur are about 10 km away."),
+            ("Do you deliver furniture in Shivalik Nagar, Jwalapur and Kankhal?",
+             f"Yes. We deliver and install across Haridwar, free. The minimum order is {c.min_order} a month in rent, and you pay only after everything is installed."),
+            HW_LOCKIN,
+        ])
+
+def g_hw_sidcul(c):
+    solo_html, solo = kit(c, [("sb64", 1), ("m64", 1), ("w1", 1), ("st2", 1), ("ch1", 1), ("f1", 1), ("wm1", 1), ("ind", 1)], HW)
+    share = sum(c.p(k) * q for k, q in [("sb64", 2), ("m64", 2), ("w1", 2), ("f1", 1), ("wm1", 1), ("g2", 1)] if c.has(k))
+    return dict(
+        answer=("If you work at <strong>SIDCUL Haridwar</strong>, the most convenient place to live is <strong>Shivalik Nagar</strong>, which borders "
+                "the industrial estate; <strong>BHEL Ranipur</strong>, <strong>Jwalapur</strong> and <strong>Bahadrabad</strong> are the other options nearby. "
+                f"A one-person flat there can be furnished on rent for about <strong>{rs(solo)} a month</strong>, delivered and installed free, and you pay only after it’s set up."),
+        sections=[
+            ("sidcul", "SIDCUL Haridwar in brief",
+             "<p>SIDCUL Haridwar is the Integrated Industrial Estate (IIE) developed by the state’s industrial development corporation, now SIIDCUL and still "
+             "widely called SIDCUL. It opened in the early 2000s at Roshanabad, next to Shivalik Nagar and BHEL Ranipur. The corporation lists Mahindra, Hero MotoCorp, "
+             f"ITC, Hindustan Unilever, Akums Drugs &amp; Pharmaceuticals, Hamilton Houseware and Lotus Beauty Care among the brands there ({ext(SRC['iie'], 'SIIDCUL')}).</p>"
+             "<p>With automobile, consumer goods and pharma plants side by side, many people move to Haridwar to work at the estate "
+             "and need a flat set up quickly.</p>"),
+            ("where-to-live", "Where to live if you work at SIDCUL",
+             "<ul><li><b>Shivalik Nagar</b> borders the industrial estate, so many plants are a short ride away. It was planned as a residential colony, laid out in clusters.</li>"
+             "<li><b>BHEL Ranipur</b> and the colonies around it are next door, with schools such as Kendriya Vidyalaya BHEL.</li>"
+             "<li><b>Jwalapur</b>, about 5 km from Shivalik Nagar, has the city’s biggest market.</li>"
+             f"<li><b>Bahadrabad</b>, on the highway towards Roorkee, suits people who also travel to <a href=\"{c.city('roorkee')}\">Roorkee</a>.</li></ul>"
+             f"<p>For a closer look at each, read our guide to the <a href=\"{c.guide('best-areas-to-live-in-haridwar')}\">best areas to live in Haridwar</a>.</p>"),
+            ("shift-work", "Setting up a flat for shift work",
+             "<p>Factory jobs often run in shifts. A few things make a rented flat work better when your hours change from week to week:</p>"
+             "<ul><li><b>A proper bed and mattress.</b> Sleeping in the day is hard enough without a thin mattress on the floor. A 6×4 single bed gives you more room than a 6×3.</li>"
+             f"<li><b>A fridge,</b> so you can cook in batches and eat at odd hours. A single door is enough for one or two people: see our {c.gl('fridge-on-rent-delhi', 'fridge guide')}.</li>"
+             f"<li><b>A washing machine,</b> because there’s rarely a good time to wash clothes by hand after a night shift. Our {c.gl('washing-machine-on-rent-delhi', 'washing machine guide')} compares semi and fully automatic.</li>"
+             f"<li><b>Quick cooking:</b> an induction cooktop or a {c.gl('gas-stove-on-rent-delhi', 'two-burner gas stove')}.</li>"
+             f"<li><b>Hot water in winter.</b> January nights in Haridwar are cold, and a geyser makes early shifts easier. Our <a href=\"{c.guide('haridwar-weather-home-guide')}\">Haridwar weather guide</a> explains what each season needs.</li></ul>"),
+            ("costs", "What a one-person flat costs to furnish on rent",
+             "<p>Here is a typical set-up for one person near SIDCUL, at our current prices:</p>"
+             + solo_html
+             + f"<p>That’s {rs(solo)} a month, with a refundable deposit of two months’ rent ({rs(2 * solo)}). Delivery and installation are free, and repairs are included for as long as you rent.</p>"
+             + f"<p><b>Sharing a 2 BHK?</b> Two colleagues, each with their own bed, mattress and small wardrobe, sharing a fridge, a semi-automatic washing machine and a gas stove, "
+               f"come to {rs(share)} a month, or about {rs(share // 2)} each. One of you books and completes the KYC, and you can split the rent however you like.</p>"),
+            ("first-week", "Moving in: your first week",
+             f"<ol><li><b>Sign the rent agreement.</b> Tenant verification by the police is mandatory in Uttarakhand under the Uttarakhand Police Act, 2007 "
+             f"({ext(SRC['tenant_act'], 'report')}). Your landlord can apply on the {ext(SRC['tenant_portal'], 'Uttarakhand Police citizen portal')}; keep a copy of your ID ready.</li>"
+             f"<li><b>Book your furniture</b> <a href=\"{c.order_in(HW)}\">online</a> or on WhatsApp and tell us your moving date. You don’t pay anything to book.</li>"
+             "<li><b>Complete KYC:</b> a photo ID and address proof.</li>"
+             "<li><b>We deliver and install everything,</b> and check that it works. Then you pay the first month’s rent and the deposit.</li>"
+             f"<li><b>Set up the rest:</b> electricity, gas and internet. Our <a href=\"{c.guide('moving-to-haridwar-checklist')}\">moving to Haridwar checklist</a> covers it.</li></ol>"),
+            ("companies", "For companies: staff flats and guest houses",
+             "<p>If you’re in HR or admin and need to house new joiners or trainees, renting is a simple way to furnish several flats or a company guest house at once: "
+             "one monthly plan, repairs included, and items you can return when the posting ends. Call or WhatsApp us with the number of rooms and we’ll put the package together. "
+             f"Our guide to <a href=\"{c.guide('furnish-guest-house-haridwar')}\">furnishing a guest house in Haridwar</a> shows what a room costs.</p>"
+             + hw_terms(c)),
+        ],
+        faqs=[
+            ("Where should I live if I work at SIDCUL Haridwar?",
+             "Shivalik Nagar, which borders the industrial estate, is the closest. BHEL Ranipur is next door, Jwalapur is about 5 km from Shivalik Nagar, "
+             "and Bahadrabad suits people who travel towards Roorkee."),
+            ("How much does it cost to furnish a flat near SIDCUL on rent?",
+             f"A one-person set-up with a bed, mattress, wardrobe, study table, chair, fridge, washing machine and induction cooktop costs about {rs(solo)} a month at Rentilla, "
+             "with free delivery, installation and repairs. The deposit is two months’ rent and is refundable."),
+            ("Can two flatmates share one rental order?",
+             "Yes. One person books and completes the KYC, and you can split the monthly rent between you however you like."),
+            ("Is there a minimum order in Haridwar?",
+             f"Yes, {c.min_order} a month in rent. The one-person set-up above comes to {rs(solo)}"
+             + (", which meets it." if solo >= c.cfg["min_order"] else "; add an item or two to reach it.")),
+            HW_LOCKIN,
+        ])
+
+def g_hw_moving(c):
+    k_html, k_total = kit(c, [("sb64", 1), ("m64", 1), ("w2", 1), ("s2", 1), ("f1", 1), ("wm1", 1), ("g2", 1), ("fan", 1)], HW)
+    return dict(
+        answer=("Moving to Haridwar goes smoothly if you do four things in order: <strong>pick your area</strong>, <strong>plan the date</strong> around the "
+                f"Kumbh Mela ({KUMBH}) and the Kanwar Yatra in Sawan, <strong>get the rent agreement and police tenant verification done</strong>, and "
+                "<strong>set up the flat</strong>: utilities first, then furniture, which you can rent and pay for only after it’s installed."),
+        sections=[
+            ("area", "1. Pick your area",
+             "<p>Start with where you’ll work or study. SIDCUL and BHEL are around Shivalik Nagar and Ranipur, about 10 km from the old city; the station, the ghats and the old "
+             f"markets are in the city centre, Jwalapur and Kankhal. Our guide to the <a href=\"{c.guide('best-areas-to-live-in-haridwar')}\">best areas to live in Haridwar</a> "
+             f"compares them, and if your job is at the industrial estate, read <a href=\"{c.guide('living-near-sidcul-haridwar')}\">living near SIDCUL Haridwar</a>.</p>"),
+            ("dates", "2. Plan your moving date",
+             "<p>Two events shape the calendar in Haridwar:</p>"
+             f"<ul><li><b>The Kumbh Mela, {KUMBH}.</b> It has ten main bathing days, including the three Amrit Snans on 6 March (Mahashivratri), 8 March "
+             f"(Phalgun Amavasya) and 14 April (Mesh Sankranti) ({ext(SRC['kumbh_dates'], 'full list')}). Keep those days, and the day before and after, clear of your move.</li>"
+             "<li><b>The Kanwar Yatra, every Sawan.</b> In 2026 it ran from 30 July to 11 August. Heavy vehicles were restricted on the Delhi–Haridwar highway from 30 July, "
+             f"and from 4 to 12 August all vehicles were barred from the highway and the Ganga canal road in Muzaffarnagar district ({ext(SRC['kanwar'], 'Business Today')}). Expect something similar around July and August 2027, "
+             "and don’t plan to bring a truck from Delhi in those weeks.</li></ul>"
+             f"<p>Outside those periods, October and November are usually the easiest months to move: the monsoon is over and the weather is dry and pleasant. "
+             f"Our <a href=\"{c.guide('haridwar-weather-home-guide')}\">Haridwar weather guide</a> goes season by season.</p>"),
+            ("paperwork", "3. Rent agreement and tenant verification",
+             "<ul><li><b>Get a written rent agreement</b> that states the rent, the deposit, the notice period and who pays for electricity and water.</li>"
+             f"<li><b>Tenant verification is mandatory in Uttarakhand.</b> The Uttarakhand Police Act, 2007 requires tenants and domestic help to be verified by the police "
+             f"({ext(SRC['tenant_act'], 'report')}). Your landlord can apply online through the Tenant/PG Verification Request service on the "
+             f"{ext(SRC['tenant_portal'], 'Uttarakhand Police citizen portal')}, or at the local police station.</li>"
+             "<li><b>Keep copies ready</b> of your photo ID and permanent address proof. A copy of the agreement helps with everything else you set up.</li></ul>"),
+            ("utilities", "4. Electricity, water, gas and internet",
+             "<ul><li><b>Electricity</b> comes from UPCL (Uttarakhand Power Corporation Ltd). In a rented flat the connection usually stays in the owner’s name, so agree in writing how "
+             "you’ll pay the bill, and photograph the meter reading on the day you move in.</li>"
+             "<li><b>Water:</b> ask whether your taps are fed by the municipal supply or a borewell. It tells you whether a water purifier is worth it: "
+             f"our {c.gl('ro-water-purifier-on-rent-delhi', 'RO purifier guide')} explains TDS.</li>"
+             "<li><b>Cooking gas:</b> transfer your LPG connection to a distributor in Haridwar, or apply for a new one; the distributor will tell you which address proof they accept. "
+             "Until it arrives, an induction cooktop gets you cooking from day one.</li>"
+             "<li><b>Internet:</b> check which broadband providers serve your building before you sign, and ask the neighbours which one works best.</li></ul>"),
+            ("furnish", "5. Furnish the flat without buying everything",
+             "<p>Buying a fridge, a washing machine, beds and a sofa for a flat you may leave in a year or two costs a lot upfront, and moving it all again costs more. "
+             "Renting turns it into one monthly payment. A first flat for one or two people could look like this:</p>"
+             + k_html
+             + hw_terms(c)
+             + f"<p>See everything we rent on our <a href=\"{c.city(HW)}\">Haridwar catalogue</a>, or ask us to <a href=\"{c.city(HW)}#packages\">build a 1, 2 or 3 BHK package</a> for you. "
+               f"Setting up rooms for guests rather than a home? Read our guide to <a href=\"{c.guide('furnish-guest-house-haridwar')}\">furnishing a guest house in Haridwar</a>.</p>"),
+            ("checklist", "Your first-week checklist",
+             "<ul><li>Rent agreement signed, with a copy for you</li>"
+             "<li>Tenant verification applied for by your landlord</li>"
+             "<li>Meter reading photographed, and the electricity bill arrangement agreed</li>"
+             "<li>Water source checked: municipal supply or borewell</li>"
+             "<li>LPG transfer or new connection applied for</li>"
+             "<li>Broadband booked</li>"
+             "<li>Furniture and appliances booked, delivered and installed</li>"
+             "<li>New address updated with your bank and employer</li></ul>"),
+        ],
+        faqs=[
+            ("When is the Kumbh Mela in Haridwar?",
+             f"From {KUMBH}, with ten main bathing days. The three Amrit Snans are on 6 March, 8 March and 14 April 2027."),
+            ("Is police verification of tenants mandatory in Haridwar?",
+             "Yes. Under the Uttarakhand Police Act, 2007, tenants must be verified by the police. Landlords can apply online on the Uttarakhand Police citizen portal or at the local police station."),
+            ("When is the best time to move to Haridwar?",
+             "October and November are usually the easiest: dry, pleasant weather and no Kanwar Yatra. Avoid the Kumbh Mela bathing days in early 2027 and the Kanwar Yatra weeks around July and August."),
+            ("Do I pay for rented furniture before it’s delivered?",
+             "No. You pay the first month’s rent and the refundable deposit only after everything is delivered, installed and working."),
+            ("Is there a minimum order for furniture rental in Haridwar?",
+             f"Yes, {c.min_order} a month in rent. A 1 BHK package from {c.package_from} a month already covers it."),
+        ])
+
+def g_hw_weather(c):
+    six = lambda *ks: rs(6 * sum(c.p(k) for k in ks if c.has(k)))
+    s6 = []
+    if c.has("co"): s6.append(f"six months of a cooler costs {six('co')} in rent")
+    if c.has("gy") and c.has("ht"): s6.append(f"a geyser and a room heater for the winter, {six('gy', 'ht')}")
+    elif c.has("gy"): s6.append(f"a geyser for the winter, {six('gy')}")
+    s6 = ("<p>" + "; ".join(s6)[:1].upper() + "; ".join(s6)[1:] + ". ") if s6 else "<p>"
+    return dict(
+        answer=("Haridwar has hot summers, a wet monsoon and cool winters. <strong>April to June</strong> is hot and mostly dry, so a cooler and fans do the most work; "
+                "<strong>July and August</strong> are the wettest months, when laundry and damp are the problems; and in <strong>December and January</strong> nights fall to "
+                "around 7°C, so you’ll want a geyser and a room heater."),
+        sections=[
+            ("seasons", "Haridwar’s seasons at a glance",
+             table(["Season", "Months", "What it’s like", "What helps at home"], [
+                 ["Summer", "April–June", "Hot and mostly dry; average highs in the mid to high 30s °C in May and June", "Air cooler, ceiling fans, a fridge"],
+                 ["Monsoon", "July–September", "July and August are the wettest months, with rain on most days", "A washing machine, somewhere dry for clothes"],
+                 ["Autumn", "October–November", "Dry and pleasant; October has only a couple of rainy days", "The easiest time to move in"],
+                 ["Winter", "December–February", "Mild days and cold nights, around 7°C in January", "Geyser, room heater"]])
+             + f"<p>These are long-term averages ({ext(SRC['climate'], 'Weather Atlas')}); for this week’s forecast, see the {ext(SRC['imd'], 'IMD’s Haridwar weather page')}.</p>"),
+            ("summer", "Summer: coolers, fans and a cold fridge",
+             "<p>From April the heat builds quickly, and until the monsoon arrives the air is mostly dry. That’s when an air cooler works best: it cools by evaporating water, "
+             "which works well in dry heat and less well in humid weather. It’s also portable, so there’s nothing to drill or fix in a rented flat. "
+             f"Our {c.gl('air-cooler-on-rent-delhi', 'air cooler guide')} explains when a cooler beats an AC.</p>"
+             f"<p>Run {c.gl('ceiling-fan-on-rent-delhi', 'ceiling fans')} with the cooler to spread the cool air around the room, and keep the fridge out of direct sun with a little space behind it.</p>"
+             + cards(c, ["co", "fan", "f1"], {"co": "Portable, no installation", "fan": "A set of two, installed", "f1": "For 1–2 people"}, city=HW, where="Haridwar")),
+            ("monsoon", "Monsoon: laundry, damp and mosquitoes",
+             "<p>In July and August it rains on most days, and clothes dried indoors can take a long time. A washing machine with a spin dryer gets clothes much drier than wringing them by hand "
+             f"(see our {c.gl('washing-machine-on-rent-delhi', 'washing machine guide')}).</p>"
+             "<ul><li>Keep wardrobes a few centimetres away from outside walls, which can turn damp in a long wet spell.</li>"
+             "<li>Empty, scrub and dry the cooler’s tank every week, and don’t leave water standing in it once the summer is over: mosquitoes breed in clean standing water.</li>"
+             "<li>Unplug sensitive appliances during thunderstorms if your building has no surge protection.</li></ul>"),
+            ("winter", "Winter: hot water and a warm room",
+             "<p>Winter days in Haridwar are pleasant, but nights in December and January are cold, and the coldest can drop to about 5°C. Two things make the biggest difference:</p>"
+             f"<ul><li><b>A geyser.</b> Bathing in tap water in January is hard. Our {c.gl('geyser-on-rent-delhi', 'geyser guide')} covers what installation needs and how to use one safely.</li>"
+             "<li><b>A room heater</b> for the evenings. Keep it at least a metre from curtains, bedding and clothes, never cover it, and switch it off before you sleep.</li></ul>"
+             + cards(c, ["gy", "ht"], {"gy": "Wall-mounted, installed free", "ht": "For bedrooms and small rooms"}, city=HW, where="Haridwar")),
+            ("seasonal-plan", "Renting by season with a 6-month plan",
+             "<p>Our plan has a 6-month lock-in, which lines up neatly with Haridwar’s seasons:</p>"
+             "<ul><li><b>Rent a cooler in April</b> and your six months run through the summer and the monsoon to September.</li>"
+             "<li><b>Rent a geyser and a heater in October</b> and they cover the whole winter, to March.</li>"
+             "<li><b>Keep the fridge, washing machine and fans</b> all year, and add or return seasonal items as the weather turns.</li></ul>"
+             f"<p>Running a guest house? Every room needs hot water in winter and air in summer: our guide to <a href=\"{c.guide('furnish-guest-house-haridwar')}\">furnishing a guest house in Haridwar</a> shows what a room costs.</p>"
+             + s6 + "The refundable deposit is two months’ rent, and delivery, installation and repairs are free.</p>"
+             + f"<p>Seasonal items usually go with the rest of your order: in Haridwar the minimum order is {c.min_order} a month in rent.</p>"),
+            ("all-year", "Year-round basics",
+             f"<p>A fridge and a washing machine earn their keep in every season, and a water purifier is worth it if your water comes from a borewell: ask your landlord, "
+             f"and read our {c.gl('ro-water-purifier-on-rent-delhi', 'RO purifier guide')} on TDS. For everything else, from beds to sofas, see our "
+             f"<a href=\"{c.city(HW)}\">furniture and appliances on rent in Haridwar</a>. Still deciding where to live? Read our guide to the "
+             f"<a href=\"{c.guide('best-areas-to-live-in-haridwar')}\">best areas to live in Haridwar</a>, or, if you’re starting a job at the industrial estate, "
+             f"<a href=\"{c.guide('living-near-sidcul-haridwar')}\">living near SIDCUL Haridwar</a>.</p>"),
+        ],
+        faqs=[
+            ("What is the hottest month in Haridwar?",
+             "May and June, with average highs in the mid to high 30s °C and hotter days in heatwaves."),
+            ("When does it rain most in Haridwar?",
+             "July and August are the wettest months, with rain on most days. The monsoon eases through September, and October is usually dry."),
+            ("How cold does Haridwar get in winter?",
+             "January nights average around 7°C, and the coldest nights can drop to about 5°C. Days are milder."),
+            ("Can I rent a cooler just for the summer?",
+             "Our plan has a 6-month lock-in, so a cooler rented in April runs to September. After that you can return it or keep it month to month."),
+            ("Do you deliver coolers and geysers in Haridwar?",
+             f"Yes, with free delivery and installation. The minimum order in Haridwar is {c.min_order} a month in rent, so seasonal items usually go with the rest of your order."),
+        ])
+
+def g_hw_guesthouse(c):
+    room_html, room = kit(c, [("db66", 1), ("m63", 2), ("w1", 1), ("gy", 1)], HW)
+    fan = c.p("fan") if c.has("fan") else 0
+    four = 4 * room + 2 * fan
+    adds = ([f"a cooler ({c.R('co')} a month) for summer"] if c.has("co") else []) + ([f"a room heater ({c.R('ht')}) for winter"] if c.has("ht") else [])
+    adds = ("Add " + " or ".join(adds) + " where you need them, and a") if adds else "Add a"
+    return dict(
+        answer=("To furnish a guest house, homestay or PG in Haridwar without buying everything, rent it room by room. A double room with a bed, two mattresses, "
+                f"a wardrobe and a geyser costs about <strong>{rs(room)} a month</strong> at Rentilla, delivered and installed free. Before you open, check the registration "
+                "rules, which Uttarakhand revised in June 2026."),
+        sections=[
+            ("why-rent", "Why rent instead of buy",
+             f"<p>Demand in Haridwar comes in waves: the Kumbh Mela from {KUMBH}, the Kanwar Yatra every Sawan, and pilgrims and travellers through the year. "
+             "Buying beds, wardrobes and appliances for every room ties up money before your first guest arrives. Renting turns it into one monthly payment, "
+             "with repairs included, and lets you add rooms when demand rises.</p>"
+             "<p>The 6-month lock-in fits the season: furnish extra rooms in January and they’re covered right through the Kumbh and on to June. After six months, "
+             "keep them month to month or return them.</p>"),
+            ("room", "What each guest room needs",
+             "<ul><li><b>A good bed and mattress.</b> Guests judge a room by its bed. A 6×6 double bed with two single mattresses works for couples and families.</li>"
+             "<li><b>Storage:</b> a small wardrobe or almirah, so guests can unpack for a longer stay.</li>"
+             f"<li><b>Air:</b> {c.gl('ceiling-fan-on-rent-delhi', 'ceiling fans')}, and a cooler for April to June.</li>"
+             f"<li><b>Hot water:</b> a {c.gl('geyser-on-rent-delhi', 'geyser')} in each bathroom, essential from November to February.</li>"
+             "<li><b>Warmth:</b> a room heater for winter nights.</li>"
+             "<li><b>Light:</b> tube lights and bulbs, if the rooms have none.</li></ul>"
+             f"<p>Our <a href=\"{c.guide('haridwar-weather-home-guide')}\">Haridwar weather guide</a> explains which months need what.</p>"),
+            ("cost", "What it costs per room on rent",
+             "<p>One double room, at our current prices:</p>"
+             + room_html
+             + (f"<p>Fans come in sets of two ({c.R('fan')} a month), so one set covers two rooms. Four such rooms with two sets of fans come to about {rs(four)} a month, "
+                if fan else f"<p>Four such rooms come to about {rs(four)} a month, ")
+             + f"plus a refundable deposit of two months’ rent. {adds} fridge, a water purifier and a dining table if you run a shared kitchen.</p>"),
+            ("rules", "Registration and rules to check before you open",
+             "<p>We rent furniture; we’re not lawyers, so confirm the current rules with the authorities before you open. As of December 2026:</p>"
+             f"<ul><li><b>Uttarakhand revised its homestay rules in 2026.</b> The Uttarakhand Tourism and Travel Business Registration Rules, 2026 were notified "
+             f"on 5 June 2026 ({ext(SRC['homestay_rules'], 'GKToday')}). They restrict homestay registration to rural and nagar panchayat areas, allow 1 to 8 rooms "
+             "and up to 24 beds, and require a homestay to run in the building where its owner, a permanent resident of Uttarakhand, or the owner’s family lives.</li>"
+             "<li><b>Inside Haridwar city?</b> The city is governed by a municipal corporation (Nagar Nigam), so a property inside city limits may not qualify as a homestay. "
+             f"Ask {ext(SRC['utdb'], 'Uttarakhand Tourism')} which registration applies to you, for example as a guest house.</li>"
+             "<li><b>PGs and long-stay tenants</b> must be verified by the police under the Uttarakhand Police Act, 2007, and the "
+             f"{ext(SRC['tenant_portal'], 'Uttarakhand Police citizen portal')} has a Tenant/PG Verification Request service.</li></ul>"),
+            ("how-it-works", "How renting for a guest house works",
+             "<ol><li><b>Tell us how many rooms</b> you have and what each needs, on WhatsApp or by phone. We’ll put the package together.</li>"
+             f"<li><b>Book</b> <a href=\"{c.order_in(HW)}\">online</a> or on WhatsApp. You don’t pay anything to book.</li>"
+             "<li><b>Complete KYC:</b> a photo ID and address proof.</li>"
+             "<li><b>We deliver and install everything free,</b> and check that it works.</li>"
+             "<li><b>Pay the first month’s rent and the refundable deposit</b> only once it’s all installed.</li>"
+             "<li><b>Repairs are free while you rent.</b> After six months, keep items month to month, return some, or add more for the next season.</li></ol>"
+             f"<p>Moving to Haridwar to run it yourself? Our <a href=\"{c.guide('moving-to-haridwar-checklist')}\">moving to Haridwar checklist</a> covers the paperwork and utilities. "
+             f"Housing staff rather than guests? See our guide to <a href=\"{c.guide('living-near-sidcul-haridwar')}\">living near SIDCUL Haridwar</a>, "
+             f"and browse the full range on our <a href=\"{c.city(HW)}\">Haridwar catalogue</a>.</p>"),
+        ],
+        faqs=[
+            ("How much does it cost to furnish a guest room in Haridwar on rent?",
+             f"A double room with a 6×6 bed, two mattresses, a small wardrobe and a geyser costs about {rs(room)} a month at Rentilla, with free delivery, installation and repairs."),
+            ("Can I register a homestay in Haridwar city?",
+             "The Uttarakhand Tourism and Travel Business Registration Rules, 2026 limit homestay registration to rural and nagar panchayat areas. Haridwar city has a "
+             "municipal corporation, so if your property is inside city limits, ask Uttarakhand Tourism which registration applies to you, such as a guest house."),
+            ("Can I rent furniture just for the Kumbh?",
+             f"The plan has a 6-month lock-in. Rooms furnished in January are covered through the Kumbh Mela ({KUMBH}) and on to June, after which you can return the items."),
+            ("Is there a minimum order in Haridwar?",
+             f"Yes, {c.min_order} a month in rent. The double room above comes to {rs(room)}"
+             + (", which meets it." if room >= c.cfg["min_order"] else "; furnish two rooms, or add a few items, to reach it.")),
+            ("Who repairs the furniture and appliances during the rental?",
+             "We do, free, for as long as you rent. Message us on WhatsApp or call, and we arrange the repair."),
+        ])
+
 # slug = target keyword. title = title tag and H1 (keep it under 60 characters).
 GUIDES = [
     dict(slug="fridge-on-rent-delhi", kw="fridge on rent in Delhi", short="Fridge on rent", label="Fridge",
@@ -523,14 +913,73 @@ GUIDES = [
                          "What installation needs and tips for your rented fans."),
          hero=None, related=["air-cooler-on-rent-delhi", "geyser-on-rent-delhi", "fridge-on-rent-delhi"], body=g_fans),
 ]
+# City guides: not tied to one product, so they're always published. `photo` is a real stock photo in img/real/ (1200×900).
+HW_DATE = "2026-12-22"
+GUIDES += [
+    dict(slug="best-areas-to-live-in-haridwar", city=HW, city_name="Haridwar", kw="best areas to live in Haridwar",
+         short="Best areas to live in Haridwar", label="Haridwar areas", main=None, items=[],
+         title="Best Areas to Live in Haridwar: A Renter’s Guide",
+         desc=lambda c: ("Shivalik Nagar, BHEL Ranipur, Jwalapur, Kankhal or Bahadrabad? Where to live in Haridwar for work, family or calm, "
+                         "and how to furnish your flat on rent."),
+         photo=("double-bed-with-storage-wood", "Double bed with storage in a wood finish, from Rentilla’s rental stock",
+                "An actual photo from our stock: a double bed with storage."),
+         keywords=["best areas to live in Haridwar", "where to live in Haridwar", "Shivalik Nagar Haridwar", "Jwalapur", "Kankhal", "flat on rent in Haridwar"],
+         faq_h="Living in Haridwar: FAQs", cta="Furnishing a flat in Haridwar?",
+         related=["living-near-sidcul-haridwar", "moving-to-haridwar-checklist", "haridwar-weather-home-guide", "furnish-guest-house-haridwar"],
+         body=g_hw_areas, published=HW_DATE, modified=HW_DATE),
+    dict(slug="living-near-sidcul-haridwar", city=HW, city_name="Haridwar", kw="SIDCUL Haridwar",
+         short="Living near SIDCUL Haridwar", label="Living near SIDCUL", main=None, items=[],
+         title="Living Near SIDCUL Haridwar: Where to Stay & Set Up",
+         desc=lambda c: ("New job at SIDCUL Haridwar? Where to live near the industrial estate, how to set up a flat for shift work "
+                         "and what furnishing it on rent costs."),
+         photo=("single-bed-study-table-room", "Single bed, study table and office chair set up in a room, from Rentilla’s rental stock",
+                "An actual set-up from our stock: a single bed, a study table and a chair."),
+         keywords=["SIDCUL Haridwar", "flat near SIDCUL Haridwar", "room near SIDCUL", "Shivalik Nagar", "BHEL Ranipur", "furniture on rent Haridwar"],
+         faq_h="Living near SIDCUL: FAQs", cta="Starting at SIDCUL? Furnish your flat on rent",
+         related=["best-areas-to-live-in-haridwar", "moving-to-haridwar-checklist", "fridge-on-rent-delhi", "washing-machine-on-rent-delhi"],
+         body=g_hw_sidcul, published=HW_DATE, modified=HW_DATE),
+    dict(slug="moving-to-haridwar-checklist", city=HW, city_name="Haridwar", kw="moving to Haridwar",
+         short="Moving to Haridwar checklist", label="Moving to Haridwar", main=None, items=[],
+         title="Moving to Haridwar: A Checklist for Your First Month",
+         desc=lambda c: ("Shifting to Haridwar? Plan around the 2027 Kumbh and the Kanwar Yatra, get tenant verification done, "
+                         "set up utilities and furnish your flat on rent."),
+         photo=("whirlpool-single-door-fridge", "Whirlpool single door refrigerator from Rentilla’s rental stock",
+                "An actual photo from our stock: a single door fridge."),
+         keywords=["moving to Haridwar", "shifting to Haridwar", "tenant verification Uttarakhand", "Haridwar Kumbh 2027", "furniture on rent Haridwar"],
+         faq_h="Moving to Haridwar: FAQs", cta="Moving to Haridwar? Furnish your flat on rent",
+         related=["best-areas-to-live-in-haridwar", "living-near-sidcul-haridwar", "haridwar-weather-home-guide"],
+         body=g_hw_moving, published=HW_DATE, modified=HW_DATE),
+    dict(slug="haridwar-weather-home-guide", city=HW, city_name="Haridwar", kw="Haridwar weather",
+         short="Haridwar weather and your home", label="Haridwar weather", main=None, items=[],
+         title="Haridwar Weather by Season: What Your Home Needs",
+         desc=lambda c: ("Hot summers, heavy monsoon rain and cold winter nights: what each season in Haridwar means for your flat, "
+                         "from coolers and fans to geysers and heaters."),
+         photo=("lg-double-door-fridge", "LG double door refrigerator from Rentilla’s rental stock",
+                "An actual photo from our stock: a double door fridge."),
+         keywords=["Haridwar weather", "Haridwar summer temperature", "Haridwar winter", "cooler on rent Haridwar", "geyser on rent Haridwar"],
+         faq_h="Haridwar weather and your home: FAQs", cta="Get your Haridwar home ready for the season",
+         related=["air-cooler-on-rent-delhi", "geyser-on-rent-delhi", "moving-to-haridwar-checklist", "best-areas-to-live-in-haridwar"],
+         body=g_hw_weather, published=HW_DATE, modified=HW_DATE),
+    dict(slug="furnish-guest-house-haridwar", city=HW, city_name="Haridwar", kw="guest house furniture in Haridwar",
+         short="Furnishing a guest house in Haridwar", label="Guest house furnishing", main=None, items=[],
+         title="Furnishing a Guest House in Haridwar on Rent",
+         desc=lambda c: (f"Opening a guest house, homestay or PG in Haridwar before Kumbh 2027? What each room needs, what renting costs "
+                         "per room, and the rules to check."),
+         photo=("double-bed-with-storage-velvet-1", "Double bed with two single mattresses, from Rentilla’s rental stock",
+                "An actual photo from our stock: a double bed with two single mattresses.", (1200, 899)),
+         keywords=["guest house furniture Haridwar", "homestay Haridwar", "PG furniture Haridwar", "Uttarakhand homestay rules 2026", "Haridwar Kumbh 2027"],
+         faq_h="Guest houses in Haridwar: FAQs", cta="Furnishing rooms in Haridwar?",
+         related=["best-areas-to-live-in-haridwar", "haridwar-weather-home-guide", "living-near-sidcul-haridwar", "geyser-on-rent-delhi"],
+         body=g_hw_guesthouse, published=HW_DATE, modified=HW_DATE),
+]
 for _g in GUIDES:
     _g.setdefault("published", PUBLISHED)
     _g.setdefault("modified", PUBLISHED)
 
 def published(items):
-    """Guides whose main product is in the catalogue right now."""
+    """Guides whose main product is in the catalogue right now, plus every city guide (not tied to one product)."""
     keys = {i["key"] for i in items}
-    return [g for g in GUIDES if g["main"] in keys]
+    return [g for g in GUIDES if g.get("city") or g["main"] in keys]
 
 def cat_of(g, items):
     for i in items:
@@ -538,15 +987,24 @@ def cat_of(g, items):
     return ""
 
 # Links from the rest of the site ------------------------------------------------------------
-SITE_CSS = (".sguide{font-size:14px;color:var(--mut);margin:-6px 0 16px}.sguide a{color:var(--green);font-weight:600;white-space:nowrap}")
+SITE_CSS = (".sguide{font-size:14px;color:var(--mut);margin:-6px 0 16px}.sguide a{color:var(--green);font-weight:600;white-space:nowrap}"
+            ".cgh{font-size:20px;margin:22px 0 6px}.cguide{margin:0 0 6px;padding-left:1.2em}.cguide li{margin:.35em 0}.cguide a{color:var(--green);font-weight:600}")
 
 def section_links(cat, pre, items):
     gs = [g for g in published(items) if cat_of(g, items) == cat]
     if not gs: return ""
     return ('<p class="sguide">Renting guides: ' + " · ".join(f'<a href="{pre}blog/{g["slug"]}/">{E(g["label"])}</a>' for g in gs) + "</p>")
 
+def city_block(slug, pre):
+    """Links from a city page (/rent/<slug>/) to that city's guides."""
+    gs = [g for g in GUIDES if g.get("city") == slug]
+    if not gs: return ""
+    li = "".join(f'<li><a href="{pre}blog/{g["slug"]}/">{E(g["title"])}</a></li>' for g in gs)
+    return f'<h3 class="cgh">{E(gs[0]["city_name"])} guides</h3><ul class="cguide">{li}</ul>'
+
 def footer_nav(pre, items):
-    gs = published(items)
+    # the site-wide footer lists the appliance guides; city guides are linked from their city page and the guides hub
+    gs = [g for g in published(items) if not g.get("city")]
     if not gs: return ""
     return ('<nav class="fcity" aria-label="Renting guides"><a href="' + pre + 'blog/">Renting guides</a>'
             + "".join(f'<a href="{pre}blog/{g["slug"]}/">{E(g["short"])}</a>' for g in gs) + "</nav>")
@@ -588,7 +1046,8 @@ BLOG_CSS = """
 .hubgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px;margin-top:8px}
 .hcard{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;color:var(--ink)}
 .hcard img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#f0f5f1}.hcard img.fit{object-fit:contain;padding:14px}
-.hcard div{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}.hcard h2{font-size:22px;margin:0;line-height:1.2}
+.hcard div{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}.hcard h2,.hcard h3{font-size:22px;margin:0;line-height:1.2}
+.hubh{margin:34px 0 6px}.hub-intro + .hubh{margin-top:18px}
 .hcard p{font-size:15px;color:var(--mut);margin:0}.hcard span{margin-top:auto;padding-top:6px;color:var(--green);font-weight:700;font-size:15px}
 .hub-intro{max-width:760px}
 @media(max-width:520px){.duo{grid-template-columns:1fr}.toc ol{columns:1}.post p,.post li{font-size:16.5px}}
@@ -650,8 +1109,17 @@ def article(g, c, cfg, items, cities, css, font_preload, track_js, wa_svg):
     b = g["body"](c)
     desc = g["desc"](c)
     title = g["title"]
-    # the lead image: a Rex scene for some guides, otherwise the product photo in the price card is enough
-    if g["hero"]:
+    # the lead image: a real stock photo for city guides, a Rex scene for some appliance guides, otherwise the price-card photo is enough
+    if g.get("photo"):
+        stem, alt, cap = g["photo"][:3]
+        pw, ph = g["photo"][3] if len(g["photo"]) > 3 else (1200, 900)
+        sset = f'{pre}img/real/t/{stem}.webp 640w, {pre}img/real/{stem}.webp {pw}w'
+        sizes = "(max-width: 800px) 100vw, 760px"
+        lead = (f'<figure class="lead"><img src="{pre}img/real/{stem}.webp" srcset="{sset}" sizes="{sizes}" alt="{E(alt)}" width="{pw}" height="{ph}" '
+                f'fetchpriority="high" decoding="async"><figcaption>{E(cap)}</figcaption></figure>')
+        og_img, og_alt = f"{D}/img/real/{stem}.jpg", alt
+        preload = f'<link rel="preload" as="image" href="{pre}img/real/{stem}.webp" imagesrcset="{sset}" imagesizes="{sizes}" fetchpriority="high">'
+    elif g.get("hero"):
         stem, alt, cap = g["hero"]
         lead = (f'<figure class="lead"><img src="{pre}img/blog/{stem}.webp" alt="{E(alt)}" width="1024" height="576" fetchpriority="high" decoding="async">'
                 f'<figcaption>{E(cap)}</figcaption></figure>')
@@ -665,14 +1133,22 @@ def article(g, c, cfg, items, cities, css, font_preload, track_js, wa_svg):
     secs = "".join(f'<h2 id="{sid}">{E(h)}</h2>\n{content}\n' for sid, h, content in b["sections"])
     faqs = "".join(f"<h3>{E(q)}</h3><p>{E(a)}</p>" for q, a in b["faqs"])
     rel_g = [x for x in published(items) if x["slug"] in g["related"]]
-    rel = "".join(f'<a href="{c.guide(x["slug"])}">{E(x["title"])}<small>Renting guide</small></a>' for x in rel_g)
-    thing = g["label"].lower()
-    cta = (f'<div class="cta"><h2>Ready to rent a {E(thing)}?</h2><p>Book online or on WhatsApp. No prepayment: you pay after it’s installed and working.</p>'
-           f'<div class="row"><a class="btn amber" href="{c.order(g["main"])}">Book now</a>'
-           f'<a class="btn line" href="{c.wa("Hi Rentilla, I want to rent a " + thing + ".")}">Chat on WhatsApp</a></div></div>')
+    rel = "".join(f'<a href="{c.guide(x["slug"])}">{E(x["title"])}<small>{E(x["city_name"]) + " guide" if x.get("city") else "Renting guide"}</small></a>' for x in rel_g)
+    if g.get("city"):
+        cn = g["city_name"]
+        cta = (f'<div class="cta"><h2>{E(g["cta"])}</h2><p>We deliver and install across {E(cn)}, free. No prepayment: you pay after everything is installed and working.</p>'
+               f'<div class="row"><a class="btn amber" href="{c.order_in(g["city"])}">Book now</a>'
+               f'<a class="btn line" href="{c.city(g["city"])}">See {E(cn)} prices</a>'
+               f'<a class="btn line" href="{c.wa("Hi Rentilla, I want to rent furniture and appliances in " + cn + ".")}">Chat on WhatsApp</a></div></div>')
+    else:
+        thing = g["label"].lower()
+        cta = (f'<div class="cta"><h2>Ready to rent a {E(thing)}?</h2><p>Book online or on WhatsApp. No prepayment: you pay after it’s installed and working.</p>'
+               f'<div class="row"><a class="btn amber" href="{c.order(g["main"])}">Book now</a>'
+               f'<a class="btn line" href="{c.wa("Hi Rentilla, I want to rent a " + thing + ".")}">Chat on WhatsApp</a></div></div>')
+    faq_h = g.get("faq_h") or f'{g["label"]} on rent: FAQs'
     content_html = (f'<article class="post">{lead}<div class="answer"><p>{b["answer"]}</p></div>'
                     f'<nav class="toc" aria-label="On this page"><b>On this page</b><ol>{toc}</ol></nav>'
-                    f'{secs}<h2 id="faq">{E(g["label"])} on rent: FAQs</h2><div class="faqs">{faqs}</div>'
+                    f'{secs}<h2 id="faq">{E(faq_h)}</h2><div class="faqs">{faqs}</div>'
                     f'{cta}{_author(cfg, pre)}'
                     + (f'<h2 id="related">Related guides</h2><div class="rel">{rel}</div>' if rel else "") + '</article>')
     words = _words(b["answer"] + secs + faqs)
@@ -682,14 +1158,17 @@ def article(g, c, cfg, items, cities, css, font_preload, track_js, wa_svg):
             f'<h1 style="font-size:clamp(32px,4.6vw,52px)">{E(title)}</h1>'
             f'<p class="byline"><span>By <a href="{pre}about/#founder">{E(n)}</a>, founder</span>'
             f'<span>Updated <time datetime="{g["modified"]}">{_date(g["modified"])}</time></span><span>{mins} min read</span></p>')
+    section = f'{g["city_name"]} guides' if g.get("city") else "Renting guides"
     person = {"@type": "Person", "@id": D + "/about/#founder", "name": n, "url": D + "/about/#founder", "jobTitle": "Founder"}
     org = {"@type": "Organization", "@id": D + "/#business", "name": cfg["brand"], "url": D + "/", "logo": {"@type": "ImageObject", "url": D + "/img/logo.png"}}
     ld = [
         {"@context": "https://schema.org", "@type": "BlogPosting", "@id": url + "#article", "mainEntityOfPage": url, "url": url,
          "headline": title, "description": desc, "image": [og_img], "datePublished": g["published"], "dateModified": g["modified"],
-         "author": person, "publisher": org, "inLanguage": "en-IN", "articleSection": "Renting guides",
-         "keywords": [g["kw"], g["short"].lower(), "rent in Delhi NCR"], "wordCount": words,
-         "isPartOf": {"@type": "Blog", "@id": D + "/blog/#blog", "name": "Rentilla renting guides", "url": D + "/blog/"}},
+         "author": person, "publisher": org, "inLanguage": "en-IN", "articleSection": section,
+         "keywords": g.get("keywords") or [g["kw"], g["short"].lower(), "rent in Delhi NCR"], "wordCount": words,
+         "isPartOf": {"@type": "Blog", "@id": D + "/blog/#blog", "name": "Rentilla renting guides", "url": D + "/blog/"},
+         **({"about": {"@type": "City", "name": g["city_name"], "containedInPlace": {"@type": "State", "name": "Uttarakhand"}},
+             "spatialCoverage": {"@type": "Place", "name": g["city_name"] + ", Uttarakhand"}} if g.get("city") else {})},
         {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Home", "item": D + "/"},
             {"@type": "ListItem", "position": 2, "name": "Guides", "item": D + "/blog/"},
@@ -698,33 +1177,50 @@ def article(g, c, cfg, items, cities, css, font_preload, track_js, wa_svg):
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in b["faqs"]]},
     ]
     head = (f'<meta property="article:published_time" content="{g["published"]}"><meta property="article:modified_time" content="{g["modified"]}">'
-            f'<meta property="article:author" content="{D}/about/#founder"><meta property="article:section" content="Renting guides">{preload}')
+            f'<meta property="article:author" content="{D}/about/#founder"><meta property="article:section" content="{E(section)}">{preload}')
     return _shell(cfg, pre, title, desc, url, og_img, og_alt, head, ld, content_html, hero, css, font_preload, track_js, wa_svg,
                   footer_nav(pre, items)), words
 
 def hub(cfg, items, ctxs, css, font_preload, track_js, wa_svg):
     D = cfg["domain"]; pre = "../"; url = f"{D}/blog/"
     gs = published(items)
-    title = "Appliance Rental Guides for Delhi NCR | Rentilla"
-    desc = ("Plain-English guides to renting a fridge, washing machine, RO purifier, geyser and more in Delhi NCR: "
+    cityg = [g for g in gs if g.get("city")]
+    appg = [g for g in gs if not g.get("city")]
+    title = "Renting Guides for Delhi NCR & Haridwar | Rentilla" if cityg else "Appliance Rental Guides for Delhi NCR | Rentilla"
+    desc = ("Plain-English guides to renting a fridge, washing machine, RO purifier, geyser and more in Delhi NCR, plus guides to setting up home "
+            "in Haridwar." if cityg else
+            "Plain-English guides to renting a fridge, washing machine, RO purifier, geyser and more in Delhi NCR: "
             "prices, what’s included and how to choose.")
-    cardh = []
-    for g in gs:
+    def hcard(g):
         c = ctxs[g["slug"]]
-        if g["hero"]:
+        if g.get("photo"):
+            img = f'<img src="{pre}img/real/t/{g["photo"][0]}.webp" alt="{E(g["photo"][1])}" width="640" height="480" loading="lazy" decoding="async">'
+            eyebrow = f'{E(g["city_name"])} guide'
+        elif g.get("hero"):
             img = f'<img src="{pre}img/blog/{g["hero"][0]}.webp" alt="{E(g["hero"][1])}" width="1024" height="576" loading="lazy" decoding="async">'
+            eyebrow = f"From {c.R(g['main'])}/month"
         else:
             it = c.item(g["main"])
             src = c._img(it, pre)
             img = f'<img class="fit" src="{src}" alt="{E(it["name"])} on rent" width="300" height="225" loading="lazy" decoding="async">'
-        cardh.append(f'<a class="hcard" href="{g["slug"]}/">{img}<div><span class="eyebrow" style="align-self:start;margin:0">From {c.R(g["main"])}/month</span>'
-                     f'<h2>{E(g["title"])}</h2><p>{E(g["desc"](c))}</p><span>Read the guide →</span></div></a>')
+            eyebrow = f"From {c.R(g['main'])}/month"
+        return (f'<a class="hcard" href="{g["slug"]}/">{img}<div><span class="eyebrow" style="align-self:start;margin:0">{eyebrow}</span>'
+                f'<h3>{E(g["title"])}</h3><p>{E(g["desc"](c))}</p><span>Read the guide →</span></div></a>')
     n = cfg["founder_name"]
-    body = (f'<div class="hub-intro"><p class="mut" style="font-size:18px">Practical guides to renting appliances in Delhi NCR, written by {E(n)}, '
-            f'who delivers and installs them himself. Each one covers prices, what’s included, how to choose and how renting works, '
-            f'with our real terms: one monthly plan, a refundable deposit of two months’ rent, and payment only after installation.</p></div>'
-            f'<div class="hubgrid">{"".join(cardh)}</div>')
-    hero = (f'<div class="crumb"><a href="{pre}">Home</a> / Guides</div><h1 style="font-size:clamp(34px,5vw,56px)">Appliance rental <em>guides</em></h1>'
+    city_html = ""
+    if cityg:
+        cn = cityg[0]["city_name"]
+        city_html = (f'<h2 id="{cityg[0]["city"]}" class="hubh">{E(cn)} guides</h2>'
+                     f'<p class="mut">Where to live, what each season needs and how to set up a flat or a guest house in {E(cn)}, with links to our '
+                     f'<a href="{pre}rent/{cityg[0]["city"]}/">{E(cn)} prices</a>.</p>'
+                     f'<div class="hubgrid">{"".join(hcard(g) for g in cityg)}</div>'
+                     '<h2 id="appliances" class="hubh">Appliance rental guides</h2>')
+    body = (f'<div class="hub-intro"><p class="mut" style="font-size:18px">Practical guides to renting furniture and appliances, written by {E(n)}, '
+            f'who delivers and installs them himself. Each one uses our real terms: one monthly plan, a refundable deposit of two months’ rent, '
+            f'and payment only after installation.</p></div>'
+            f'{city_html}<div class="hubgrid">{"".join(hcard(g) for g in appg)}</div>')
+    h1 = "Renting <em>guides</em>" if cityg else "Appliance rental <em>guides</em>"
+    hero = (f'<div class="crumb"><a href="{pre}">Home</a> / Guides</div><h1 style="font-size:clamp(34px,5vw,56px)">{h1}</h1>'
             f'<p class="byline"><span>By <a href="{pre}about/#founder">{E(n)}</a>, founder</span><span>{len(gs)} guides</span></p>')
     ld = [
         {"@context": "https://schema.org", "@type": "Blog", "@id": url + "#blog", "url": url, "name": "Rentilla renting guides", "description": desc,
@@ -745,7 +1241,7 @@ def feed(cfg, items, ctxs):
                  f"<pubDate>{_rfc822(g['published'])}</pubDate><description>{E(g['desc'](ctxs[g['slug']]))}</description></item>\n" for g in gs)
     last = _rfc822(max((g["modified"] for g in gs), default=PUBLISHED))
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>\n'
-            f"<title>Rentilla renting guides</title><link>{D}/blog/</link><description>Guides to renting appliances in Delhi NCR.</description>"
+            f"<title>Rentilla renting guides</title><link>{D}/blog/</link><description>Guides to renting furniture and appliances in Delhi NCR and Haridwar.</description>"
             f'<language>en-in</language><lastBuildDate>{last}</lastBuildDate><atom:link href="{D}/blog/feed.xml" rel="self" type="application/rss+xml"/>\n'
             + it + "</channel></rss>\n")
 
