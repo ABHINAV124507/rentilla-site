@@ -14,8 +14,9 @@ What makes each page its own, rather than the same page with the name swapped:
   - links to the same page in the nearest cities, to the city's other pages and to the matching guides.
 No facts are made up: campus and place names are well-known public institutions; every price is live.
 
-Rollout: cities go live in batches of 10, nearest to Delhi first, one batch a day from ROLLOUT_START (Indian time),
-so the nightly rebuild publishes the next batch by itself. RENTILLA_CITYPAGES_BATCHES=n forces n batches (for testing).
+Rollout: cities are released in batches of 10, nearest to Delhi first, STEP_DAYS apart from ROLLOUT_START (Indian time),
+so the nightly rebuild publishes the next batch by itself. STEP_DAYS = 0 releases every batch on ROLLOUT_START: on 23 Dec 2026
+the owner asked for all of them to go live at once. RENTILLA_CITYPAGES_BATCHES=n forces n batches (for testing).
 """
 import datetime, hashlib, html, json, os
 import blog
@@ -25,6 +26,7 @@ rs = lambda n: f"₹{n:,}"
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 ROLLOUT_START = datetime.date(2026, 12, 23)
 BATCH = 10
+STEP_DAYS = 0     # days between batches; 0 = every batch goes live on ROLLOUT_START
 INDEXED = lambda c: True      # build.py sets this to its own test (hill-station and tourist pages are out of Google)
 
 # ---------------------------------------------------------------------------------------------
@@ -177,11 +179,13 @@ def live_batches(n_cities):
     forced = os.environ.get("RENTILLA_CITYPAGES_BATCHES")
     if forced: return max(0, min(total, int(forced)))
     today = datetime.datetime.now(IST).date()
-    return max(0, min(total, (today - ROLLOUT_START).days + 1))
+    if today < ROLLOUT_START: return 0
+    if not STEP_DAYS: return total
+    return max(0, min(total, (today - ROLLOUT_START).days // STEP_DAYS + 1))
 
 def schedule(cities, indexed=None):
     """[(city, batch number, go-live date)] for every indexed city."""
-    return [(c, i // BATCH + 1, ROLLOUT_START + datetime.timedelta(days=i // BATCH)) for i, c in enumerate(order(cities, indexed))]
+    return [(c, i // BATCH + 1, ROLLOUT_START + datetime.timedelta(days=(i // BATCH) * STEP_DAYS)) for i, c in enumerate(order(cities, indexed))]
 
 def live_cities(cities, indexed=None):
     o = order(cities, indexed)
