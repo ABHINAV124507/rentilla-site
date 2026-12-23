@@ -9,6 +9,7 @@ import orders
 import admin_products
 import blog
 import citylocal
+import citypages
 import adlp
 import paybadge
 import account
@@ -319,6 +320,7 @@ def zone_of(city):
     """near = Delhi NCR core (no minimum order); far = everywhere else (minimum order applies)."""
     return "near" if city["km"] <= CONFIG["near_km"] else "far"
 NEAR_NAMES = [c["name"] for c in sorted(CITY, key=lambda c: c["km"]) if zone_of(c) == "near"]
+citypages.INDEXED = indexed
 
 FOUNDER_BIO = ("Abhinav Gupta founded Rentilla and runs it from New Delhi. He does his best work deep in focus, with a close eye "
                "for detail, and pairs that with an unusual knack for connecting the dots and seeing the bigger picture.")
@@ -729,7 +731,7 @@ def page(city=None):
 All repairs and maintenance are free throughout your rental.</p>
 <p>{also_p} For larger orders we can often go further too. Call or WhatsApp
 {ph1} or {ph2} and our team will build your package for {cn} within hours, not days.</p>
-{blog.city_block(city["slug"], pre)}</div>
+{blog.city_block(city["slug"], pre)}{citypages.city_section(city, ITEMS, CITY, pre)}</div>
 <div class="wrap"><aside class="author" aria-label="About the author"><span class="mono" aria-hidden="true">{initials}</span>
 <p><small>Written by</small><b>{E(C["founder_name"])}</b>, founder of Rentilla, based in {E(C["founder_city"])}. {E(FOUNDER_SHORT)}
 <a href="{pre}about/#founder">More about {E(C["founder_name"].split()[0])}</a></p></aside></div></section>'''
@@ -1131,9 +1133,14 @@ def main():
     blog_urls = blog.write_all(OUT, CONFIG, ITEMS, STATIC_ITEMS, CITY, css(), orders.FONT_PRELOAD, orders.TRACK_JS, WA_SVG,
                                lambda i, pre: isrc(i["thumb"], pre))
     print("Guides:", max(0, len(blog_urls) - 1))
+    # city pages for each appliance and home combo (/rent/<city>/<page>/), released in batches of 10 cities a day
+    cp_urls = citypages.write_all(OUT, CONFIG, ITEMS, STATIC_ITEMS, CITY, css(), orders.FONT_PRELOAD, orders.TRACK_JS, WA_SVG,
+                                  lambda i, pre: isrc(i["thumb"], pre), zone_of, indexed)
+    print("City item and combo pages:", len(cp_urls), "in", len(citypages.live_cities(CITY)), "cities")
     today = datetime.date.today().isoformat(); D = CONFIG["domain"]
     urls = [(D+"/","1.0",today)] + [(f"{D}/{k}/","0.5",today) for k in bp] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8", today) for c in CITY if indexed(c)]
     urls += [(u, "0.7", lm) for u, lm in blog_urls]
+    urls += [(u, "0.6", lm) for u, lm in cp_urls]
     open(f"{OUT}/sitemap.xml","w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc><lastmod>{lm}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p,lm in urls) + "</urlset>\n")
     open(f"{OUT}/robots.txt","w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /driver/\nDisallow: /track/\nSitemap: {D}/sitemap.xml\n")
