@@ -267,7 +267,8 @@ def more_in_city(c, city, here, pages, pre):
     lead = choose([f"Everything we rent in {cn}, with prices, is on our {hub}. You can also browse by item:",
                    f"Furnishing more than one room? See the full catalogue on our {hub}, or jump to an item:",
                    f"Beds, sofas, wardrobes and the rest of our range are on our {hub}. Other pages for {cn}:"], cs, here, "more")
-    return f'<p>{lead}</p><ul class="chips">{"".join(chips)}</ul>'
+    import cityadvice
+    return f'<p>{lead}</p><ul class="chips">{"".join(chips)}</ul>' + cityadvice.item_links(city, pre)
 
 def near_links(c, city, spec, live, pre, label, has_page):
     out = []
@@ -697,8 +698,10 @@ def city_section(city, items, cities, pre, indexed=None):
     if cs == "delhi":
         prod = [f'<li><a href="{pre}blog/{p["guide"]}/">{E(sent(p["name"]))} on rent in Delhi</a></li>' for p in PRODUCTS if any(x in keys for x in p["keys"])]
     comb = [f'<li><a href="{pre}rent/{cs}/{s["slug"]}/">{E(sent(s["name"]))} in {cn}</a></li>' for k, s in pages if k == "c"]
+    import cityadvice
     return (f'<div class="cpages"><h3 class="cgh">Appliances on rent in {cn}</h3><ul class="chips">{"".join(prod)}</ul>'
-            f'<h3 class="cgh">Home packages and combos in {cn}</h3><ul class="chips">{"".join(comb)}</ul></div>')
+            f'<h3 class="cgh">Home packages and combos in {cn}</h3><ul class="chips">{"".join(comb)}</ul>'
+            f'{cityadvice.hub_list(city, pre)}</div>')
 
 def guide_section(guide_slug, items, cities, pre, indexed=None):
     """For an "<appliance> on rent in Delhi" guide: the same appliance in every live city."""

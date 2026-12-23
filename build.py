@@ -10,6 +10,7 @@ import admin_products
 import blog
 import citylocal
 import citypages
+import cityadvice
 import adlp
 import paybadge
 import account
@@ -1137,10 +1138,15 @@ def main():
     cp_urls = citypages.write_all(OUT, CONFIG, ITEMS, STATIC_ITEMS, CITY, css(), orders.FONT_PRELOAD, orders.TRACK_JS, WA_SVG,
                                   lambda i, pre: isrc(i["thumb"], pre), zone_of, indexed)
     print("City item and combo pages:", len(cp_urls), "in", len(citypages.live_cities(CITY)), "cities")
+    # five rent-versus-own guides per indexed city (/rent/<city>/<guide>/)
+    ca_urls = cityadvice.write_all(OUT, CONFIG, ITEMS, STATIC_ITEMS, CITY, css(), orders.FONT_PRELOAD, orders.TRACK_JS, WA_SVG,
+                                   lambda i, pre: isrc(i["thumb"], pre), zone_of, indexed)
+    print("City rent-versus-own guides:", len(ca_urls))
     today = datetime.date.today().isoformat(); D = CONFIG["domain"]
     urls = [(D+"/","1.0",today)] + [(f"{D}/{k}/","0.5",today) for k in bp] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8", today) for c in CITY if indexed(c)]
     urls += [(u, "0.7", lm) for u, lm in blog_urls]
     urls += [(u, "0.6", lm) for u, lm in cp_urls]
+    urls += [(u, "0.6", lm) for u, lm in ca_urls]
     open(f"{OUT}/sitemap.xml","w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc><lastmod>{lm}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p,lm in urls) + "</urlset>\n")
     open(f"{OUT}/robots.txt","w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /driver/\nDisallow: /track/\nSitemap: {D}/sitemap.xml\n")
