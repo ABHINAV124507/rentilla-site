@@ -1702,7 +1702,10 @@ def cat_of(g, items):
     return ""
 
 # Links from the rest of the site ------------------------------------------------------------
-SITE_CSS = (".sguide{font-size:14px;color:var(--mut);margin:-6px 0 16px}.sguide a{color:var(--green);font-weight:600;white-space:nowrap}"
+CHIPS_CSS = (".chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px;padding:0!important;list-style:none}.chips li{margin:0!important}"
+             ".chips a{display:inline-block;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--green);"
+             "font-weight:600;font-size:14px;line-height:1.3;text-decoration:none;white-space:normal}.chips a:hover{border-color:var(--green)}")
+SITE_CSS = CHIPS_CSS + (".sguide{font-size:14px;color:var(--mut);margin:-6px 0 16px}.sguide a{color:var(--green);font-weight:600;white-space:nowrap}"
             ".cgh{font-size:20px;margin:22px 0 6px}.cguide{margin:0 0 6px;padding-left:1.2em}.cguide li{margin:.35em 0}.cguide a{color:var(--green);font-weight:600}")
 
 def section_links(cat, pre, items):
@@ -1796,7 +1799,7 @@ def _shell(cfg, pre, title, desc, url, og_img, og_alt, head_extra, ld, body, her
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{og_img}">
 {head_extra}{font_preload}
 {ldj}
-<style>{css}{BLOG_CSS}</style></head><body>
+<style>{css}{BLOG_CSS}{CHIPS_CSS}</style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div><span>Free delivery · Free maintenance · No hidden charges</span></header>
 <nav class="main" aria-label="Main"><div class="wrap">{logo}
 <div class="links"><a href="{pre}#catalogue">Catalogue</a><a href="{pre}#packages">Packages</a><a href="{pre}blog/"{here}>Guides</a><a href="{pre}about/">About</a><a href="{pre}contact/">Contact</a></div>
@@ -1851,6 +1854,12 @@ def article(g, c, cfg, items, cities, css, font_preload, track_js, wa_svg):
     if ex and blocks:
         blocks.insert(1, f'<p class="readnext">Read next: <a href="{c.guide(ex["slug"])}">{E(ex["title"])}</a></p>\n')
     secs = "".join(blocks)
+    if not g.get("city") and g.get("kind") != "explainer":
+        import citypages
+        bc = citypages.guide_section(g["slug"], items, cities, pre)
+        if bc:
+            secs += bc + "\n"
+            toc = toc.replace('<li><a href="#faq">FAQs</a></li>', '<li><a href="#by-city">By city</a></li><li><a href="#faq">FAQs</a></li>')
     faqs = "".join(f"<h3>{E(q)}</h3><p>{E(a)}</p>" for q, a in b["faqs"])
     rel_g = [x for x in published(items) if x["slug"] in g["related"]]
     rel = "".join(f'<a href="{c.guide(x["slug"])}">{E(x["title"])}<small>{E(x["city_name"]) + " guide" if x.get("city") else ("How-to guide" if x.get("kind") == "explainer" else "Renting guide")}</small></a>' for x in rel_g)
