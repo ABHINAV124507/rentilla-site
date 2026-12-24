@@ -648,7 +648,7 @@ def page(city=None):
         h1 = f'Furniture &amp; appliances <em>on</em> rent in {E(c)}.'
         lede = (f"Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep in {c}. "
                 "One simple monthly payment. No ownership hassle.")
-        if citylocal.is_local(city):   # college towns: their own description and hero line
+        if citylocal.is_local(city) and not citylocal.LOCAL[city["slug"]].get("keep_desc"):   # college towns: their own description and hero line
             desc, lede = citylocal.desc(city), citylocal.lede(city)
     else:
         title = "Furniture & Appliances on Rent in Delhi NCR | Rentilla"; zc = ""
@@ -658,7 +658,8 @@ def page(city=None):
         h1 = 'Premium furniture &amp; appliances <em>on</em> rent.'
         lede = ("Curated, quality furniture and appliances delivered, assembled and maintained at your doorstep. "
                 "One simple monthly payment. No ownership hassle.")
-    faqs = (citylocal.faqs(city, ITEMS, C["min_order"]) if citylocal.is_local(city) else []) + faq_for(city)
+    local_min = 0 if city and zone_of(city) == "near" else C["min_order"]   # no minimum order in Delhi NCR
+    faqs = (citylocal.faqs(city, ITEMS, local_min) if citylocal.is_local(city) else []) + faq_for(city)
 
     month = lambda p: {"@type":"UnitPriceSpecification","price":p,"priceCurrency":"INR","unitCode":"MON","unitText":"month",
                        "referenceQuantity":{"@type":"QuantitativeValue","value":1,"unitCode":"MON"}}
@@ -732,7 +733,7 @@ def page(city=None):
                   f"Need less? Send it as a special request and our team will see what’s possible.")
         also_p = ((f"Around {cn} we also deliver to {E(AROUND[city['name']])}. " if city["name"] in AROUND else "")
                   + (f"We also deliver in {E(', '.join(same))} and the towns around them." if same else f"We also deliver to the towns around {cn}."))
-        local = (f'<div class="wrap local" id="students">{citylocal.section(city, ITEMS, pre, C["min_order"], {g["slug"] for g in blog.published(ITEMS)})}</div>\n'
+        local = (f'<div class="wrap local" id="students">{citylocal.section(city, ITEMS, pre, 0 if zone_of(city) == "near" else C["min_order"], {g["slug"] for g in blog.published(ITEMS)})}</div>\n'
                  if citylocal.is_local(city) else "")
         intro_html = "" if local else f"<p>{intro_p}</p>\n"
         seo = f'''<section class="band light">{local}<div class="wrap seo"><h2>Renting in {cn}, <em>made simple</em></h2>
