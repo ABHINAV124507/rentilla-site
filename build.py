@@ -12,6 +12,8 @@ import citylocal
 import citypages
 import cityadvice
 import cityfurniture
+import citycost
+import cityguides
 import adlp
 import paybadge
 import account
@@ -767,7 +769,7 @@ All repairs and maintenance are free throughout your rental.</p>
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{D}/img/og.jpg">
 {orders.FONT_PRELOAD}
 {ldj}
-<style>{css()}{REX_CSS}{blog.SITE_CSS}{citylocal.CSS}</style></head><body>
+<style>{css()}{REX_CSS}{blog.SITE_CSS}{citylocal.CSS}{cityguides.CSS}</style></head><body>
 <header class="top"><div class="c"><a href="tel:+91{ph1}">Call&nbsp;{ph1}</a><a href="tel:+91{ph2}">{ph2}</a><a href="mailto:{C["email"]}">{C["email"]}</a></div>
 <span>Free delivery · Free maintenance · No hidden charges</span>
 <label>City <select id="city" aria-label="Choose your city"><option value="{home}">All cities</option>{city_opts}</select></label></header>
@@ -816,6 +818,7 @@ All repairs and maintenance are free throughout your rental.</p>
 {seo}
 <section class="band light" id="cities"><div class="wrap"><h2>{cities_head}</h2><p class="mut">We also deliver to the towns around these cities. Further away? For larger orders we can often still deliver, just ask.</p>
 <div class="cities">{city_list}</div></div></section>
+{"" if city else cityguides.home_section(CONFIG, ITEMS, STATIC_ITEMS, CITY, pre, lambda i, p: isrc(i["thumb"], p))}
 <section class="band light" id="faq"><div class="wrap" style="max-width:860px"><h2>Questions, <em>answered</em></h2>{faq_html}</div></section>
 
 <section class="band cta" id="contact"><div class="wrap"><h2>Ready to make your flat <em>feel like home?</em></h2>
@@ -1147,12 +1150,20 @@ def main():
     cf_urls = cityfurniture.write_all(OUT, CONFIG, ITEMS, STATIC_ITEMS, CITY, css(), orders.FONT_PRELOAD, orders.TRACK_JS, WA_SVG,
                                       lambda i, pre: isrc(i["thumb"], pre), zone_of, indexed)
     print("City furniture pages:", len(cf_urls))
+    # five cost-comparison pages per indexed city, and a guides page per city that lists everything
+    cc_urls = citycost.write_all(OUT, CONFIG, ITEMS, STATIC_ITEMS, CITY, css(), orders.FONT_PRELOAD, orders.TRACK_JS, WA_SVG,
+                                 lambda i, pre: isrc(i["thumb"], pre), zone_of, indexed)
+    cg_urls = cityguides.write_all(OUT, CONFIG, ITEMS, STATIC_ITEMS, CITY, css(), orders.FONT_PRELOAD, orders.TRACK_JS, WA_SVG,
+                                   lambda i, pre: isrc(i["thumb"], pre), zone_of, indexed)
+    print("City cost pages:", len(cc_urls), "| city guide pages:", len(cg_urls))
     today = datetime.date.today().isoformat(); D = CONFIG["domain"]
     urls = [(D+"/","1.0",today)] + [(f"{D}/{k}/","0.5",today) for k in bp] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8", today) for c in CITY if indexed(c)]
     urls += [(u, "0.7", lm) for u, lm in blog_urls]
     urls += [(u, "0.6", lm) for u, lm in cp_urls]
     urls += [(u, "0.6", lm) for u, lm in ca_urls]
     urls += [(u, "0.6", lm) for u, lm in cf_urls]
+    urls += [(u, "0.6", lm) for u, lm in cc_urls]
+    urls += [(u, "0.6", lm) for u, lm in cg_urls]
     open(f"{OUT}/sitemap.xml","w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc><lastmod>{lm}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p,lm in urls) + "</urlset>\n")
     open(f"{OUT}/robots.txt","w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /driver/\nDisallow: /track/\nSitemap: {D}/sitemap.xml\n")

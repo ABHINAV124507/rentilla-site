@@ -1951,7 +1951,8 @@ def hub(cfg, items, ctxs, css, font_preload, track_js, wa_svg):
             f'and payment only after installation.</p></div>'
             f'{city_html}<div class="hubgrid">{"".join(hcard(g) for g in appg)}</div>'
             + (f'<h2 id="how-to" class="hubh">Using your appliances</h2><p class="mut">Why each appliance matters, what it costs to run and how to get the most from it.</p>'
-               f'<div class="hubgrid">{"".join(hcard(g) for g in expg)}</div>' if expg else ""))
+               f'<div class="hubgrid">{"".join(hcard(g) for g in expg)}</div>' if expg else "")
+            + __import__("cityguides").hub_section(next(iter(ctxs.values())).cities, pre))
     h1 = "Renting <em>guides</em>" if cityg else "Appliance rental <em>guides</em>"
     hero = (f'<div class="crumb"><a href="{pre}">Home</a> / Guides</div><h1 style="font-size:clamp(34px,5vw,56px)">{h1}</h1>'
             f'<p class="byline"><span>By <a href="{pre}about/#founder">{E(n)}</a>, founder</span><span>{len(gs)} guides</span></p>')

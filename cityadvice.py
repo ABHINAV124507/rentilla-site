@@ -578,6 +578,7 @@ def render(g, city, c, cfg, items, live, zone, css, font_preload, track_js, wa_s
     secs.append(("more", f"More guides for {E(cn)}", other_guides(city, g["slug"], pre)
                  + f"<p>Ready to rent? {choose(['See what we rent', 'Browse our range', 'Start here'], cs, g['slug'], 'rent-lead')} in {E(cn)}:</p>"
                  + rent_chips(c, city, b["rent_slugs"], pre) + __import__("cityfurniture").item_chips(city, list(c.live.values()), pre)
+                 + __import__("cityguides").hub_links(city, pre)
                  + (blog.city_block(cs, pre) if cs == "haridwar" else "")))
     secs.append(("nearby", f"{E(sent(g['name']))} near {E(cn)}", near_guides(city, g["slug"], live, pre, sent(g["name"]))))
     body = "".join(f'<h2 id="{sid}">{h}</h2>\n{content}\n' for sid, h, content in secs)
@@ -632,4 +633,5 @@ def item_links(city, pre):
     """For an item or combo page: a line pointing to the rent-or-buy guides."""
     cs, cn = city["slug"], E(city["name"])
     return (f'<p>Renting or buying? See <a href="{pre}rent/{cs}/rent-vs-buy-furniture/">what each costs in {cn}</a>, '
-            f'<a href="{pre}rent/{cs}/appliance-maintenance-cost/">repair costs</a> and <a href="{pre}rent/{cs}/furniture-moving-cost/">moving costs</a>.</p>')
+            f'<a href="{pre}rent/{cs}/appliance-maintenance-cost/">repair costs</a> and <a href="{pre}rent/{cs}/furniture-moving-cost/">moving costs</a>, '
+            f'or try the <a href="{pre}rent/{cs}/rent-vs-buy-calculator/">rent vs buy calculator</a>. <a href="{pre}rent/{cs}/guides/">All guides for {cn}</a>.</p>')

@@ -702,7 +702,7 @@ def city_section(city, items, cities, pre, indexed=None):
     import cityadvice, cityfurniture
     return (f'<div class="cpages"><h3 class="cgh">Appliances on rent in {cn}</h3><ul class="chips">{"".join(prod)}</ul>'
             f'<h3 class="cgh">Home packages and combos in {cn}</h3><ul class="chips">{"".join(comb)}</ul>'
-            f'{cityfurniture.hub_list(city, items, pre)}{cityadvice.hub_list(city, pre)}</div>')
+            f'{cityfurniture.hub_list(city, items, pre)}{cityadvice.hub_list(city, pre)}{__import__("cityguides").hub_links(city, pre)}</div>')
 
 def guide_section(guide_slug, items, cities, pre, indexed=None):
     """For an "<appliance> on rent in Delhi" guide: the same appliance in every live city."""
