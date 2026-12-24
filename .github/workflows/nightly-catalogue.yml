@@ -1,11 +1,17 @@
 # Every night (3:00 am India time) the website pages are rebuilt from the products, prices and photos edited in
 # /admin/products/, so visitors and Google see the live catalogue straight away. Run it any time from
 # GitHub > Actions > "Rebuild catalogue from the database" > Run workflow.
+# After publishing, new and changed pages are sent to IndexNow (Bing, Yandex, Seznam, Naver, Yep).
 name: Rebuild catalogue from the database
 on:
   schedule:
     - cron: "30 21 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      submit_all:
+        description: "Send every page to IndexNow (Bing and others), not just the changed ones"
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -18,6 +24,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -32,9 +40,9 @@ jobs:
         run: |
           git config user.name "rentilla-nightly"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # the sitemap date changes every day: only publish when real page content changed
-          if git diff --quiet -- docs ':(exclude)docs/sitemap.xml'; then
-            git checkout -- docs/sitemap.xml
+          # the sitemap dates change every day: only publish when real page content changed
+          if git diff --quiet -- docs ':(exclude)docs/sitemap.xml' ':(exclude)docs/sitemaps' && [ -z "$(git ls-files --others --exclude-standard docs)" ]; then
+            git checkout -- docs/sitemap.xml docs/sitemaps 2>/dev/null || true
             echo "Catalogue unchanged."; exit 0
           fi
           git add -A docs
@@ -47,3 +55,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # pushes made by this workflow don't start a GitHub Pages build on their own
         run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
+      - name: Tell IndexNow search engines about new or changed pages
+        if: steps.save.outputs.changed == '1' || inputs.submit_all
+        env:
+          RENTILLA_DOMAIN: rentilla.in
+        run: |
+          # wait for GitHub Pages to publish, so the key file and the new pages are live when the engines check
+          if [ "${{ steps.save.outputs.changed }}" = "1" ]; then sleep 120; fi
+          python indexnow.py ${{ inputs.submit_all && 'all' || 'changed' }}

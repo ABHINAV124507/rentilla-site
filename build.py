@@ -585,6 +585,8 @@ REX_CSS = r"""
 """
 REX_JS = r"""/* Rex carousel: endless, auto-moving, swipe/drag to scroll, pauses on hover */
 (()=>{const c=document.querySelector(".rxc");if(!c)return;
+/* starts once the page has loaded and the browser is idle, so it doesn't compete with the first paint */
+const init=()=>{
 const t=c.querySelector(".rxt"),base=[...t.children],n=base.length,still=matchMedia("(prefers-reduced-motion: reduce)");
 let W=0,x=0,v=40,fl=0,last=0,hold=0,hover=false,seen=true,raf=0,drag=null;
 c.classList.add("on");
@@ -614,14 +616,16 @@ build();
 if("ResizeObserver"in window){let w=c.clientWidth;new ResizeObserver(()=>{if(c.clientWidth!==w){w=c.clientWidth;build()}}).observe(c)}
 if("IntersectionObserver"in window)new IntersectionObserver(es=>{seen=es[0].isIntersecting;if(seen)go()}).observe(c);
 document.addEventListener("visibilitychange",()=>{seen=document.visibilityState==="visible";if(seen)go()});
-go()})();
+go()};
+const later=()=>"requestIdleCallback"in window?requestIdleCallback(init,{timeout:4000}):setTimeout(init,1500);
+if(document.readyState==="complete")later();else addEventListener("load",later,{once:true})})();
 """
 
 def rex_band(pre):
     slides = "".join(
         f'<figure class="rxs"><img src="{pre}img/rex/{s}-640.webp" srcset="{pre}img/rex/{s}-640.webp 640w, {pre}img/rex/{s}-{w}.webp {w}w" '
-        f'sizes="(max-width:600px) 80vw, 480px" alt="{alt}" width="1280" height="720" decoding="async" draggable="false">'
-        f'<figcaption><b>{t}</b><span>{line}</span></figcaption></figure>' for s, w, t, line, alt in REX_SLIDES)
+        f'sizes="(max-width:600px) 80vw, 480px" alt="{alt}" width="1280" height="720" decoding="async" draggable="false"{"" if k == 0 else " loading=\"lazy\""}>'
+        f'<figcaption><b>{t}</b><span>{line}</span></figcaption></figure>' for k, (s, w, t, line, alt) in enumerate(REX_SLIDES))
     ribbon = "".join(f"<span>{r}</span>" for r in REX_RIBBON) * 4
     return ('<section class="rxb light" id="rex" aria-labelledby="rxh"><div class="rxh"><div class="wrap">'
             '<span class="eyebrow">Meet Rex</span><h2 id="rxh">Rent it. <em>Rex does the rest.</em></h2>'
@@ -656,10 +660,12 @@ def page(city=None):
                 "One simple monthly payment. No ownership hassle.")
     faqs = (citylocal.faqs(city, ITEMS, C["min_order"]) if citylocal.is_local(city) else []) + faq_for(city)
 
-    offers = [{"@type":"Offer","priceCurrency":"INR","price":i["price"],
-               "itemOffered":{"@type":"Product","name":i["name"],"image":(i["images"][0] if i["images"][0].startswith("https://") else f"{D}/{i['images'][0]}")},
-               "priceSpecification":{"@type":"UnitPriceSpecification","price":i["price"],"priceCurrency":"INR",
-                                     "unitText":"month"}} for i in ITEMS]
+    month = lambda p: {"@type":"UnitPriceSpecification","price":p,"priceCurrency":"INR","unitCode":"MON","unitText":"month",
+                       "referenceQuantity":{"@type":"QuantitativeValue","value":1,"unitCode":"MON"}}
+    offers = [{"@type":"Product","name":i["name"],"image":(i["images"][0] if i["images"][0].startswith("https://") else f"{D}/{i['images'][0]}"),
+               "category":"Rental","offers":{"@type":"Offer","price":i["price"],"priceCurrency":"INR","availability":"https://schema.org/InStock",
+                                            "businessFunction":"http://purl.org/goodrelations/v1#LeaseOut","url":url,
+                                            "seller":{"@id":D+"/#business"},"priceSpecification":month(i["price"])}} for i in ITEMS]
     org = {"@context":"https://schema.org","@type":"LocalBusiness","@id":D+"/#business","name":b,"url":D,
            "logo":D+"/img/logo.png","image":D+"/img/og.jpg","email":C["email"],"telephone":"+91"+ph1,
            "slogan":"Just Move In, We've Got You Covered.","sameAs":[C["instagram"]],"priceRange":f"₹{MIN_PRICE}–₹{max(i['price'] for i in ITEMS):,} per month",
@@ -1087,6 +1093,37 @@ def make_webp(root):
             im.save(dst, "WEBP", quality=90 if f.endswith(".png") else 80, method=6); made += 1
     return made
 
+from indexnow import INDEXNOW_KEY   # public by design: served at /<key>.txt so IndexNow engines can verify the site
+
+def force_https(out, domain):
+    """GitHub Pages also serves the site over plain http, and Google has indexed some http:// copies. Until "Enforce HTTPS" is
+    switched on in the repository's Pages settings, every page sends http visitors (and Googlebot, which runs scripts) to https."""
+    tag = ('<script>if(location.protocol==="http:"&&(location.hostname==="' + domain + '"||location.hostname==="www.' + domain +
+           '"))location.replace("https:"+location.href.slice(5))</script>')
+    n = 0
+    for root, _, files in os.walk(out):
+        for f in files:
+            if not f.endswith(".html"): continue
+            fp = os.path.join(root, f); h = open(fp, encoding="utf-8").read()
+            if 'location.protocol==="http:"' in h: continue
+            i = h.find("<head>")
+            if i < 0: continue
+            open(fp, "w", encoding="utf-8").write(h[:i + 6] + tag + h[i + 6:]); n += 1
+    return n
+
+def write_sitemaps(out, D, groups):
+    """/sitemap.xml is an index of one sitemap per kind of page, so Search Console can show indexing for each kind."""
+    os.makedirs(f"{out}/sitemaps", exist_ok=True)
+    idx = []
+    for name, urls in groups:
+        if not urls: continue
+        open(f"{out}/sitemaps/{name}.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "".join(f"  <url><loc>{u}</loc><lastmod>{lm}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u, p, lm in urls) + "</urlset>\n")
+        idx.append((f"{D}/sitemaps/{name}.xml", max(lm for _, _, lm in urls)))
+    open(f"{out}/sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"  <sitemap><loc>{u}</loc><lastmod>{lm}</lastmod></sitemap>\n" for u, lm in idx) + "</sitemapindex>\n")
+    return sum(len(u) for _, u in groups)
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     if os.path.isdir(f"{OUT}/img"): print("WebP photos made:", make_webp(f"{OUT}/img"))
@@ -1157,15 +1194,16 @@ def main():
                                    lambda i, pre: isrc(i["thumb"], pre), zone_of, indexed)
     print("City cost pages:", len(cc_urls), "| city guide pages:", len(cg_urls))
     today = datetime.date.today().isoformat(); D = CONFIG["domain"]
-    urls = [(D+"/","1.0",today)] + [(f"{D}/{k}/","0.5",today) for k in bp] + [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8", today) for c in CITY if indexed(c)]
-    urls += [(u, "0.7", lm) for u, lm in blog_urls]
-    urls += [(u, "0.6", lm) for u, lm in cp_urls]
-    urls += [(u, "0.6", lm) for u, lm in ca_urls]
-    urls += [(u, "0.6", lm) for u, lm in cf_urls]
-    urls += [(u, "0.6", lm) for u, lm in cc_urls]
-    urls += [(u, "0.6", lm) for u, lm in cg_urls]
-    open(f"{OUT}/sitemap.xml","w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"  <url><loc>{u}</loc><lastmod>{lm}</lastmod><changefreq>weekly</changefreq><priority>{p}</priority></url>\n" for u,p,lm in urls) + "</urlset>\n")
+    core = [(D+"/","1.0",today)] + [(f"{D}/{k}/","0.5",today) for k in bp] + [(u, "0.7", lm) for u, lm in blog_urls]
+    hubs = [(f"{D}/rent/{c['slug']}/", "0.9" if c["km"]<60 else "0.8", today) for c in CITY if indexed(c)] + [(u, "0.6", lm) for u, lm in cg_urls]
+    n = write_sitemaps(OUT, D, [("pages", core), ("cities", hubs),
+                                ("city-appliances-and-packages", [(u, "0.6", lm) for u, lm in cp_urls]),
+                                ("city-furniture", [(u, "0.6", lm) for u, lm in cf_urls]),
+                                ("city-rent-or-buy", [(u, "0.6", lm) for u, lm in ca_urls]),
+                                ("city-costs", [(u, "0.6", lm) for u, lm in cc_urls])])
+    print("Sitemap URLs:", n)
+    open(f"{OUT}/{INDEXNOW_KEY}.txt", "w").write(INDEXNOW_KEY)
+    print("Pages sent to https:", force_https(OUT, os.environ.get("RENTILLA_DOMAIN", "rentilla.in")))
     open(f"{OUT}/robots.txt","w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /driver/\nDisallow: /track/\nSitemap: {D}/sitemap.xml\n")
     print(len(ITEMS), "items;", len(CITY), "city pages")
 
