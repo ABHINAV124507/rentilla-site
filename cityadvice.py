@@ -577,7 +577,8 @@ def render(g, city, c, cfg, items, live, zone, css, font_preload, track_js, wa_s
     secs = list(b["sections"])
     secs.append(("more", f"More guides for {E(cn)}", other_guides(city, g["slug"], pre)
                  + f"<p>Ready to rent? {choose(['See what we rent', 'Browse our range', 'Start here'], cs, g['slug'], 'rent-lead')} in {E(cn)}:</p>"
-                 + rent_chips(c, city, b["rent_slugs"], pre) + (blog.city_block(cs, pre) if cs == "haridwar" else "")))
+                 + rent_chips(c, city, b["rent_slugs"], pre) + __import__("cityfurniture").item_chips(city, list(c.live.values()), pre)
+                 + (blog.city_block(cs, pre) if cs == "haridwar" else "")))
     secs.append(("nearby", f"{E(sent(g['name']))} near {E(cn)}", near_guides(city, g["slug"], live, pre, sent(g["name"]))))
     body = "".join(f'<h2 id="{sid}">{h}</h2>\n{content}\n' for sid, h, content in secs)
     toc = "".join(f'<li><a href="#{sid}">{_plain(h)}</a></li>' for sid, h, _ in secs) + '<li><a href="#faq">FAQs</a></li>'
