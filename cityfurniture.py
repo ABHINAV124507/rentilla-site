@@ -373,7 +373,8 @@ def render(fid, kind, city, c, cfg, items, live, zone, css, font_preload, track_
              "rvb": f"Rent or buy other furniture in {E(cn)}", "brand": f"Branded or local: other furniture, {E(cn)}"}[kind]
     secs.append(("more", other, topic_chips(c, city, fid, kind, pre)
                  + (f'<p>Furnishing a whole home? See our <a href="{pre}rent/{cs}/bedroom-set/">bedroom set</a> and '
-                    f'<a href="{pre}rent/{cs}/1-bhk-furniture-package/">1 BHK package</a>, or <a href="{pre}rent/{cs}/rent-vs-buy-furniture/">rent or buy furniture in {E(cn)}</a>.</p>')))
+                    f'<a href="{pre}rent/{cs}/1-bhk-furniture-package/">1 BHK package</a>, <a href="{pre}rent/{cs}/total-cost-of-furnishing/">what it costs to furnish a home in {E(cn)}</a>, '
+                    f'or <a href="{pre}rent/{cs}/rent-vs-buy-furniture/">rent or buy furniture in {E(cn)}</a>. <a href="{pre}rent/{cs}/guides/">All guides for {E(cn)}</a>.</p>')))
     secs.append(("nearby", f"{E(label_of(fid, kind).rstrip('?'))} near {E(cn)}", near_chips(city, fid, kind, live, pre)))
     body = "".join(f'<h2 id="{sid}">{h}</h2>\n{content}\n' for sid, h, content in secs)
     toc = "".join(f'<li><a href="#{sid}">{_plain(h)}</a></li>' for sid, h, _ in secs) + '<li><a href="#faq">FAQs</a></li>'
